@@ -18,7 +18,7 @@ export function seal(plaintext: string): string {
 // Tries the current key, then the previous one, so a key can be rotated without reconnecting.
 export function open(sealed: string): string {
   const [version, iv, tag, ct] = sealed.split(".");
-  if (version !== "v1" || !iv || !tag || !ct) throw new Error("Unsupported sealed value");
+  if (version !== "v1" || !iv || !tag || ct === undefined) throw new Error("Unsupported sealed value");
   const env = mailEnv();
   const keys = [
     ["MAILBOX_ENCRYPTION_KEY", env.MAILBOX_ENCRYPTION_KEY],
@@ -52,7 +52,7 @@ export function sealFor(domain: SealDomain, plaintext: string): string {
 }
 export function openFor(domain: SealDomain, sealed: string): string {
   const [version, iv, tag, ct] = sealed.split(".");
-  if (version !== "d1" || !iv || !tag || !ct) throw new Error("Unsupported sealed value");
+  if (version !== "d1" || !iv || !tag || ct === undefined) throw new Error("Unsupported sealed value");
   const env = mailEnv();
   const keys = [
     ["MAILBOX_ENCRYPTION_KEY", env.MAILBOX_ENCRYPTION_KEY],

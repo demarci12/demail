@@ -7,7 +7,7 @@ export function classify(m: Inbound): InboundKind {
   const type = m.contentType.toLowerCase();
   // Delay and warning notices are not failures, so they never suppress.
   const delay = /\(delay\)|\bdelay(ed)?\b|\bwarning\b|still trying/i.test(m.subject);
-  const dsn = local === "mailer-daemon" || local === "postmaster" || type.includes("delivery-status") || /undeliverable|delivery status notification|mail delivery failed|returned mail/i.test(m.subject);
+  const dsn = local === "mailer-daemon" || local === "postmaster" || type.includes("delivery-status") || /^\s*(undeliverable|delivery status notification|mail delivery failed|returned mail)/i.test(m.subject);
   if (dsn && delay) return "auto_reply";
   if (dsn) return "bounce";
   const h = m.headers;

@@ -390,12 +390,47 @@ The interface comes in English and Hungarian. The language is the `demail_locale
 
 - Catalogs: `src/lib/i18n/en.ts` (every key) and `src/lib/i18n/hu.ts` (formal Ön register). A key missing from Hungarian falls back to English.
 - Server components: `const t = await getT()` from `@/lib/i18n/server`. Client components: `useT()` from `@/lib/i18n/client`. Placeholders look like `{name}`.
-- `npm run i18n:check` fails when `hu` lacks an `en` key, has an unknown key, changes a placeholder or uses a dash.
+- `npm test` fails when `hu` lacks an `en` key, has an unknown key, changes a placeholder or uses a dash (`tests/unit/i18n.test.ts`).
 - AI: reply classification knows Hungarian cues. `stepDraftMessages` and `replyDraftMessages` take an optional `language` (`"en"` or `"hu"`). Campaigns do not store a language yet, so the campaign pages do not pass it.
 
 Translated: sign-in, sign-up, onboarding, the sidebar, workspace home, contacts (list, detail, import, new), segments, campaigns (list, new, detail, review, rules, winner promotion), unibox (list, thread, compose), forms (list, builder, submissions, hosted form chrome and confirm page), mailboxes, suppression, deliverability, settings (members, AI, CRM, branding, enrichment, setup health), website, agency, invite, agency invite, connect, unsubscribe, error, not-found and loading pages.
 
 Not translated yet: error messages that server actions return in the page address (for example validation and provider errors), the setup health check labels and hints, the scheduler job names, the DNS record notes on the deliverability page, the form consent text and field labels (written by the form owner), the browser tab titles set through page metadata, and emails sent by the app.
+
+## Testing
+
+```bash
+npm test            # run everything once (about 3 seconds)
+npm run test:watch  # re-run on save
+```
+
+No test needs a running service: no Postgres server, Redis, Docker or network. CI can run them as they are.
+
+- `tests/unit/` holds tests of pure modules (verification syntax, segment rules, merge fields, input validators, send windows, branching, ramp-up, holidays, sender matching, enrichment logic, language catalogs).
+- `tests/db/` holds database tests. `tests/db/harness.ts` boots an in-process Postgres (`@electric-sql/pglite`) and applies every file in `supabase/migrations` in order, once per test file.
+- The harness stubs what Supabase provides: the `anon`, `authenticated` and `service_role` roles, `auth.users` with `auth.uid()`, `auth.role()` and `auth.jwt()` (driven by the session settings `request.jwt.claim.*`), the `storage` schema with a `buckets` table, no-op `vault`, `cron` and `net` schemas, the `supabase_realtime` publication and Supabase's default grants on `public`. `create extension` lines are stripped (pgcrypto is loaded for you).
+- `tests/db/rls.test.ts` checks every public table has row level security on, no trigger function can be executed by `anon` or `authenticated`, and every table with an `organization_id` hides another workspace's rows from a second user and from `anon`. A new table is covered the moment its migration exists.
+- `vitest.config.ts` maps `@/` to `src/` and replaces `server-only` with an empty stub.
+
+To add a database test, create `tests/db/<name>.test.ts`:
+
+```ts
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { asRole, createDb, createOrg, createUser, expectDenied, type Db } from "./harness";
+
+let db: Db;
+beforeAll(async () => { db = await createDb(); });
+afterAll(async () => { await db.close(); });
+
+test("a stranger cannot rename a workspace", async () => {
+  const { orgId } = await createOrg(db);
+  const stranger = await createUser(db);
+  await asRole(db, "authenticated", stranger, () =>
+    expectDenied(db.query("update public.organizations set name = 'x' where id = $1", [orgId])));
+});
+```
+
+`asRole(db, role, userId, fn)` runs `fn` as that role and user, then resets. `createOrg` goes through the real `create_organization` RPC. `expectDenied` passes on an error or on a statement that touches no rows. Statements run as the database owner outside `asRole`, so use that for seeding.
 
 ## Design decisions
 

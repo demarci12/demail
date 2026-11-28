@@ -19,7 +19,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 type Params = { q?: string; page?: string; label?: string; subscribed?: string; company?: string; segment?: string; verify?: string; error?: string; msg?: string };
 
 export default async function ContactsPage({ searchParams }: { searchParams: Promise<Params> }) {
-  const { supabase, org, canManage } = await getOrgContext();
+  const { supabase, org, canManage, canWrite } = await getOrgContext();
   const sp = await searchParams;
   const t = await getT();
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
@@ -74,12 +74,16 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
             <Link href={`/app/contacts/export${query(null) ? `?${query(null)}` : ""}`} prefetch={false} className="inline-flex h-9 items-center rounded-md border border-slate-300 px-3 text-sm">
               {t("contacts.export")}
             </Link>
-            <Link href="/app/contacts/import" className="inline-flex h-9 items-center rounded-md border border-slate-300 px-3 text-sm">
-              {t("contacts.import")}
-            </Link>
-            <Link href="/app/contacts/new" className="inline-flex h-9 items-center rounded-md bg-sky-600 px-3 text-sm font-medium text-white">
-              {t("contacts.add")}
-            </Link>
+            {canWrite && (
+              <>
+                <Link href="/app/contacts/import" className="inline-flex h-9 items-center rounded-md border border-slate-300 px-3 text-sm">
+                  {t("contacts.import")}
+                </Link>
+                <Link href="/app/contacts/new" className="inline-flex h-9 items-center rounded-md bg-sky-600 px-3 text-sm font-medium text-white">
+                  {t("contacts.add")}
+                </Link>
+              </>
+            )}
           </>
         }
       />

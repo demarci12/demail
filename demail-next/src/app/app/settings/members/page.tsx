@@ -40,6 +40,7 @@ export default async function MembersPage() {
                       <Select name="role" defaultValue={m.role} className="w-32">
                         <option value="member">{t("role.member")}</option>
                         <option value="admin">{t("role.admin")}</option>
+                        <option value="viewer">{t("role.viewer")}</option>
                         {role === "owner" && <option value="owner">{t("role.owner")}</option>}
                       </Select>
                       <Button type="submit" variant="secondary">

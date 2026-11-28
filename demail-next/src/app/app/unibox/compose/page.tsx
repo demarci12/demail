@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
 import { Alert, Card, PageHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,8 @@ import { getT } from "@/lib/i18n/server";
 export default async function ComposePage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
   const t = await getT();
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) redirect("/app/unibox");
   const { data } = await supabase.from("mailboxes").select("id, email").eq("organization_id", org.id).eq("status", "active").in("provider", ["google", "microsoft"]).order("email");
   const boxes = data ?? [];
   return (

@@ -19,6 +19,7 @@ export function InviteForm() {
           <Select name="role" defaultValue="member">
             <option value="member">{t("role.member")}</option>
             <option value="admin">{t("role.admin")}</option>
+            <option value="viewer">{t("role.viewer")}</option>
           </Select>
         </Field>
         <Button type="submit" disabled={pending}>

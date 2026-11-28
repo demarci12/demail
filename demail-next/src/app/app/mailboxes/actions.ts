@@ -10,6 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { readRefreshToken } from "@/lib/mail/credentials";
 import { revokeGoogle } from "@/lib/mail/oauth";
 import { newFilterTag } from "@/lib/warmup/tag";
+import { recordAudit } from "@/lib/audit";
 const schema = z.object({
   email: z.string().trim().toLowerCase().regex(EMAIL_PATTERN).max(320),
   from_name: z.string().trim().max(200),
@@ -19,7 +20,7 @@ const schema = z.object({
 });
 const fail = (message: string): never => redirect("/app/mailboxes?error=" + encodeURIComponent(message));
 export async function addMailbox(formData: FormData) {
-  const { supabase, org, canManage } = await getOrgContext();
+  const { supabase, org, user, canManage } = await getOrgContext();
   if (!canManage) return fail("Only owners and admins can add sender identities.");
   const parsed = schema.safeParse({
     email: formData.get("email"),
@@ -31,6 +32,7 @@ export async function addMailbox(formData: FormData) {
   if (!parsed.success) return fail("Check the email address, daily limit and minimum gap.");
   const { error } = await supabase.from("mailboxes").insert({ ...parsed.data, organization_id: org.id });
   if (error) return fail(error.code === "23505" ? "That sender already exists." : "Could not add the sender.");
+  await recordAudit({ orgId: org.id, actor: user.id, action: "mailbox.added", targetType: "mailbox", metadata: { email: parsed.data.email } });
   revalidatePath("/app/mailboxes");
   redirect("/app/mailboxes");
 }
@@ -41,7 +43,7 @@ export async function setMailboxStatus(id: string, status: "active" | "paused") 
   revalidatePath("/app/mailboxes");
 }
 export async function deleteMailbox(id: string) {
-  const { supabase, org, canManage } = await getOrgContext();
+  const { supabase, org, user, canManage } = await getOrgContext();
   if (!canManage) return fail("Only owners and admins can remove senders.");
   const { data: mailbox } = await supabase.from("mailboxes").select("provider").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (mailbox?.provider === "google") {
@@ -49,6 +51,7 @@ export async function deleteMailbox(id: string) {
     if (token) await revokeGoogle(token);
   }
   await supabase.from("mailboxes").delete().eq("id", id).eq("organization_id", org.id);
+  await recordAudit({ orgId: org.id, actor: user.id, action: "mailbox.removed", targetType: "mailbox", targetId: id });
   revalidatePath("/app/mailboxes");
 }
 const notice = (message: string): never => redirect("/app/mailboxes?message=" + encodeURIComponent(message));

@@ -9,6 +9,8 @@ import { Select } from "@/components/ui/input";
 import { getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n";
 import { LocaleSwitch } from "@/components/locale-switch";
+import { MfaPanel } from "@/components/mfa-panel";
+import { twoFactorGate } from "@/lib/security/two-factor";
 
 const nav: { href: string; label: MessageKey }[] = [
   { href: "/app/contacts", label: "nav.contacts" },
@@ -27,6 +29,8 @@ const nav: { href: string; label: MessageKey }[] = [
   { href: "/app/settings/api", label: "nav.api" },
   { href: "/app/settings/webhooks", label: "nav.webhooks" },
   { href: "/app/settings/health", label: "nav.health" },
+  { href: "/app/settings/security", label: "nav.security" },
+  { href: "/app/settings/audit", label: "nav.audit" },
   { href: "/app/agency", label: "nav.agency" },
 ];
 
@@ -37,7 +41,10 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: brand?.brand_name ?? "Demail", icons: brand?.logo_url ? { icon: brand.logo_url } : undefined };
 }
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { supabase, org, orgs, user } = await getOrgContext();
+  const { supabase, org, orgs, user, canManage, canWrite } = await getOrgContext();
+  const { data: security } = await supabase.from("workspace_security").select("require_two_factor").eq("organization_id", org.id).maybeSingle();
+  const { data: aal } = security?.require_two_factor ? await supabase.auth.mfa.getAuthenticatorAssuranceLevel() : { data: null };
+  const gate = twoFactorGate({ required: !!security?.require_two_factor, currentLevel: aal?.currentLevel, nextLevel: aal?.nextLevel });
   const brand = await getWorkspaceBranding(supabase, org.id);
   const t = await getT();
   const links = brand
@@ -108,7 +115,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </Button>
         </form>
         <nav className="flex flex-col gap-1 text-sm">
-          {nav.map((n) => (
+          {nav.filter((n) => canManage || n.href !== "/app/settings/audit").map((n) => (
             <Link key={n.href} href={n.href} className="rounded-md px-2 py-1.5 hover:bg-slate-200">
               {t(n.label)}
               {n.href === "/app/unibox" && !!unread && <span className="ml-2 rounded-full bg-sky-600 px-1.5 py-0.5 text-xs text-white">{unread}</span>}
@@ -137,7 +144,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         )}
       </aside>
-      <main className="min-w-0 flex-1 p-8">{children}</main>
+      <main className="min-w-0 flex-1 p-8">
+        {!canWrite && gate === "ok" && <p className="mb-4 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800">{t("ro.banner")}</p>}
+        {gate === "ok" ? children : <MfaPanel mode={gate} />}
+      </main>
     </div>
   );
 }

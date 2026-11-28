@@ -14,6 +14,7 @@ import { cleanPath, cleanText, isSafeCompany } from "@/lib/input";
 import type { Database } from "@/lib/database.types";
 import { RULE_INTENTS, RULE_TRIGGERS } from "@/lib/send/rules";
 import { BRANCH_ACTIONS, BRANCH_CONDITIONS, graphProblems, type BranchAction, type BranchCondition } from "@/lib/send/branch";
+import { recordAudit } from "@/lib/audit";
 const uuid = z.string().uuid();
 function back(id: string, key: "error" | "msg", message: string): never {
   return redirect(`/app/campaigns/${id}?${key}=${encodeURIComponent(message)}`);
@@ -92,7 +93,7 @@ export async function saveSenders(id: string, formData: FormData) {
   back(id, "msg", "Senders saved.");
 }
 export async function launchCampaign(id: string) {
-  const { supabase, org } = await editableCampaign(id);
+  const { supabase, org, user } = await editableCampaign(id);
   const [{ count: emailSteps }, { count: senders }, { data: allSteps }] = await Promise.all([
     supabase.from("campaign_steps").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id).eq("type", "email"),
     supabase.from("campaign_mailboxes").select("mailbox_id", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id),
@@ -103,12 +104,14 @@ export async function launchCampaign(id: string) {
   const problems = graphProblems(allSteps ?? []);
   if (problems.length) back(id, "error", problems[0]);
   await supabase.from("campaigns").update({ status: "active" }).eq("id", id).eq("organization_id", org.id);
+  await recordAudit({ orgId: org.id, actor: user.id, action: "campaign.launched", targetType: "campaign", targetId: id });
   revalidatePath(`/app/campaigns/${id}`);
   back(id, "msg", "Campaign is active.");
 }
 export async function pauseCampaign(id: string) {
-  const { supabase, org } = await editableCampaign(id);
+  const { supabase, org, user } = await editableCampaign(id);
   await supabase.from("campaigns").update({ status: "paused" }).eq("id", id).eq("organization_id", org.id);
+  await recordAudit({ orgId: org.id, actor: user.id, action: "campaign.paused", targetType: "campaign", targetId: id });
   revalidatePath(`/app/campaigns/${id}`);
   back(id, "msg", "Campaign paused.");
 }

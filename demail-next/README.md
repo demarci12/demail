@@ -85,6 +85,8 @@ For the sending line (cold ramp, holiday skipping, sender matching), apply `2026
 
 For the enrichment line, apply `20260101004300_enrichment.sql`, then deploy. `schedule.sql` needs no re-run. Until the migration runs, Settings, Enrichment and the enrichment bulk actions fail with an error and everything else is unchanged.
 
+For the security line (viewer role, audit log, two-factor), apply `20260101004500_viewer_role.sql`, then `20260101004510_security_audit.sql` (separate files, because a new enum value cannot be used in the transaction that adds it), then deploy, then re-run `supabase/setup/schedule.sql` so the daily purge also removes old audit events. No environment variable is required. If the app is deployed before the migrations, the layout fails to read `workspace_security` and the audit and security pages are empty or error; nothing else changes. After a rollback to the previous release, viewers stay read-only (the database enforces it) but the previous release cannot display the `viewer` role, and the audit rows and settings stay stored.
+
 ## Environment variables
 
 Also listed with comments in `.env.example`.
@@ -398,6 +400,14 @@ The interface comes in English and Hungarian. The language is the `demail_locale
 Translated: sign-in, sign-up, onboarding, the sidebar, workspace home, contacts (list, detail, import, new), segments, campaigns (list, new, detail, review, rules, winner promotion), unibox (list, thread, compose), forms (list, builder, submissions, hosted form chrome and confirm page), mailboxes, suppression, deliverability, settings (members, AI, CRM, branding, enrichment, setup health), website, agency, invite, agency invite, connect, unsubscribe, error, not-found and loading pages.
 
 Not translated yet: error messages that server actions return in the page address (for example validation and provider errors), the setup health check labels and hints, the scheduler job names, the DNS record notes on the deliverability page, the form consent text and field labels (written by the form owner), the browser tab titles set through page metadata, and emails sent by the app.
+
+## Roles, audit log and two-factor
+
+- **Roles.** Owner, admin, member and viewer. A viewer reads everything in the workspace and changes nothing. The database enforces it: every insert, update and delete policy that used `is_org_member` now uses `can_write_org`, which is true for owner, admin and member only. Owners and admins invite someone as a viewer or change a member to viewer on Settings, Members. The UI hides write actions for viewers and shows a read-only note. A table added after migration `20260101004510` must use `can_write_org` in its write policies.
+- **Audit log.** `audit_events` holds who did what in a workspace: member invited or role changed, sender added or removed, campaign launched or paused, AI key set or removed, sending domain added, checked or removed, portal domain and CRM changes, and security settings changes. Rows carry the action, target, a small metadata object (secret-looking keys are dropped before writing), and the network prefix of the caller (/24 for IPv4, /48 for IPv6, never the full address). Only the service role inserts; members cannot update or delete rows. Owners and admins read them at `/app/settings/audit` with an action filter and "Older events" paging. Not yet written: member removal (there is no screen for it), workspace export and API keys or webhooks (the app has none).
+- **Retention.** 365 days by default, 30 to 3650 per workspace (owners, on the audit page). `purge_audit_events()` runs in the daily `demail-purge` job.
+- **Two-factor.** `/app/settings/security` enrolls an authenticator app through Supabase Auth MFA (QR code, verify, remove). Demail stores no two-factor secret. Enable MFA (TOTP) in the Supabase project settings first. An owner can require two-factor for the workspace (off by default): a member without a verified factor is shown the enrollment step instead of the app, a member with one is asked for a code, and the database refuses writes from a session below `aal2` while the requirement is on.
+- **Limit.** Agency staff are held to the client workspace's two-factor requirement too. The setting hides pages but does not block reads at the database; writes are blocked.
 
 ## Testing
 

@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { getOrgContext } from "@/lib/org";
 import { Alert, Card, PageHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ContactFields } from "../fields";
@@ -6,6 +8,7 @@ import { getT } from "@/lib/i18n/server";
 
 export default async function NewContact({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
+  if (!(await getOrgContext()).canWrite) redirect("/app/contacts");
   const t = await getT();
   return (
     <div className="max-w-xl">

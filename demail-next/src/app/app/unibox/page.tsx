@@ -12,7 +12,7 @@ const PAGE = 30;
 type Search = { error?: string; mailbox?: string; status?: string; unread?: string; intent?: string; before?: string };
 export default async function UniboxPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
   const tr = await getT();
   const status = sp.status === "archived" ? "archived" : "open";
   const { data: boxes } = await supabase.from("mailboxes").select("id, email, provider, status").eq("organization_id", org.id).order("email");
@@ -45,14 +45,18 @@ export default async function UniboxPage({ searchParams }: { searchParams: Promi
         title={tr("nav.unibox")}
         actions={
           <>
-            <form action={syncNow}>
-              <Button type="submit" variant="secondary">
-                {tr("ub.sync")}
-              </Button>
-            </form>
-            <Link href="/app/unibox/compose" className="inline-flex h-9 items-center rounded-md bg-sky-600 px-3 text-sm font-medium text-white hover:bg-sky-700">
-              {tr("ub.compose")}
-            </Link>
+            {canWrite && (
+              <>
+                <form action={syncNow}>
+                  <Button type="submit" variant="secondary">
+                    {tr("ub.sync")}
+                  </Button>
+                </form>
+                <Link href="/app/unibox/compose" className="inline-flex h-9 items-center rounded-md bg-sky-600 px-3 text-sm font-medium text-white hover:bg-sky-700">
+                  {tr("ub.compose")}
+                </Link>
+              </>
+            )}
           </>
         }
       />

@@ -227,7 +227,7 @@ export default async function CampaignPage({
   const { id } = await params;
   const sp = await searchParams;
   const t = await getT();
-  const { supabase, org, user } = await getOrgContext();
+  const { supabase, org, user, canWrite } = await getOrgContext();
   const { data: campaign } = await supabase.from("campaigns").select("*").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!campaign) notFound();
   const [{ data: steps }, { data: mailboxes }, { data: selected }, { data: labels }, { data: enrollments }, { data: sample }, { data: engagement }, { data: messageStats }, { data: aiSettings }, { data: aiDrafts }, { data: trackerRows }, { data: branchRows }] = await Promise.all([
@@ -330,7 +330,7 @@ export default async function CampaignPage({
   const counts: Record<string, number> = {};
   for (const e of enrollments ?? []) counts[e.status] = (counts[e.status] ?? 0) + 1;
   const sampleData = sample ? contactData(sample) : SAMPLE_CONTACT;
-  const locked = campaign.status === "active";
+  const locked = campaign.status === "active" || !canWrite;
   const testMailboxes = (mailboxes ?? []).filter((m) => m.status === "active").sort((a, b) => Number(chosen.has(b.id)) - Number(chosen.has(a.id)));
   return (
     <div className="flex max-w-3xl flex-col gap-4">
@@ -339,7 +339,7 @@ export default async function CampaignPage({
         actions={
           <>
             <span className="text-sm text-slate-500">{tLabel(t, "st", campaign.status)}</span>
-            {locked ? (
+            {!canWrite ? null : locked ? (
               <form action={pauseCampaign.bind(null, id)}>
                 <Button type="submit" variant="secondary">
                   {t("cm.pause")}

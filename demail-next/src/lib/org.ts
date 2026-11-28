@@ -5,7 +5,7 @@ import { cleanText, displayName } from "@/lib/input";
 import { createClient } from "@/lib/supabase/server";
 
 export const ORG_COOKIE = "demail_org";
-export type Role = "owner" | "admin" | "member";
+export type Role = "owner" | "admin" | "member" | "viewer";
 
 export type Workspace = { id: string; name: string; is_agency: boolean; agency_id: string | null; via_agency: boolean };
 // Resolves the signed-in user and current organization; the cookie is only a hint checked against my_workspaces.
@@ -29,7 +29,7 @@ export const getOrgContext = cache(async () => {
   }));
   const org = orgs.find((o) => o.id === current.id)!;
   const role: Role = current.role;
-  return { supabase, user: auth.user, org, orgs, role, canManage: role === "owner" || role === "admin" };
+  return { supabase, user: auth.user, org, orgs, role, canManage: role === "owner" || role === "admin", canWrite: role !== "viewer" };
 });
 export async function setOrgCookie(id: string) {
   (await cookies()).set(ORG_COOKIE, id, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });

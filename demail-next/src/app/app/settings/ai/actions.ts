@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { canSeal, sealFor } from "@/lib/crypto/secretbox";
 import { checkBaseUrl } from "@/lib/ai/shared";
 import { aiCall, aiErrorMessage } from "@/lib/ai/run";
+import { recordAudit } from "@/lib/audit";
 const PATH = "/app/settings/ai";
 const fail = (message: string): never => redirect(`${PATH}?error=${encodeURIComponent(message)}`);
 const done = (message: string): never => {
@@ -66,7 +67,7 @@ export async function saveAiSettings(formData: FormData) {
   return done("AI settings saved.");
 }
 export async function saveAiKey(formData: FormData) {
-  const { org } = await manager();
+  const { org, user } = await manager();
   if (!canSeal()) return fail("Set MAILBOX_ENCRYPTION_KEY on the server to store a workspace key.");
   const key = String(formData.get("api_key") ?? "").trim();
   if (key.length < 8 || key.length > 500 || /\s/.test(key)) return fail("Paste the whole API key: 8 to 500 characters with no spaces.");
@@ -74,12 +75,14 @@ export async function saveAiKey(formData: FormData) {
     .from("ai_credentials")
     .upsert({ organization_id: org.id, ciphertext: sealFor("ai-key", key), key_hint: key.slice(-4) });
   if (error) return fail("Could not store the AI key.");
+  await recordAudit({ orgId: org.id, actor: user.id, action: "ai_key.set", targetType: "ai_key" });
   return done("AI key saved.");
 }
 export async function removeAiKey() {
-  const { org } = await manager();
+  const { org, user } = await manager();
   const { error } = await createAdminClient().from("ai_credentials").delete().eq("organization_id", org.id);
   if (error) return fail("Could not remove the AI key.");
+  await recordAudit({ orgId: org.id, actor: user.id, action: "ai_key.removed", targetType: "ai_key" });
   return done("AI key removed.");
 }
 export async function testAi() {

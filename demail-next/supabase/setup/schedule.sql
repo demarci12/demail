@@ -135,7 +135,7 @@ select cron.schedule(
   $job$
 );
 select cron.unschedule('demail-purge') where exists (select 1 from cron.job where jobname = 'demail-purge');
-select cron.schedule('demail-purge', '17 3 * * *', $job$ select public.purge_old_events(); $job$);
+select cron.schedule('demail-purge', '17 3 * * *', $job$ select public.purge_old_events(); select public.purge_audit_events(); $job$);
 -- demail-forms: every minute, sends form notifications and double opt-in links and removes files of deleted submissions. Idempotent, so re-running this file is safe.
 select cron.unschedule('demail-forms') where exists (select 1 from cron.job where jobname = 'demail-forms');
 select cron.schedule(

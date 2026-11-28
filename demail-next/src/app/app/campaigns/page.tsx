@@ -4,7 +4,7 @@ import { Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n";
 export default async function CampaignsPage() {
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
   const t = await getT();
   const { data: campaigns } = await supabase.from("campaigns").select("id, name, status, created_at").eq("organization_id", org.id).order("created_at", { ascending: false });
   return (
@@ -12,9 +12,11 @@ export default async function CampaignsPage() {
       <PageHeader
         title={t("nav.campaigns")}
         actions={
-          <Link href="/app/campaigns/new" className="rounded-md bg-sky-600 px-3 py-2 text-sm font-medium text-white hover:bg-sky-700">
-            {t("cp.new")}
-          </Link>
+          canWrite ? (
+            <Link href="/app/campaigns/new" className="rounded-md bg-sky-600 px-3 py-2 text-sm font-medium text-white hover:bg-sky-700">
+              {t("cp.new")}
+            </Link>
+          ) : undefined
         }
       />
       <Card className="p-0">

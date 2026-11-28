@@ -2292,6 +2292,38 @@ export type Database = {
         Update: { auto_pause?: boolean; updated_at?: string };
         Relationships: [];
       };
+      workspace_security: {
+        Row: { organization_id: string; require_two_factor: boolean; audit_retention_days: number; updated_at: string };
+        Insert: { organization_id: string; require_two_factor?: boolean; audit_retention_days?: number; updated_at?: string };
+        Update: { require_two_factor?: boolean; audit_retention_days?: number; updated_at?: string };
+        Relationships: [];
+      };
+      audit_events: {
+        Row: {
+          id: string;
+          organization_id: string;
+          actor: string | null;
+          action: string;
+          target_type: string | null;
+          target_id: string | null;
+          metadata: Json;
+          ip_prefix: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          actor?: string | null;
+          action: string;
+          target_type?: string | null;
+          target_id?: string | null;
+          metadata?: Json;
+          ip_prefix?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['audit_events']['Insert']>;
+        Relationships: [];
+      };
       dnsbl_pauses: {
         Row: {
           organization_id: string;
@@ -2372,6 +2404,7 @@ export type Database = {
       };
       sync_live_segments: { Args: Record<string, never>; Returns: number };
       evaluate_step_promotion: { Args: { p_step: string }; Returns: Json };
+      can_write_org: { Args: { org: string }; Returns: boolean };
       undo_promotion: { Args: { p_step: string }; Returns: boolean };
       run_campaign_rules: { Args: Record<string, never>; Returns: number };
       promote_variant_winners: { Args: Record<string, never>; Returns: number };
@@ -2531,7 +2564,7 @@ export type Database = {
       };
     };
     Enums: {
-      member_role: "owner" | "admin" | "member";
+      member_role: "owner" | "admin" | "member" | "viewer";
       mailbox_status: "active" | "paused" | "disconnected";
       campaign_status: "draft" | "active" | "paused" | "completed";
       step_type: "email" | "wait" | "branch";

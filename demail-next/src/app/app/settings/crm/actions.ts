@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { canSeal, sealFor } from "@/lib/crypto/secretbox";
 import { CrmError, checkToken, portalId } from "@/lib/crm/hubspot";
 import { crmBackoffMs, runCrmTick } from "@/lib/crm/run";
+import { recordAudit } from "@/lib/audit";
 const PATH = "/app/settings/crm";
 const PROVIDER = "hubspot" as const;
 const fail = (message: string): never => redirect(`${PATH}?error=${encodeURIComponent(message)}`);
@@ -20,7 +21,7 @@ async function manager() {
   return ctx;
 }
 export async function connectHubSpot(formData: FormData) {
-  const { org } = await manager();
+  const { org, user } = await manager();
   if (!canSeal()) return fail("Set MAILBOX_ENCRYPTION_KEY on the server to store a HubSpot token.");
   const token = String(formData.get("token") ?? "").trim();
   if (token.length < 10 || token.length > 500 || /\s/.test(token)) return fail("Paste the whole private app token: 10 to 500 characters with no spaces.");
@@ -55,6 +56,7 @@ export async function connectHubSpot(formData: FormData) {
     .from("crm_credentials")
     .upsert({ organization_id: org.id, provider: PROVIDER, ciphertext: sealFor("crm-token", token), key_hint: token.slice(-4) });
   if (credError) return fail("Could not store the HubSpot token.");
+  await recordAudit({ orgId: org.id, actor: user.id, action: "crm.connected", targetType: "crm", metadata: { provider: PROVIDER } });
   return done("HubSpot connected. The first sync starts within 5 minutes.");
 }
 const uuid = z.string().uuid();
@@ -140,11 +142,12 @@ export async function dismissSkippedReplies() {
   return done("Skipped replies dismissed. They stay out of HubSpot.");
 }
 export async function disconnectCrm() {
-  const { org } = await manager();
+  const { org, user } = await manager();
   const admin = createAdminClient();
   const { error: linkError } = await admin.from("crm_contact_links").delete().eq("organization_id", org.id).eq("provider", PROVIDER);
   if (linkError) return fail("Could not remove the HubSpot links.");
   const { error } = await admin.from("crm_connections").delete().eq("organization_id", org.id).eq("provider", PROVIDER);
   if (error) return fail("Could not disconnect HubSpot.");
+  await recordAudit({ orgId: org.id, actor: user.id, action: "crm.disconnected", targetType: "crm", metadata: { provider: PROVIDER } });
   return done("HubSpot disconnected. The token and contact links were removed; your contacts stay.");
 }

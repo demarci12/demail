@@ -7,6 +7,7 @@ import { getOrgContext } from "@/lib/org";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkAndStore } from "@/lib/deliverability/run";
 import { applyDnsblPauses } from "@/lib/deliverability/dnsbl-run";
+import { recordAudit } from "@/lib/audit";
 
 const HOSTNAME = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const schema = z.object({
@@ -25,7 +26,7 @@ const fail = (message: string): never => redirect("/app/deliverability?error=" +
 const done = (message: string): never => redirect("/app/deliverability?message=" + encodeURIComponent(message));
 
 export async function addDomain(formData: FormData) {
-  const { supabase, org, canManage } = await getOrgContext();
+  const { supabase, org, user, canManage } = await getOrgContext();
   if (!canManage) return fail("Only owners and admins can add sending domains.");
   const parsed = schema.safeParse({
     domain: formData.get("domain"),
@@ -40,12 +41,13 @@ export async function addDomain(formData: FormData) {
     dkim_selector: parsed.data.dkim_selector || null,
   });
   if (error) return fail(error.code === "23505" ? "That domain is already listed." : "Could not add the domain.");
+  await recordAudit({ orgId: org.id, actor: user.id, action: "domain.added", targetType: "domain", metadata: { domain: parsed.data.domain } });
   revalidatePath("/app/deliverability");
   redirect("/app/deliverability");
 }
 
 export async function checkDomainNow(id: string) {
-  const { supabase, org, canManage } = await getOrgContext();
+  const { supabase, org, user, canManage } = await getOrgContext();
   if (!canManage) return fail("Only owners and admins can run domain checks.");
   // The read goes through row level security and the organization filter, so another workspace's domain is never found.
   const { data: domain } = await supabase
@@ -59,14 +61,16 @@ export async function checkDomainNow(id: string) {
     return fail("This domain was checked less than a minute ago. Try again shortly.");
   }
   await checkAndStore(createAdminClient(), domain);
+  await recordAudit({ orgId: org.id, actor: user.id, action: "domain.checked", targetType: "domain", targetId: id, metadata: { domain: domain.domain } });
   revalidatePath("/app/deliverability");
   return done("Check finished.");
 }
 
 export async function removeDomain(id: string) {
-  const { supabase, org, canManage } = await getOrgContext();
+  const { supabase, org, user, canManage } = await getOrgContext();
   if (!canManage) return fail("Only owners and admins can remove sending domains.");
   await supabase.from("sending_domains").delete().eq("id", id).eq("organization_id", org.id);
+  await recordAudit({ orgId: org.id, actor: user.id, action: "domain.removed", targetType: "domain", targetId: id });
   revalidatePath("/app/deliverability");
 }
 

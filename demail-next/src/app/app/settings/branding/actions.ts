@@ -6,6 +6,7 @@ import { cleanText, isHttpsUrl, isSafeName, normalizeHostname } from "@/lib/inpu
 import { checkAndStorePortal } from "@/lib/deliverability/run";
 import { appHost } from "@/lib/portal";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { recordAudit } from "@/lib/audit";
 const PATH = "/app/settings/branding";
 const HEX_RE = /^#[0-9a-f]{6}$/;
 const LINKS = "Links must be full https:// addresses.";
@@ -55,13 +56,14 @@ export async function removeBranding() {
   return done("Branding removed. Demail is shown again.");
 }
 export async function addPortalDomain(formData: FormData) {
-  const { supabase, org } = await manager();
+  const { supabase, org, user } = await manager();
   const hostname = normalizeHostname(formData.get("hostname"));
   if (!hostname) return fail("Enter a public hostname like portal.example.com.");
   if (hostname === appHost().replace(/:\d+$/, "")) return fail("That is the main address of this app. Use a hostname of your own.");
   const { error } = await supabase.from("portal_domains").insert({ organization_id: org.id, hostname });
   if (error?.code === "23505") return fail("This agency already has a custom domain. Remove it before adding another.");
   if (error) return fail("Could not add the custom domain.");
+  await recordAudit({ orgId: org.id, actor: user.id, action: "portal_domain.added", targetType: "portal_domain", metadata: { hostname } });
   return done("Custom domain added. Publish the TXT record, then check it.");
 }
 export async function checkPortalDomain() {
@@ -87,8 +89,9 @@ export async function checkPortalDomain() {
   return done("Custom domain verified.");
 }
 export async function removePortalDomain() {
-  const { supabase, org } = await manager();
+  const { supabase, org, user } = await manager();
   const { error } = await supabase.from("portal_domains").delete().eq("organization_id", org.id);
   if (error) return fail("Could not remove the custom domain.");
+  await recordAudit({ orgId: org.id, actor: user.id, action: "portal_domain.removed", targetType: "portal_domain" });
   return done("Custom domain removed. Ask the operator to remove the hostname from the hosting project and from Supabase Auth Redirect URLs.");
 }

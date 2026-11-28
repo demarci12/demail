@@ -31,15 +31,22 @@ function idemStore(client: SupabaseClient): IdemStore {
   };
 }
 
+// A key writes only while the member who made it still holds a writing role, so demoting someone to viewer silences their keys.
+async function requireWritingCreator(client: SupabaseClient, orgId: string, creator: string | null) {
+  const { data } = creator ? await client.from("organization_members").select("role").eq("organization_id", orgId).eq("user_id", creator).maybeSingle() : { data: null };
+  if (!data || data.role === "viewer") throw new ApiError(403, "forbidden", "The member who created this key can no longer write.");
+}
+
 // Resolves the key to its workspace, checks scope and the per-key rate bucket. Every failure is a stable ApiError.
 export async function withApiKey(request: Request, scope: Scope, client: SupabaseClient = loose()) {
   const parsed = parseKey(bearerToken(request.headers.get("authorization")) ?? "");
   const unauthorized = () => new ApiError(401, "unauthorized", "Send a valid API key as Authorization: Bearer <key>.", { "www-authenticate": "Bearer" });
   if (!parsed) throw unauthorized();
-  const { data: row } = await client.from("api_keys").select("id, organization_id, secret_hash, scopes, revoked_at").eq("prefix", parsed.prefix).maybeSingle();
+  const { data: row } = await client.from("api_keys").select("id, organization_id, secret_hash, scopes, revoked_at, created_by").eq("prefix", parsed.prefix).maybeSingle();
   const ok = hashesEqual(parsed.hash, row?.secret_hash ?? NO_KEY);
   if (!row || !ok || row.revoked_at) throw unauthorized();
   if (!hasScope(row.scopes as string[], scope)) throw new ApiError(403, "forbidden", `This key lacks the ${scope} scope.`);
+  if (scope.endsWith(":write")) await requireWritingCreator(client, row.organization_id as string, row.created_by as string | null);
   const { data: hits, error } = await client.rpc("api_rate_hit", { p_key: row.id });
   if (error) throw new ApiError(500, "internal", "The request could not be processed.");
   const limit = rateLimit();

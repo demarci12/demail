@@ -39,10 +39,10 @@ describe("keys", () => {
 
 describe("withApiKey", () => {
   const key = generateKey();
-  const row = { id: ID, organization_id: ORG, secret_hash: key.hash, scopes: ["contacts:read"], revoked_at: null as string | null };
-  const fake = (r: typeof row | null, hits = 1) =>
+  const row = { id: ID, organization_id: ORG, secret_hash: key.hash, scopes: ["contacts:read"], revoked_at: null as string | null, created_by: ID };
+  const fake = (r: typeof row | null, hits = 1, role = "member") =>
     ({
-      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: r }) }) }) }),
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: r }), eq: () => ({ maybeSingle: async () => ({ data: { role } }) }) }) }) }),
       rpc: async () => ({ data: hits, error: null }),
     }) as unknown as SupabaseClient;
   const req = (token: string) => new Request("http://x/api/v1/contacts", { headers: { authorization: `Bearer ${token}` } });
@@ -57,6 +57,11 @@ describe("withApiKey", () => {
     for (const [token, r] of [[wrong, row], [key.token, null], [key.token, { ...row, revoked_at: "2026-01-01T00:00:00Z" }]] as const) {
       await expect(withApiKey(req(token), "contacts:read", fake(r))).rejects.toMatchObject({ status: 401, code: "unauthorized" });
     }
+  });
+  test("a write key whose creator became a viewer is 403", async () => {
+    const w = { ...row, scopes: ["contacts:write"] };
+    await expect(withApiKey(req(key.token), "contacts:write", fake(w, 1, "viewer"))).rejects.toMatchObject({ status: 403 });
+    await expect(withApiKey(req(key.token), "contacts:write", fake(w, 1, "member"))).resolves.toMatchObject({ orgId: ORG });
   });
   test("a missing scope is 403 and the rate limit is 429", async () => {
     await expect(withApiKey(req(key.token), "contacts:write", fake(row))).rejects.toMatchObject({ status: 403, code: "forbidden" });

@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { recordAudit } from "@/lib/audit";
 import { getOrgContext } from "@/lib/org";
 import { canSeal, sealFor } from "@/lib/crypto/secretbox";
 import { checkWebhookUrl } from "@/lib/webhooks/url";
@@ -11,7 +12,7 @@ export type EndpointState = { error?: string; secret?: string } | null;
 const uuid = z.string().uuid();
 
 export async function createWebhookEndpoint(_prev: EndpointState, formData: FormData): Promise<EndpointState> {
-  const { supabase, org, canManage } = await getOrgContext();
+  const { supabase, user, org, canManage } = await getOrgContext();
   if (!canManage) return { error: "Only owners and admins can add webhooks." };
   if (!canSeal()) return { error: "Set MAILBOX_ENCRYPTION_KEY on the server to store a webhook secret." };
   const url = checkWebhookUrl(String(formData.get("url") ?? ""));
@@ -28,20 +29,23 @@ export async function createWebhookEndpoint(_prev: EndpointState, formData: Form
     p_secret_sealed: sealFor("webhook-secret", secret),
   });
   if (error) return { error: error.code === "54000" ? "This workspace has 20 endpoints. Remove one first." : "Could not add the webhook." };
+  await recordAudit({ orgId: org.id, actor: user.id, action: "webhook.created", targetType: "webhook", metadata: { events: events.join(" ") } });
   revalidatePath("/app/settings/webhooks");
   return { secret };
 }
 
 export async function toggleWebhookEndpoint(id: string, enabled: boolean) {
-  const { supabase, org, canManage } = await getOrgContext();
+  const { supabase, user, org, canManage } = await getOrgContext();
   if (!canManage || !uuid.safeParse(id).success) return;
   await (supabase as unknown as SupabaseClient).from("webhook_endpoints").update({ enabled }).eq("id", id).eq("organization_id", org.id);
+  await recordAudit({ orgId: org.id, actor: user.id, action: enabled ? "webhook.enabled" : "webhook.disabled", targetType: "webhook", targetId: id });
   revalidatePath("/app/settings/webhooks");
 }
 
 export async function deleteWebhookEndpoint(id: string) {
-  const { supabase, org, canManage } = await getOrgContext();
+  const { supabase, user, org, canManage } = await getOrgContext();
   if (!canManage || !uuid.safeParse(id).success) return;
   await (supabase as unknown as SupabaseClient).from("webhook_endpoints").delete().eq("id", id).eq("organization_id", org.id);
+  await recordAudit({ orgId: org.id, actor: user.id, action: "webhook.deleted", targetType: "webhook", targetId: id });
   revalidatePath("/app/settings/webhooks");
 }

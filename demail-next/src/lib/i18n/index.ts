@@ -25,3 +25,8 @@ export function fromAcceptLanguage(header: string | null | undefined): Locale {
   }
   return "en";
 }
+// Translates a stored value such as a status through "<prefix>.<value>"; an unknown value is shown as it is.
+export function tLabel(t: Translate, prefix: string, value: string): string {
+  const key = `${prefix}.${value}`;
+  return key in en ? t(key as MessageKey) : value;
+}

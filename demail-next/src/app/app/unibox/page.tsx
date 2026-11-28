@@ -3,7 +3,9 @@ import { getOrgContext } from "@/lib/org";
 import { Alert, Card, PageHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
-import { INTENTS, INTENT_LABELS, isIntent } from "@/lib/ai/shared";
+import { INTENTS, isIntent } from "@/lib/ai/shared";
+import { getT } from "@/lib/i18n/server";
+import { tLabel } from "@/lib/i18n";
 import { syncNow } from "./actions";
 import { UniboxLive } from "./live";
 const PAGE = 30;
@@ -11,6 +13,7 @@ type Search = { error?: string; mailbox?: string; status?: string; unread?: stri
 export default async function UniboxPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
   const { supabase, org } = await getOrgContext();
+  const tr = await getT();
   const status = sp.status === "archived" ? "archived" : "open";
   const { data: boxes } = await supabase.from("mailboxes").select("id, email, provider, status").eq("organization_id", org.id).order("email");
   const mailboxes = boxes ?? [];
@@ -39,54 +42,54 @@ export default async function UniboxPage({ searchParams }: { searchParams: Promi
     <div className="flex max-w-4xl flex-col gap-4">
       <UniboxLive organizationId={org.id} />
       <PageHeader
-        title="Unibox"
+        title={tr("nav.unibox")}
         actions={
           <>
             <form action={syncNow}>
               <Button type="submit" variant="secondary">
-                Sync now
+                {tr("ub.sync")}
               </Button>
             </form>
             <Link href="/app/unibox/compose" className="inline-flex h-9 items-center rounded-md bg-sky-600 px-3 text-sm font-medium text-white hover:bg-sky-700">
-              Compose
+              {tr("ub.compose")}
             </Link>
           </>
         }
       />
       {sp.error && <Alert>{sp.error}</Alert>}
       <form className="flex flex-wrap items-center gap-2 text-sm" method="get">
-        <Select name="status" defaultValue={status} className="w-32" aria-label="Status">
-          <option value="open">Open</option>
-          <option value="archived">Archived</option>
+        <Select name="status" defaultValue={status} className="w-32" aria-label={tr("ub.status")}>
+          <option value="open">{tr("ub.open")}</option>
+          <option value="archived">{tr("ub.archived")}</option>
         </Select>
-        <Select name="mailbox" defaultValue={sp.mailbox ?? ""} className="w-56" aria-label="Mailbox">
-          <option value="">All mailboxes</option>
+        <Select name="mailbox" defaultValue={sp.mailbox ?? ""} className="w-56" aria-label={tr("cm.mailbox")}>
+          <option value="">{tr("ub.allMailboxes")}</option>
           {oauth.map((m) => (
             <option key={m.id} value={m.id}>
               {m.email}
             </option>
           ))}
         </Select>
-        <Select name="intent" defaultValue={isIntent(sp.intent) ? sp.intent : ""} className="w-44" aria-label="Intent">
-          <option value="">Any intent</option>
+        <Select name="intent" defaultValue={isIntent(sp.intent) ? sp.intent : ""} className="w-44" aria-label={tr("ub.intent")}>
+          <option value="">{tr("ub.anyIntent")}</option>
           {INTENTS.map((i) => (
             <option key={i} value={i}>
-              {INTENT_LABELS[i]}
+              {tLabel(tr, "in", i)}
             </option>
           ))}
         </Select>
         <label className="flex items-center gap-1">
-          <input type="checkbox" name="unread" value="1" defaultChecked={sp.unread === "1"} /> Unread only
+          <input type="checkbox" name="unread" value="1" defaultChecked={sp.unread === "1"} /> {tr("ub.unreadOnly")}
         </label>
         <Button type="submit" variant="secondary">
-          Filter
+          {tr("contacts.filter")}
         </Button>
       </form>
       <Card className="p-0">
         <ul>
           {threads.map((t) => {
             const c = t.contact_id ? contacts.get(t.contact_id) : undefined;
-            const who = c ? [c.first_name, c.last_name].filter(Boolean).join(" ") || c.email : "Unknown sender";
+            const who = c ? [c.first_name, c.last_name].filter(Boolean).join(" ") || c.email : tr("ub.unknown");
             return (
               <li key={t.id} className="border-b border-slate-100 last:border-0">
                 <Link href={`/app/unibox/${t.id}`} className="flex items-start gap-3 p-3 hover:bg-slate-50">
@@ -94,8 +97,8 @@ export default async function UniboxPage({ searchParams }: { searchParams: Promi
                   <span className="min-w-0 flex-1">
                     <span className={`flex gap-2 text-sm ${t.is_unread ? "font-semibold" : ""}`}>
                       <span className="shrink-0">{who}</span>
-                      <span className="truncate">{t.subject || "(no subject)"}</span>
-                      {t.intent && <span className="shrink-0 rounded bg-slate-100 px-1.5 text-xs font-normal text-slate-600">{INTENT_LABELS[t.intent]}</span>}
+                      <span className="truncate">{t.subject || tr("ub.nosubject")}</span>
+                      {t.intent && <span className="shrink-0 rounded bg-slate-100 px-1.5 text-xs font-normal text-slate-600">{tLabel(tr, "in", t.intent)}</span>}
                     </span>
                     <span className="block truncate text-xs text-slate-500">{t.snippet}</span>
                     <span className="block text-xs text-slate-400">{boxEmail.get(t.mailbox_id)}</span>
@@ -111,10 +114,10 @@ export default async function UniboxPage({ searchParams }: { searchParams: Promi
             <li className="p-4 text-sm text-slate-500">
               {oauth.length === 0 ? (
                 <>
-                  No Google or Microsoft mailbox is connected. <Link href="/app/mailboxes" className="underline">Connect one on the Mailboxes page</Link> to read replies here.
+                  {tr("ub.noMailbox")} <Link href="/app/mailboxes" className="underline">{tr("ub.connectOne")}</Link> {tr("ub.toRead")}
                 </>
               ) : (
-                "Nothing here yet. Only replies to Demail campaign mail and mail you send from the unibox appear."
+                tr("ub.empty")
               )}
             </li>
           )}
@@ -122,7 +125,7 @@ export default async function UniboxPage({ searchParams }: { searchParams: Promi
       </Card>
       {rows.length > PAGE && (
         <Link href={`/app/unibox?${nextParams.toString()}`} className="self-start text-sm text-sky-700 underline">
-          Older threads
+          {tr("ub.older")}
         </Link>
       )}
     </div>

@@ -4,14 +4,17 @@ import { getOrgContext } from "@/lib/org";
 import { fileDisplayName } from "@/lib/forms/files";
 import { parseFields } from "@/lib/input";
 import { Card, PageHeader } from "@/components/ui/card";
+import { getT } from "@/lib/i18n/server";
+import type { Translate } from "@/lib/i18n";
 const when = (at: string) => `${new Date(at).toISOString().replace("T", " ").slice(0, 16)} UTC`;
 // Answers are untrusted visitor text, so they render as plain React text, cut to 300 characters.
-function answerText(value: unknown) {
-  const text = typeof value === "boolean" ? (value ? "Yes" : "No") : typeof value === "string" ? value : JSON.stringify(value);
+function answerText(value: unknown, t: Translate) {
+  const text = typeof value === "boolean" ? (value ? t("fm.yes") : t("fm.no")) : typeof value === "string" ? value : JSON.stringify(value);
   return text.length > 300 ? `${text.slice(0, 300)}...` : text;
 }
 export default async function FormSubmissionsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const t = await getT();
   const { supabase, org } = await getOrgContext();
   const { data: form } = await supabase.from("forms").select("id, name, fields").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!form) notFound();
@@ -36,9 +39,9 @@ export default async function FormSubmissionsPage({ params }: { params: Promise<
   const labelByKey = new Map((parseFields(form.fields) ?? []).map((f) => [f.key, f.label]));
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <PageHeader title={`${form.name}: submissions`} />
+      <PageHeader title={t("fm.subTitle", { name: form.name })} />
       <Link href={`/app/forms/${form.id}`} className="-mt-4 text-sm text-sky-700 hover:underline">
-        Back to the form
+        {t("fm.backForm")}
       </Link>
       <Card className="p-0">
         <ul>
@@ -49,11 +52,11 @@ export default async function FormSubmissionsPage({ params }: { params: Promise<
                 <div className="flex flex-wrap items-baseline gap-x-3">
                   <span className="text-slate-500">{when(r.created_at)}</span>
                   <Link href={`/app/contacts/${r.contact_id}`} className="text-sky-700 hover:underline">
-                    {emailById.get(r.contact_id) ?? "Contact"}
+                    {emailById.get(r.contact_id) ?? t("fm.contact")}
                   </Link>
-                  <span className="text-slate-500">{r.consented ? "Consented" : "No consent box ticked"}</span>
-                  {r.enrolled && <span className="text-slate-500">Enrolled</span>}
-                  {r.optin_confirmed_at && <span className="text-slate-500">Email confirmed</span>}
+                  <span className="text-slate-500">{r.consented ? t("fm.consented") : t("fm.noConsent")}</span>
+                  {r.enrolled && <span className="text-slate-500">{t("fm.enrolled")}</span>}
+                  {r.optin_confirmed_at && <span className="text-slate-500">{t("fm.emailConfirmed")}</span>}
                 </div>
                 {(filesBySubmission.get(r.id) ?? []).map((f) => (
                   <p key={f.id} className="break-words text-slate-700">
@@ -61,21 +64,21 @@ export default async function FormSubmissionsPage({ params }: { params: Promise<
                     <a href={`/app/forms/${form.id}/files/${f.id}`} className="text-sky-700 hover:underline">
                       {fileDisplayName(f.original_name, f.content_type)}
                     </a>{" "}
-                    <span className="text-xs text-slate-500">({Math.max(1, Math.round(f.size_bytes / 1024))} KB, link valid for 1 minute)</span>
+                    <span className="text-xs text-slate-500">{t("fm.fileInfo", { kb: Math.max(1, Math.round(f.size_bytes / 1024)) })}</span>
                   </p>
                 ))}
                 {answers.filter(([key]) => !(filesBySubmission.get(r.id) ?? []).some((f) => f.field_key === key)).map(([key, value]) => (
                   <p key={key} className="whitespace-pre-wrap break-words text-slate-700">
-                    {labelByKey.get(key) ?? key}: {answerText(value)}
+                    {labelByKey.get(key) ?? key}: {answerText(value, t)}
                   </p>
                 ))}
               </li>
             );
           })}
-          {(rows ?? []).length === 0 && <li className="p-4 text-sm text-slate-500">No submissions yet.</li>}
+          {(rows ?? []).length === 0 && <li className="p-4 text-sm text-slate-500">{t("fm.noSubs")}</li>}
         </ul>
       </Card>
-      {(rows ?? []).length === 100 && <p className="text-xs text-slate-500">Showing the newest 100 submissions.</p>}
+      {(rows ?? []).length === 100 && <p className="text-xs text-slate-500">{t("fm.newest")}</p>}
     </div>
   );
 }

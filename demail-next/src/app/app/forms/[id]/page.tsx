@@ -2,50 +2,54 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
 import { publicEnv } from "@/lib/env";
-import { FIELD_TYPES, FIELD_TYPE_LABELS, MAPS_TO, MAPS_TO_LABELS, parseFields, type FormField } from "@/lib/input";
+import { FIELD_TYPES, MAPS_TO, parseFields, type FormField } from "@/lib/input";
+import { getT } from "@/lib/i18n/server";
+import type { MessageKey } from "@/lib/i18n";
+import { tLabel } from "@/lib/i18n";
 import { Alert, Card, PageHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { addField, deleteForm, moveField, removeField, saveForm, saveFormMail, updateField } from "../actions";
 const textarea = "w-full rounded-md border border-slate-300 bg-white p-3 text-sm focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100";
-function FieldControls({ field }: { field?: FormField }) {
+async function FieldControls({ field }: { field?: FormField }) {
+  const t = await getT();
   return (
     <>
-      <Field label="Label">
+      <Field label={t("contacts.label")}>
         <Input name="label" required maxLength={100} defaultValue={field?.label ?? ""} />
       </Field>
-      <Field label="Type">
+      <Field label={t("fm.type")}>
         <Select name="type" defaultValue={field?.type ?? "text"}>
-          {FIELD_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {FIELD_TYPE_LABELS[t]}
+          {FIELD_TYPES.map((ty) => (
+            <option key={ty} value={ty}>
+              {t(`fm.ft.${ty}` as MessageKey)}
             </option>
           ))}
         </Select>
       </Field>
-      <Field label="Saves to">
+      <Field label={t("fm.savesTo")}>
         <Select name="maps_to" defaultValue={field?.maps_to ?? "custom"}>
           {MAPS_TO.map((m) => (
             <option key={m} value={m}>
-              {MAPS_TO_LABELS[m]}
+              {t(`fm.mt.${m}` as MessageKey)}
             </option>
           ))}
         </Select>
       </Field>
-      <Field label="Placeholder">
+      <Field label={t("fm.placeholder")}>
         <Input name="placeholder" maxLength={100} defaultValue={field?.placeholder ?? ""} />
       </Field>
-      <p className="col-span-2 text-xs text-slate-500">File upload fields keep the file with the submission (PDF, PNG, JPEG, WebP or text, up to 3 MB; set Saves to: Only keep the answer).</p>
-      <Field label="Dropdown options, one per line">
+      <p className="col-span-2 text-xs text-slate-500">{t("fm.fileHint")}</p>
+      <Field label={t("fm.options")}>
         <textarea name="options" rows={3} defaultValue={(field?.options ?? []).join("\n")} className={textarea} />
       </Field>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="required" defaultChecked={field?.required ?? false} /> Required
+        <input type="checkbox" name="required" defaultChecked={field?.required ?? false} /> {t("fm.required")}
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="page_break" defaultChecked={field?.page_break ?? false} /> Starts a new page
-        <span className="text-xs text-slate-500">Ignored on the first field.</span>
+        <input type="checkbox" name="page_break" defaultChecked={field?.page_break ?? false} /> {t("fm.pageBreak")}
+        <span className="text-xs text-slate-500">{t("fm.pageBreakHint")}</span>
       </label>
     </>
   );
@@ -53,6 +57,7 @@ function FieldControls({ field }: { field?: FormField }) {
 export default async function FormPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; msg?: string }> }) {
   const { id } = await params;
   const { error, msg } = await searchParams;
+  const t = await getT();
   const { supabase, org, canManage } = await getOrgContext();
   const { data: form } = await supabase.from("forms").select("*").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!form) notFound();
@@ -66,96 +71,96 @@ export default async function FormPage({ params, searchParams }: { params: Promi
   ]);
   // Member addresses are shown to owners and admins only, to pick who is notified.
   const admin = canManage ? createAdminClient() : null;
-  const people = admin ? await Promise.all((members ?? []).map(async (m) => ({ id: m.user_id, email: (await admin.auth.admin.getUserById(m.user_id)).data.user?.email ?? "Unknown member" }))) : [];
+  const people = admin ? await Promise.all((members ?? []).map(async (m) => ({ id: m.user_id, email: (await admin.auth.admin.getUserById(m.user_id)).data.user?.email ?? t("fm.unknownMember") }))) : [];
   const picked = new Set((recipientRows ?? []).map((r) => r.user_id));
   const fields = parseFields(form.fields) ?? [];
   const url = `${publicEnv().NEXT_PUBLIC_APP_URL.replace(/\/+$/, "")}/f/${form.slug}`;
-  const embed = `<iframe src="${url}?embed=1" width="100%" height="640" style="border:0" title="Form"></iframe>`;
+  const embed = `<iframe src="${url}?embed=1" width="100%" height="640" style="border:0" title="${t("fm.embedTitle")}"></iframe>`;
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <PageHeader
         title={form.name}
         actions={
           <Link href={`/app/forms/${form.id}/submissions`} className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50">
-            Submissions ({submissions ?? 0})
+            {t("fm.submissions", { n: submissions ?? 0 })}
           </Link>
         }
       />
       <Link href="/app/forms" className="-mt-4 text-sm text-sky-700 hover:underline">
-        All forms
+        {t("fm.all")}
       </Link>
       {error && <Alert>{error}</Alert>}
       {msg && <Alert tone="info">{msg}</Alert>}
       {form.published && (
         <Card className="flex flex-col gap-3 text-sm">
-          <h2 className="font-medium">Share</h2>
-          <Field label="Hosted link">
+          <h2 className="font-medium">{t("fm.share")}</h2>
+          <Field label={t("fm.hosted")}>
             <Input readOnly value={url} />
           </Field>
-          <Field label="Embed on your site">
+          <Field label={t("fm.embed")}>
             <textarea readOnly rows={3} value={embed} className={`${textarea} font-mono text-xs`} />
           </Field>
         </Card>
       )}
       <Card className="flex flex-col gap-3">
-        <h2 className="font-medium">Settings</h2>
+        <h2 className="font-medium">{t("cm.settings")}</h2>
         <form action={saveForm.bind(null, form.id)} className="flex flex-col gap-3">
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="published" defaultChecked={form.published} /> Published (anyone with the link can submit)
+            <input type="checkbox" name="published" defaultChecked={form.published} /> {t("fm.publishedHint")}
           </label>
-          <Field label="Name (only shown to your team)">
+          <Field label={t("fm.nameTeam")}>
             <Input name="name" required maxLength={100} defaultValue={form.name} />
           </Field>
-          <Field label="Title">
+          <Field label={t("fm.titleLabel")}>
             <Input name="title" maxLength={200} defaultValue={form.title} />
           </Field>
-          <Field label="Intro">
+          <Field label={t("fm.introLabel")}>
             <textarea name="intro" rows={3} maxLength={2000} defaultValue={form.intro} className={textarea} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Button text">
+            <Field label={t("fm.button")}>
               <Input name="submit_label" required maxLength={40} defaultValue={form.submit_label} />
             </Field>
-            <Field label="Submissions per day">
+            <Field label={t("fm.perDay")}>
               <Input name="daily_limit" type="text" inputMode="numeric" pattern="[0-9]*" required defaultValue={String(form.daily_limit)} />
             </Field>
           </div>
-          <Field label="Success message">
+          <Field label={t("fm.success")}>
             <textarea name="success_message" rows={2} required maxLength={500} defaultValue={form.success_message} className={textarea} />
           </Field>
-          <Field label="Consent text (leave blank for no consent box)">
+          <Field label={t("fm.consent")}>
             <textarea name="consent_text" rows={2} maxLength={1000} defaultValue={form.consent_text ?? ""} className={textarea} />
           </Field>
           <div className="grid grid-cols-3 gap-3">
-            <Field label="Accent color">
+            <Field label={t("fm.accent")}>
               <Input name="accent_color" required pattern="#[0-9a-fA-F]{6}" defaultValue={form.accent_color} />
             </Field>
-            <Field label="Layout">
+            <Field label={t("fm.layout")}>
               <Select name="layout" defaultValue={form.layout}>
-                <option value="card">Card</option>
-                <option value="plain">Plain</option>
+                <option value="card">{t("fm.layout.card")}</option>
+                <option value="plain">{t("fm.layout.plain")}</option>
               </Select>
             </Field>
-            <Field label="Theme">
+            <Field label={t("fm.theme")}>
               <Select name="theme" defaultValue={form.theme ?? "light"}>
-                <option value="light">Light</option>
-                <option value="dark">Dark</option>
-                <option value="soft">Soft</option>
+                <option value="light">{t("fm.theme.light")}</option>
+                <option value="dark">{t("fm.theme.dark")}</option>
+                <option value="soft">{t("fm.theme.soft")}</option>
               </Select>
             </Field>
           </div>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="focus_mode" defaultChecked={form.focus_mode ?? false} /> Focus mode (one question per screen)
+            <input type="checkbox" name="focus_mode" defaultChecked={form.focus_mode ?? false} /> {t("fm.focus")}
           </label>
-          <Field label="Redirect after submit (optional https address)">
+          <Field label={t("fm.redirect")}>
             <Input name="redirect_url" type="url" maxLength={500} placeholder="https://example.com/thanks" defaultValue={form.redirect_url ?? ""} />
           </Field>
           <p className="text-xs text-slate-600">
-            Visitors go there after a successful submission instead of seeing the success message. Embedded forms show the success message with a Continue link.
+            {t("fm.redirectHint")}
           </p>
-          <Field label="Label for submitters">
+          <Field label={t("fm.labelFor")}>
             <Select name="label_id" defaultValue={form.label_id ?? ""}>
-              <option value="">No label</option>
+              <option value="">{t("fm.noLabel")}</option>
               {(labels ?? []).map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name}
@@ -163,35 +168,34 @@ export default async function FormPage({ params, searchParams }: { params: Promi
               ))}
             </Select>
           </Field>
-          <Field label="Enroll submitters in a campaign">
+          <Field label={t("fm.enrollIn")}>
             <Select name="campaign_id" defaultValue={form.campaign_id ?? ""}>
-              <option value="">Do not enroll</option>
+              <option value="">{t("fm.noEnroll")}</option>
               {(campaigns ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name} ({c.status})
+                  {c.name} ({tLabel(t, "st", c.status)})
                 </option>
               ))}
             </Select>
           </Field>
           <p className="text-xs text-slate-600">
-            Enrollment sends campaign mail to whatever address is typed into the form, using your mailbox limits and sending quota. Addresses are not verified, so
-            keep it off for open public forms. Unsubscribed and suppressed contacts are never enrolled.
+            {t("fm.enrollHint")}
           </p>
           <div>
-            <Button type="submit">Save settings</Button>
+            <Button type="submit">{t("cm.saveSettings")}</Button>
           </div>
         </form>
       </Card>
       {canManage && (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-medium">Mail from this form</h2>
+          <h2 className="font-medium">{t("fm.mail")}</h2>
           <p className="text-xs text-slate-600">
-            Both options are off until you turn them on. They send through the mailbox you pick, count against its daily limit and stay within 200 form mails a day for the workspace.
+            {t("fm.mailHint")}
           </p>
           <form action={saveFormMail.bind(null, form.id)} className="flex flex-col gap-3">
-            <Field label="Send from mailbox">
+            <Field label={t("fm.mailbox")}>
               <Select name="mail_mailbox_id" defaultValue={form.mail_mailbox_id ?? ""}>
-                <option value="">No mailbox</option>
+                <option value="">{t("fm.noMailbox")}</option>
                 {(mailboxes ?? []).map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.email}
@@ -200,53 +204,52 @@ export default async function FormPage({ params, searchParams }: { params: Promi
               </Select>
             </Field>
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="notify_enabled" defaultChecked={form.notify_enabled ?? false} /> Email chosen members when someone submits
+              <input type="checkbox" name="notify_enabled" defaultChecked={form.notify_enabled ?? false} /> {t("fm.notify")}
             </label>
             <fieldset className="flex flex-col gap-1 text-sm">
-              <legend className="mb-1 text-xs font-medium text-slate-600">Members to notify (up to 5, at most 20 submissions a day)</legend>
+              <legend className="mb-1 text-xs font-medium text-slate-600">{t("fm.members")}</legend>
               {people.map((p) => (
                 <label key={p.id} className="flex items-center gap-2">
                   <input type="checkbox" name="recipient" value={p.id} defaultChecked={picked.has(p.id)} /> {p.email}
                 </label>
               ))}
             </fieldset>
-            <p className="text-xs text-slate-600">The email is plain text: the contact, the answers, the names of uploaded files and a link to the submissions page.</p>
+            <p className="text-xs text-slate-600">{t("fm.notifyHint")}</p>
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="double_opt_in" defaultChecked={form.double_opt_in ?? false} /> Double opt-in: ask visitors to confirm their address
+              <input type="checkbox" name="double_opt_in" defaultChecked={form.double_opt_in ?? false} /> {t("fm.doi")}
             </label>
             <p className="text-xs text-slate-600">
-              A new contact stays unsubscribed, with no label and no campaign enrollment, until the visitor opens the link in the email and clicks Confirm. The link works once and expires after 72 hours.
-              Contacts who unsubscribed earlier get no email and are never resubscribed.
+              {t("fm.doiHint")}
             </p>
             <div>
-              <Button type="submit">Save mail settings</Button>
+              <Button type="submit">{t("fm.saveMail")}</Button>
             </div>
           </form>
         </Card>
       )}
       <Card className="flex flex-col gap-4">
-        <h2 className="font-medium">Fields</h2>
+        <h2 className="font-medium">{t("fm.fields")}</h2>
         <ul className="flex flex-col gap-4">
           {fields.map((f, i) => (
             <li key={f.key} className="rounded-md border border-slate-200 p-3">
               <form action={updateField.bind(null, form.id, i)} className="flex flex-col gap-3">
-                <p className="text-xs text-slate-500">Key: {f.key}</p>
+                <p className="text-xs text-slate-500">{t("fm.key", { key: f.key })}</p>
                 <div className="grid grid-cols-2 gap-3">
                   <FieldControls field={f} />
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button type="submit" variant="secondary">
-                    Save field
+                    {t("fm.saveField")}
                   </Button>
                   <Button type="submit" variant="secondary" formAction={moveField.bind(null, form.id, i, "up")} disabled={i === 0} formNoValidate>
-                    Up
+                    {t("cm.up")}
                   </Button>
                   <Button type="submit" variant="secondary" formAction={moveField.bind(null, form.id, i, "down")} disabled={i === fields.length - 1} formNoValidate>
-                    Down
+                    {t("cm.down")}
                   </Button>
                   {f.maps_to !== "email" && (
                     <Button type="submit" variant="danger" formAction={removeField.bind(null, form.id, i)} formNoValidate>
-                      Remove
+                      {t("fm.remove")}
                     </Button>
                   )}
                 </div>
@@ -256,26 +259,26 @@ export default async function FormPage({ params, searchParams }: { params: Promi
         </ul>
         {fields.length < 20 && (
           <form action={addField.bind(null, form.id)} className="flex flex-col gap-3 border-t border-slate-200 pt-4">
-            <h3 className="text-sm font-medium">Add a field</h3>
+            <h3 className="text-sm font-medium">{t("fm.addField")}</h3>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Key (lowercase letters, digits, underscores)">
+              <Field label={t("fm.keyLabel")}>
                 <Input name="key" required maxLength={40} pattern="[a-z][a-z0-9_]{0,39}" />
               </Field>
               <FieldControls />
             </div>
             <div>
-              <Button type="submit">Add field</Button>
+              <Button type="submit">{t("fm.addFieldBtn")}</Button>
             </div>
           </form>
         )}
       </Card>
       {canManage && (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-medium">Delete form</h2>
-          <p className="text-sm text-slate-600">Deletes the form and its submissions. Contacts it created stay.</p>
+          <h2 className="font-medium">{t("fm.deleteTitle")}</h2>
+          <p className="text-sm text-slate-600">{t("fm.deleteHint")}</p>
           <form action={deleteForm.bind(null, form.id)}>
             <Button type="submit" variant="danger">
-              Delete form
+              {t("fm.deleteBtn")}
             </Button>
           </form>
         </Card>

@@ -1,24 +1,26 @@
 "use client";
 import Link from "next/link";
 import { useEffect } from "react";
+import { useT } from "@/lib/i18n/client";
 
 // Keeps the navigation visible when one dashboard page fails to load.
 export default function AppError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  const t = useT();
   useEffect(() => {
     console.error("dashboard page error", error.digest ?? "no digest");
   }, [error]);
   return (
     <div className="flex max-w-lg flex-col items-start gap-3">
-      <h1 className="text-xl font-semibold">This page could not be loaded</h1>
+      <h1 className="text-xl font-semibold">{t("er.title")}</h1>
       <p className="text-sm text-slate-600">
-        Your data is safe. Try again. If it keeps failing, check{" "}
+        {t("er.text")}{" "}
         <Link href="/app/settings/health" className="text-sky-700">
-          Setup health
+          {t("nav.health")}
         </Link>{" "}
-        {error.digest ? `and quote ${error.digest} to whoever runs this instance.` : "or ask whoever runs this instance."}
+        {error.digest ? t("er.quote", { digest: error.digest }) : t("er.ask")}
       </p>
       <button onClick={reset} className="h-9 rounded-md bg-sky-600 px-3 text-sm font-medium text-white hover:bg-sky-700">
-        Try again
+        {t("er.retry")}
       </button>
     </div>
   );

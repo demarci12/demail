@@ -17,9 +17,12 @@ import {
   turnOffAgency,
 } from "./actions";
 import { AttachInviteForm } from "./attach-invite-form";
-const usageOf = (used: number, limit: number | null | undefined) => (limit ? `${used} of ${limit}` : `${used}, no limit`);
+import { getT } from "@/lib/i18n/server";
+import type { Translate } from "@/lib/i18n";
+const usageOf = (used: number, limit: number | null | undefined, t: Translate) => (limit ? t("mb.usesOf", { uses: used, max: limit }) : t("ag.noLimit", { n: used }));
 export default async function AgencyPage({ searchParams }: { searchParams: Promise<{ error?: string; msg?: string }> }) {
   const { error, msg } = await searchParams;
+  const t = await getT();
   const { supabase, org, role, canManage } = await getOrgContext();
   const notices = (
     <>
@@ -51,34 +54,32 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
     const aiTotal = (usage ?? []).reduce((n, u) => n + Number(u.ai_calls_this_month), 0);
     return (
       <div className="flex max-w-4xl flex-col gap-6">
-        <PageHeader title="Agency" />
+        <PageHeader title={t("nav.agency")} />
         {notices}
         <Card className="flex flex-col gap-2 text-sm">
-          <h2 className="font-medium">How access works</h2>
+          <h2 className="font-medium">{t("ag.access")}</h2>
           <p>
-            Every member of {org.name} can open every client workspace with the role they have here: owners stay owners, admins stay admins and
-            members stay members. Pick a client in the workspace switcher or press Open to see that workspace as its team does.
+            {t("ag.accessText", { name: org.name })}
           </p>
           <p className="text-slate-600">
-            A client workspace can have its own members too. Release needs at least one owner of its own in the client workspace, so no workspace is
-            left without an owner.
+            {t("ag.accessNote")}
           </p>
         </Card>
         <Card>
-          <h2 className="mb-3 font-medium">Client workspaces</h2>
+          <h2 className="mb-3 font-medium">{t("ag.clients")}</h2>
           {rows.length === 0 ? (
-            <p className="text-sm text-slate-600">No client workspaces yet.</p>
+            <p className="text-sm text-slate-600">{t("ag.noClients")}</p>
           ) : (
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-slate-500">
                 <tr>
-                  <th className="pb-2">Workspace</th>
-                  <th className="pb-2">Contacts</th>
-                  <th className="pb-2">Active campaigns</th>
-                  <th className="pb-2">Sent in 7 days</th>
-                  <th className="pb-2">Unread threads</th>
-                  <th className="pb-2">Sent this month</th>
-                  <th className="pb-2">AI calls this month</th>
+                  <th className="pb-2">{t("ag.workspace")}</th>
+                  <th className="pb-2">{t("nav.contacts")}</th>
+                  <th className="pb-2">{t("home.stat.active")}</th>
+                  <th className="pb-2">{t("ag.sent7")}</th>
+                  <th className="pb-2">{t("ag.unread")}</th>
+                  <th className="pb-2">{t("ag.sentMonth")}</th>
+                  <th className="pb-2">{t("ag.aiMonth")}</th>
                   <th className="pb-2" />
                 </tr>
               </thead>
@@ -86,30 +87,30 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
                 {rows.map((c) => (
                   <Fragment key={c.id}>
                     <tr className="border-t border-slate-100 align-top">
-                      <td className="py-2">{displayName(c.name, "Client workspace")}</td>
+                      <td className="py-2">{displayName(c.name, t("ag.clientWs"))}</td>
                       <td className="py-2">{c.contacts}</td>
                       <td className="py-2">{c.active_campaigns}</td>
                       <td className="py-2">{c.sent_7d}</td>
                       <td className="py-2">{c.unread_threads}</td>
-                      <td className="py-2">{usageOf(Number(usageFor.get(c.id)?.sent_this_month ?? 0), capFor.get(c.id)?.monthly_send_cap)}</td>
-                      <td className="py-2">{usageOf(Number(usageFor.get(c.id)?.ai_calls_this_month ?? 0), capFor.get(c.id)?.monthly_ai_cap)}</td>
+                      <td className="py-2">{usageOf(Number(usageFor.get(c.id)?.sent_this_month ?? 0), capFor.get(c.id)?.monthly_send_cap, t)}</td>
+                      <td className="py-2">{usageOf(Number(usageFor.get(c.id)?.ai_calls_this_month ?? 0), capFor.get(c.id)?.monthly_ai_cap, t)}</td>
                       <td className="py-2">
                         <div className="flex flex-col items-end gap-1">
                           <div className="flex gap-2">
                             <form action={openClient.bind(null, c.id)}>
                               <Button type="submit" variant="secondary">
-                                Open
+                                {t("ag.open")}
                               </Button>
                             </form>
                             {role === "owner" && (
                               <form action={releaseClient.bind(null, c.id)}>
                                 <Button type="submit" variant="secondary" disabled={Number(c.direct_owners) === 0}>
-                                  Release
+                                  {t("ag.release")}
                                 </Button>
                               </form>
                             )}
                           </div>
-                          {role === "owner" && Number(c.direct_owners) === 0 && <span className="text-xs text-slate-500">Needs its own owner to release</span>}
+                          {role === "owner" && Number(c.direct_owners) === 0 && <span className="text-xs text-slate-500">{t("ag.needsOwner")}</span>}
                         </div>
                       </td>
                     </tr>
@@ -117,14 +118,14 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
                       <tr>
                         <td colSpan={8} className="pb-3">
                           <form action={saveClientCaps.bind(null, c.id)} className="flex flex-wrap items-end gap-2">
-                            <Field label="Monthly send cap">
-                              <Input type="number" name="monthly_send_cap" min={1} max={10000000} placeholder="No limit" defaultValue={capFor.get(c.id)?.monthly_send_cap ?? ""} />
+                            <Field label={t("ag.sendCap")}>
+                              <Input type="number" name="monthly_send_cap" min={1} max={10000000} placeholder={t("ag.nolimit")} defaultValue={capFor.get(c.id)?.monthly_send_cap ?? ""} />
                             </Field>
-                            <Field label="Monthly AI cap">
-                              <Input type="number" name="monthly_ai_cap" min={1} max={1000000} placeholder="No limit" defaultValue={capFor.get(c.id)?.monthly_ai_cap ?? ""} />
+                            <Field label={t("ag.aiCap")}>
+                              <Input type="number" name="monthly_ai_cap" min={1} max={1000000} placeholder={t("ag.nolimit")} defaultValue={capFor.get(c.id)?.monthly_ai_cap ?? ""} />
                             </Field>
                             <Button type="submit" variant="secondary">
-                              Save caps
+                              {t("ag.saveCaps")}
                             </Button>
                           </form>
                         </td>
@@ -137,82 +138,79 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
           )}
         </Card>
         <Card className="flex flex-col gap-3 text-sm">
-          <h2 className="font-medium">Shared limits</h2>
+          <h2 className="font-medium">{t("ag.shared")}</h2>
           <p className="text-slate-600">
-            This month in UTC. The send pool counts campaign mail sent by {org.name} and every client workspace. The AI pool counts AI calls made
-            with this agency&apos;s key, here and by clients. Blank means no limit.
+            {t("ag.sharedText", { name: org.name })}
           </p>
           <dl className="grid grid-cols-[12rem_1fr] gap-y-1">
-            <dt className="text-slate-500">Campaign mail sent</dt>
-            <dd>{usageOf(sentTotal, pools?.monthly_send_pool)}</dd>
-            <dt className="text-slate-500">AI calls with the agency key</dt>
-            <dd>{usageOf(aiTotal, pools?.monthly_ai_pool)}</dd>
-            <dt className="text-slate-500">Key shared with clients</dt>
-            <dd>{pools?.share_ai_key ? "Yes" : "No"}</dd>
+            <dt className="text-slate-500">{t("ag.mailSent")}</dt>
+            <dd>{usageOf(sentTotal, pools?.monthly_send_pool, t)}</dd>
+            <dt className="text-slate-500">{t("ag.aiKeyCalls")}</dt>
+            <dd>{usageOf(aiTotal, pools?.monthly_ai_pool, t)}</dd>
+            <dt className="text-slate-500">{t("ag.keyShared")}</dt>
+            <dd>{pools?.share_ai_key ? t("fm.yes") : t("fm.no")}</dd>
           </dl>
           {canManage && (
             <form action={saveAgencyPools} className="flex flex-col gap-3">
               <div className="flex flex-wrap items-end gap-2">
-                <Field label="Monthly send pool">
-                  <Input type="number" name="monthly_send_pool" min={1} max={10000000} placeholder="No limit" defaultValue={pools?.monthly_send_pool ?? ""} />
+                <Field label={t("ag.sendPool")}>
+                  <Input type="number" name="monthly_send_pool" min={1} max={10000000} placeholder={t("ag.nolimit")} defaultValue={pools?.monthly_send_pool ?? ""} />
                 </Field>
-                <Field label="Monthly AI pool">
-                  <Input type="number" name="monthly_ai_pool" min={1} max={1000000} placeholder="No limit" defaultValue={pools?.monthly_ai_pool ?? ""} />
+                <Field label={t("ag.aiPool")}>
+                  <Input type="number" name="monthly_ai_pool" min={1} max={1000000} placeholder={t("ag.nolimit")} defaultValue={pools?.monthly_ai_pool ?? ""} />
                 </Field>
               </div>
               <label className="flex flex-col gap-0.5">
                 <span className="flex items-center gap-2">
                   <input type="checkbox" name="share_ai_key" defaultChecked={pools?.share_ai_key ?? false} className="h-4 w-4" />
-                  Let client workspaces use this agency&apos;s AI key
+                  {t("ag.shareKey")}
                 </span>
                 <span className="pl-6 text-xs text-slate-500">
-                  Off by default. Your AI provider bills every call a client makes with it. Calls count toward the AI pool and each client&apos;s AI cap.
-                  A client also needs AI turned on.
+                  {t("ag.shareKeyHint")}
                 </span>
               </label>
               <div>
-                <Button type="submit">Save shared limits</Button>
+                <Button type="submit">{t("ag.saveShared")}</Button>
               </div>
             </form>
           )}
         </Card>
         <Card className="flex flex-col gap-2 text-sm">
-          <h2 className="font-medium">White-label</h2>
+          <h2 className="font-medium">{t("ag.white")}</h2>
           <p className="text-slate-600">
-            Show your brand name, logo, accent color and links instead of Demail in this workspace, every client workspace and their hosted forms.
+            {t("ag.whiteText")}
           </p>
           <p>
             <Link href="/app/settings/branding" className="text-sky-700 underline">
-              Open branding
+              {t("ag.openBranding")}
             </Link>
           </p>
         </Card>
         {canManage && (
           <Card className="flex flex-col gap-3">
-            <h2 className="font-medium">New client workspace</h2>
+            <h2 className="font-medium">{t("ag.newClient")}</h2>
             <form action={createClientWorkspace} className="flex items-end gap-2">
-              <Field label="Workspace name">
+              <Field label={t("onb.name")}>
                 <Input name="name" required maxLength={80} />
               </Field>
-              <Button type="submit">Create</Button>
+              <Button type="submit">{t("ag.createBtn")}</Button>
             </form>
           </Card>
         )}
         {canManage && (
           <Card className="flex flex-col gap-3 text-sm">
-            <h2 className="font-medium">Invite an existing workspace</h2>
+            <h2 className="font-medium">{t("ag.attach")}</h2>
             <p>
-              An owner of that workspace opens the link, picks the workspace and accepts. Every member of {org.name} then opens it with the role they
-              have here, and its own members keep their access.
+              {t("ag.attachText", { name: org.name })}
             </p>
-            <p className="text-slate-600">Each link works once and expires after 7 days.</p>
+            <p className="text-slate-600">{t("ag.attachNote")}</p>
             <AttachInviteForm />
             {openInvites.length > 0 && (
               <table className="w-full text-sm">
                 <thead className="text-left text-xs text-slate-500">
                   <tr>
-                    <th className="pb-2">Created</th>
-                    <th className="pb-2">Expires</th>
+                    <th className="pb-2">{t("ag.created")}</th>
+                    <th className="pb-2">{t("mb.expires")}</th>
                     <th className="pb-2" />
                   </tr>
                 </thead>
@@ -224,7 +222,7 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
                       <td className="py-2 text-right">
                         <form action={revokeAttachInvite.bind(null, i.id)}>
                           <Button type="submit" variant="secondary">
-                            Revoke
+                            {t("mb.revoke")}
                           </Button>
                         </form>
                       </td>
@@ -237,11 +235,11 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
         )}
         {role === "owner" && (
           <Card className="flex flex-col gap-3 text-sm">
-            <h2 className="font-medium">Turn off agency</h2>
-            <p className="text-slate-600">Agency mode can be turned off once no client workspaces are left.</p>
+            <h2 className="font-medium">{t("ag.off")}</h2>
+            <p className="text-slate-600">{t("ag.offText")}</p>
             <form action={turnOffAgency}>
               <Button type="submit" variant="danger" disabled={rows.length > 0}>
-                Turn off agency
+                {t("ag.off")}
               </Button>
             </form>
           </Card>
@@ -251,47 +249,46 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
   }
   if (org.agency_id) {
     const { data: agencyRows } = await supabase.rpc("workspace_agency", { p_org: org.id });
-    const agencyName = displayName(agencyRows?.[0]?.agency_name, "an agency");
+    const agencyName = displayName(agencyRows?.[0]?.agency_name, t("ag.anAgency"));
     const { data: poolRows } = await supabase.rpc("workspace_pool_usage", { p_org: org.id });
     const pool = poolRows?.[0];
     return (
       <div className="flex max-w-3xl flex-col gap-6">
-        <PageHeader title="Agency" />
+        <PageHeader title={t("nav.agency")} />
         {notices}
         <Card className="flex flex-col gap-3 text-sm">
-          <h2 className="font-medium">Managed by {agencyName}</h2>
-          <p>Staff of {agencyName} can open this workspace with the role they have in the agency.</p>
+          <h2 className="font-medium">{t("ag.managed", { name: agencyName })}</h2>
+          <p>{t("ag.managedStaff", { name: agencyName })}</p>
           <p className="text-slate-600">
-            An owner of this workspace can leave the agency. Agency staff then no longer reach it. The workspace needs at least one owner of its own
-            first, which you can add from Members.
+            {t("ag.leaveText")}
           </p>
           {role === "owner" && (
             <form action={leaveAgency}>
               <Button type="submit" variant="danger">
-                Leave agency
+                {t("ag.leave")}
               </Button>
             </form>
           )}
         </Card>
         {pool && (
           <Card className="flex flex-col gap-3 text-sm">
-            <h2 className="font-medium">Shared limits</h2>
-            <p className="text-slate-600">Set by {agencyName}, counted this month in UTC.</p>
+            <h2 className="font-medium">{t("ag.shared")}</h2>
+            <p className="text-slate-600">{t("ag.setBy", { name: agencyName })}</p>
             <dl className="grid grid-cols-[12rem_1fr] gap-y-1">
-              <dt className="text-slate-500">Campaign mail sent</dt>
-              <dd>{usageOf(Number(pool.sent_this_month), pool.monthly_send_cap)}</dd>
-              <dt className="text-slate-500">AI calls with the agency key</dt>
-              <dd>{usageOf(Number(pool.ai_calls_this_month), pool.monthly_ai_cap)}</dd>
-              <dt className="text-slate-500">Agency AI key</dt>
-              <dd>{pool.agency_key_available ? "Available to this workspace" : "Not shared"}</dd>
+              <dt className="text-slate-500">{t("ag.mailSent")}</dt>
+              <dd>{usageOf(Number(pool.sent_this_month), pool.monthly_send_cap, t)}</dd>
+              <dt className="text-slate-500">{t("ag.aiKeyCalls")}</dt>
+              <dd>{usageOf(Number(pool.ai_calls_this_month), pool.monthly_ai_cap, t)}</dd>
+              <dt className="text-slate-500">{t("ag.agencyKey")}</dt>
+              <dd>{pool.agency_key_available ? t("ag.available") : t("ag.notShared")}</dd>
             </dl>
             {pool.send_pool_reached && (
-              <Alert tone="info">The agency&apos;s send pool for this month is used up. Campaign sending waits until next month or until the agency raises it.</Alert>
+              <Alert tone="info">{t("ag.poolUsed")}</Alert>
             )}
             {pool.monthly_send_cap !== null && Number(pool.sent_this_month) >= pool.monthly_send_cap && (
-              <Alert tone="info">This workspace&apos;s send cap for this month is reached. Campaign sending waits until next month or until the agency raises it.</Alert>
+              <Alert tone="info">{t("ag.capReached")}</Alert>
             )}
-            {pool.ai_pool_reached && <Alert tone="info">The agency&apos;s AI pool for this month is used up, so the agency AI key is not used until next month or until the agency raises it.</Alert>}
+            {pool.ai_pool_reached && <Alert tone="info">{t("ag.aiPoolUsed")}</Alert>}
           </Card>
         )}
       </div>
@@ -299,21 +296,20 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
   }
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <PageHeader title="Agency" />
+      <PageHeader title={t("nav.agency")} />
       {notices}
       <Card className="flex flex-col gap-3 text-sm">
-        <h2 className="font-medium">Run client workspaces from here</h2>
+        <h2 className="font-medium">{t("ag.runFrom")}</h2>
         <p>
-          An agency creates a separate workspace for each client. Every member of the agency can open every client workspace with their agency role,
-          and the workspace switcher lists the clients so you can see each one as its team does.
+          {t("ag.runText")}
         </p>
-        <p className="text-slate-600">An agency can also invite an existing workspace. An owner of that workspace opens the invitation link and accepts it.</p>
+        <p className="text-slate-600">{t("ag.runNote")}</p>
         {role === "owner" ? (
           <form action={turnIntoAgency}>
-            <Button type="submit">Turn into an agency</Button>
+            <Button type="submit">{t("ag.turnInto")}</Button>
           </form>
         ) : (
-          <p className="text-slate-600">Only an owner can turn this workspace into an agency.</p>
+          <p className="text-slate-600">{t("ag.ownerOnly")}</p>
         )}
       </Card>
     </div>

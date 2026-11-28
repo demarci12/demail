@@ -393,7 +393,9 @@ The interface comes in English and Hungarian. The language is the `demail_locale
 - `npm run i18n:check` fails when `hu` lacks an `en` key, has an unknown key, changes a placeholder or uses a dash.
 - AI: reply classification knows Hungarian cues. `stepDraftMessages` and `replyDraftMessages` take an optional `language` (`"en"` or `"hu"`). Campaigns do not store a language yet, so the campaign pages do not pass it.
 
-Translated: sign-in, sign-up, onboarding, the sidebar, workspace home, contacts list, unsubscribe page and hosted form chrome (errors, buttons, steps). Not translated yet: contact detail, import and new contact pages, segments, campaigns, unibox, forms builder and submissions, website, mailboxes, deliverability, suppression, all settings pages, agency, invite, agency invite and connect pages, error and not-found pages, emails sent by the app, and the form consent text and field labels, which the form owner writes.
+Translated: sign-in, sign-up, onboarding, the sidebar, workspace home, contacts (list, detail, import, new), segments, campaigns (list, new, detail, review, rules, winner promotion), unibox (list, thread, compose), forms (list, builder, submissions, hosted form chrome and confirm page), mailboxes, suppression, deliverability, settings (members, AI, CRM, branding, enrichment, setup health), website, agency, invite, agency invite, connect, unsubscribe, error, not-found and loading pages.
+
+Not translated yet: error messages that server actions return in the page address (for example validation and provider errors), the setup health check labels and hints, the scheduler job names, the DNS record notes on the deliverability page, the form consent text and field labels (written by the form owner), the browser tab titles set through page metadata, and emails sent by the app.
 
 ## Design decisions
 

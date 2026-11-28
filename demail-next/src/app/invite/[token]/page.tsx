@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { setOrgCookie } from "@/lib/org";
 import { Alert, Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { getT } from "@/lib/i18n/server";
 
 export default async function InvitePage({
   params,
@@ -13,6 +14,8 @@ export default async function InvitePage({
 }) {
   const { token } = await params;
   const { error } = await searchParams;
+  const t = await getT();
+  const failedMsg = t("iv.failed");
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) redirect(`/login?next=${encodeURIComponent(`/invite/${token}`)}`);
@@ -21,7 +24,7 @@ export default async function InvitePage({
     "use server";
     const client = await createClient();
     const { data, error: rpcError } = await client.rpc("accept_invitation", { token });
-    if (rpcError || !data) redirect(`/invite/${encodeURIComponent(token)}?error=` + encodeURIComponent("This invitation is invalid, expired, or for a different email address."));
+    if (rpcError || !data) redirect(`/invite/${encodeURIComponent(token)}?error=` + encodeURIComponent(failedMsg));
     await setOrgCookie(data);
     redirect("/app");
   }
@@ -29,11 +32,11 @@ export default async function InvitePage({
   return (
     <main className="mx-auto mt-24 max-w-sm px-4">
       <Card className="flex flex-col gap-4">
-        <h1 className="text-xl font-semibold">Join a workspace</h1>
-        <p className="text-sm text-slate-600">Signed in as {auth.user.email}. The invitation must have been sent to this address.</p>
+        <h1 className="text-xl font-semibold">{t("iv.join")}</h1>
+        <p className="text-sm text-slate-600">{t("iv.signed", { email: auth.user.email ?? "" })}</p>
         {error && <Alert>{error}</Alert>}
         <form action={accept}>
-          <Button type="submit">Accept invitation</Button>
+          <Button type="submit">{t("iv.accept")}</Button>
         </form>
       </Card>
     </main>

@@ -1,0 +1,7 @@
+internal/repository/pg_org_risk.go
+internal/repository/pg_organization.go
+internal/repository/pg_organization_forms_domain.go
+internal/repository/pg_organization_roles.go
+internal/repository/pg_orgtransfer.go
+internal/repository/pg_orgtransfer_test.go
+internal/repository/pg_partner.go

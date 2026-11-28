@@ -1,0 +1,8 @@
+internal/repository/pg_crm_provider.go
+internal/repository/pg_custom_domain.go
+internal/repository/pg_danger_zone.go
+internal/repository/pg_decision_log.go
+internal/repository/pg_device_token.go
+internal/repository/pg_discount.go
+internal/repository/pg_domain_redirect.go
+internal/repository/pg_edge_hostname.go

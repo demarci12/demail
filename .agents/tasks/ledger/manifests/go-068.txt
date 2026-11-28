@@ -1,0 +1,16 @@
+internal/utils/validate/campaign.go
+internal/utils/validate/campaign_test.go
+internal/utils/validate/common.go
+internal/utils/validate/email.go
+internal/utils/validate/email_timezone_test.go
+internal/utils/validate/mailbox_name_test.go
+internal/utils/validate/mailbox_update.go
+internal/utils/validate/mailbox_update_test.go
+internal/utils/validate/role.go
+internal/utils/validate/tracking.go
+internal/utils/validate/uuid.go
+internal/utils/validate/uuid_test.go
+internal/utils/validate/warmup_folder_test.go
+internal/version/fleet.go
+internal/version/fleet_test.go
+internal/version/version.go

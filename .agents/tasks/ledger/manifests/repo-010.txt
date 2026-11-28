@@ -1,0 +1,6 @@
+internal/repository/pg_email.go
+internal/repository/pg_email_auth.go
+internal/repository/pg_email_credential_reseal.go
+internal/repository/pg_email_error.go
+internal/repository/pg_email_image.go
+internal/repository/pg_email_message_map.go

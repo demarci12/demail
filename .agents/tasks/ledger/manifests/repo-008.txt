@@ -1,0 +1,7 @@
+internal/repository/pg_contact_activity.go
+internal/repository/pg_contact_campaign_state.go
+internal/repository/pg_contact_import.go
+internal/repository/pg_contact_social.go
+internal/repository/pg_correlation.go
+internal/repository/pg_credit.go
+internal/repository/pg_crm.go

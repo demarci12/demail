@@ -1,0 +1,14 @@
+internal/sandbox/advisor.go
+internal/sandbox/analytics.go
+internal/sandbox/config.go
+internal/sandbox/deliver.go
+internal/sandbox/history.go
+internal/sandbox/labels.go
+internal/sandbox/mailpit.go
+internal/sandbox/personas.go
+internal/sandbox/placement.go
+internal/sandbox/seed.go
+internal/sandbox/simulate.go
+internal/sandbox/smartlead.go
+internal/sandbox/smartlead_test.go
+internal/sandbox/vendors.go

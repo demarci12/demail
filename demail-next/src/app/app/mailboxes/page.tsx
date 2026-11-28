@@ -10,6 +10,8 @@ import { rampLimit } from "@/lib/send/ramp";
 import { dailyTarget, type Band } from "@/lib/warmup/plan";
 import { addMailbox, deleteMailbox, revokeConnectLink, setMailboxStatus, setRamp, setWarmup, setWarmupFilterTag, setWarmupWindow } from "./actions";
 import { ConnectLinkForm } from "./connect-link-form";
+import { getT } from "@/lib/i18n/server";
+import { tLabel } from "@/lib/i18n";
 const BAND_STYLE: Record<string, string> = {
   healthy: "bg-emerald-100 text-emerald-800",
   watch: "bg-amber-100 text-amber-800",
@@ -18,6 +20,7 @@ const BAND_STYLE: Record<string, string> = {
 };
 export default async function MailboxesPage({ searchParams }: { searchParams: Promise<{ error?: string; message?: string }> }) {
   const { error, message } = await searchParams;
+  const t = await getT();
   const providers = oauthProviders();
   const { supabase, org, canManage } = await getOrgContext();
   const { data: mailboxes } = await supabase.from("mailboxes").select("*").eq("organization_id", org.id).order("email");
@@ -47,9 +50,9 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
   const openLinks = (links ?? []).filter((l) => l.uses < l.max_uses);
   return (
     <div className="flex max-w-4xl flex-col gap-4">
-      <PageHeader title="Mailboxes" />
+      <PageHeader title={t("nav.mailboxes")} />
       <p className="text-sm text-slate-600">
-        A mailbox is a sender identity. Connect a Google or Microsoft mailbox to send from it and read replies, or add a Resend sender (the default free path), which sends through the Resend account configured for this instance and needs an address on a verified domain. SMTP and IMAP mailboxes are not supported.
+        {t("mb.intro")}
       </p>
       {error && <Alert>{error}</Alert>}
       {message && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
@@ -57,12 +60,12 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
         <div className="flex gap-2">
           {providers.google && (
             <Link href="/app/mailboxes/connect/google" prefetch={false} className="rounded-md bg-slate-900 px-3 py-2 text-sm text-white">
-              Connect Google
+              {t("mb.connectGoogle")}
             </Link>
           )}
           {providers.microsoft && (
             <Link href="/app/mailboxes/connect/microsoft" prefetch={false} className="rounded-md bg-slate-900 px-3 py-2 text-sm text-white">
-              Connect Microsoft
+              {t("mb.connectMicrosoft")}
             </Link>
           )}
         </div>
@@ -71,12 +74,12 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 text-left text-xs text-slate-500">
             <tr>
-              <th className="p-3">Sender</th>
-              <th className="p-3">Provider</th>
-              <th className="p-3">Status</th>
-              <th className="p-3">Last sync</th>
-              <th className="p-3">Daily limit</th>
-              <th className="p-3">Min gap (s)</th>
+              <th className="p-3">{t("mb.sender")}</th>
+              <th className="p-3">{t("mb.provider")}</th>
+              <th className="p-3">{t("ub.status")}</th>
+              <th className="p-3">{t("mb.lastSync")}</th>
+              <th className="p-3">{t("mb.dailyLimit")}</th>
+              <th className="p-3">{t("mb.minGap")}</th>
               <th className="p-3" />
             </tr>
           </thead>
@@ -95,10 +98,10 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                 </td>
                 <td className="p-3">{m.provider}</td>
                 <td className="p-3">
-                  {m.status}
+                  {tLabel(t, "st", m.status)}
                   {m.last_error && <div className="text-xs text-red-600">{m.last_error}</div>}
                 </td>
-                <td className="p-3 text-slate-500">{m.provider === "resend" ? "n/a" : m.last_synced_at ? new Date(m.last_synced_at).toLocaleString() : "never"}</td>
+                <td className="p-3 text-slate-500">{m.provider === "resend" ? t("mb.na") : m.last_synced_at ? new Date(m.last_synced_at).toLocaleString() : t("mb.never")}</td>
                 <td className="p-3">{m.daily_limit}</td>
                 <td className="p-3">{m.min_gap_seconds}</td>
                 <td className="flex justify-end gap-2 p-3">
@@ -106,18 +109,18 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                     <>
                       {m.provider !== "resend" && m.status === "disconnected" ? (
                         <Link href={`/app/mailboxes/connect/${m.provider}`} prefetch={false} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm">
-                          Reconnect
+                          {t("mb.reconnect")}
                         </Link>
                       ) : (
                         <form action={setMailboxStatus.bind(null, m.id, m.status === "active" ? "paused" : "active")}>
                           <Button type="submit" variant="secondary">
-                            {m.status === "active" ? "Pause" : "Activate"}
+                            {m.status === "active" ? t("cm.pause") : t("mb.activate")}
                           </Button>
                         </form>
                       )}
                       <form action={deleteMailbox.bind(null, m.id)}>
                         <Button type="submit" variant="danger">
-                          Remove
+                          {t("fm.remove")}
                         </Button>
                       </form>
                     </>
@@ -128,21 +131,21 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                 <tr className="border-b border-slate-100 last:border-0">
                   <td colSpan={7} className="flex flex-col gap-2 px-3 pb-3 text-xs text-slate-600">
                     <div className="flex flex-wrap items-center gap-3">
-                      <span className={`rounded-full px-2 py-0.5 font-medium ${BAND_STYLE[band]}`}>{band}</span>
-                      <span>Warmup {m.warmup_enabled ? "on" : "off"}</span>
+                      <span className={`rounded-full px-2 py-0.5 font-medium ${BAND_STYLE[band]}`}>{tLabel(t, "hb", band)}</span>
+                      <span>{m.warmup_enabled ? t("mb.warmupOn") : t("mb.warmupOff")}</span>
                       {m.warmup_enabled && (
-                        <span>Today {sentToday} / {dailyTarget(m.warmup_started_at, now, m.timezone, band, h?.band_changed_at)} sent</span>
+                        <span>{t("mb.today", { sent: sentToday, target: dailyTarget(m.warmup_started_at, now, m.timezone, band, h?.band_changed_at) })}</span>
                       )}
                       {canManage && (
                         <>
                           <form action={setWarmup.bind(null, m.id, !m.warmup_enabled)}>
                             <Button type="submit" variant="secondary">
-                              {m.warmup_enabled ? "Turn warmup off" : "Turn warmup on"}
+                              {m.warmup_enabled ? t("mb.turnOff") : t("mb.turnOn")}
                             </Button>
                           </form>
                           <form action={setWarmupFilterTag.bind(null, m.id, !m.warmup_filter_tag_enabled)}>
                             <Button type="submit" variant="secondary">
-                              {m.warmup_filter_tag_enabled ? "Filter tag: on" : "Filter tag: off"}
+                              {m.warmup_filter_tag_enabled ? t("mb.tagOn") : t("mb.tagOff")}
                             </Button>
                           </form>
                         </>
@@ -150,50 +153,50 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                     </div>
                     {canManage && (
                       <form action={setWarmupWindow.bind(null, m.id)} className="flex flex-wrap items-end gap-2">
-                        <Field label="Workday start">
+                        <Field label={t("mb.dayStart")}>
                           <Input name="warmup_start" type="time" defaultValue={m.warmup_start.slice(0, 5)} required />
                         </Field>
-                        <Field label="Workday end">
+                        <Field label={t("mb.dayEnd")}>
                           <Input name="warmup_end" type="time" defaultValue={m.warmup_end.slice(0, 5)} required />
                         </Field>
-                        <Field label="Timezone">
+                        <Field label={t("mb.timezone")}>
                           <Input name="timezone" defaultValue={m.timezone} maxLength={64} required />
                         </Field>
                         <Button type="submit" variant="secondary">
-                          Save workday
+                          {t("mb.saveDay")}
                         </Button>
                       </form>
                     )}
                     {m.warmup_filter_tag_enabled && m.warmup_filter_tag && (
                       <div className="flex flex-col gap-1">
                         <div>
-                          Warmup mail sent to this mailbox ends with <code className="rounded bg-slate-100 px-1">{m.warmup_filter_tag}</code>. In Gmail, create a filter with Has the words set to that tag, then choose Skip the Inbox and Never send to spam. In Outlook, add a rule on messages that include the tag in the body and move them to a folder.
+                          {t("mb.tagPre")} <code className="rounded bg-slate-100 px-1">{m.warmup_filter_tag}</code>{t("mb.tagPost")}
                         </div>
                       </div>
                     )}
-                    <div className="text-slate-500">Warmup runs on weekdays inside the workday, outside 12:00 to 13:00, between the active Google and Microsoft mailboxes of this workspace. It counts toward your provider sending limits on top of the cold daily limit.</div>
+                    <div className="text-slate-500">{t("mb.warmupHint")}</div>
                   </td>
                 </tr>
               )}
               <tr className="border-b border-slate-100 last:border-0">
                 <td colSpan={7} className="flex flex-col gap-2 px-3 pb-3 text-xs text-slate-600">
                   <div>
-                    Cold ramp {m.ramp_enabled ? `on: ${rampLimit({ enabled: true, start: m.ramp_start, step: m.ramp_step, startedAt: m.ramp_started_at }, m.daily_limit, now)} a day now, up to ${m.daily_limit}` : "off: the daily limit applies from the first day"}
+                    {m.ramp_enabled ? t("mb.rampOn", { now: rampLimit({ enabled: true, start: m.ramp_start, step: m.ramp_step, startedAt: m.ramp_started_at }, m.daily_limit, now), max: m.daily_limit }) : t("mb.rampOff")}
                   </div>
                   {canManage && (
                     <form action={setRamp.bind(null, m.id)} className="flex flex-wrap items-end gap-2">
                       <label className="flex items-center gap-1 pb-2">
                         <input type="checkbox" name="ramp_enabled" defaultChecked={m.ramp_enabled} />
-                        Ramp up cold sending
+                        {t("mb.rampLabel")}
                       </label>
-                      <Field label="Start per day (week 1)">
+                      <Field label={t("mb.rampStart")}>
                         <Input name="ramp_start" type="number" min={1} max={5000} defaultValue={m.ramp_start} required />
                       </Field>
-                      <Field label="Add per week">
+                      <Field label={t("mb.rampStep")}>
                         <Input name="ramp_step" type="number" min={0} max={5000} defaultValue={m.ramp_step} required />
                       </Field>
                       <Button type="submit" variant="secondary">
-                        Save ramp
+                        {t("mb.saveRamp")}
                       </Button>
                     </form>
                   )}
@@ -205,7 +208,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
             {(mailboxes ?? []).length === 0 && (
               <tr>
                 <td colSpan={7}>
-                  <EmptyState title="No senders yet">Connect a Google or Microsoft mailbox, or add an address on a domain you own, then campaigns and warmup can send from it.</EmptyState>
+                  <EmptyState title={t("mb.none")}>{t("mb.noneText")}</EmptyState>
                 </td>
               </tr>
             )}
@@ -214,33 +217,33 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
       </Card>
       {showLinks && (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-medium">Connect links</h2>
+          <h2 className="font-medium">{t("mb.links")}</h2>
           <p className="text-sm text-slate-600">
-            A connect link lets someone without an account, such as a client, connect their own Google or Microsoft mailbox into this workspace. Whoever holds the link can connect up to the number of mailboxes you set until it expires, so share it only with that person.
+            {t("mb.linksHint")}
           </p>
           <ConnectLinkForm />
           {openLinks.length > 0 && (
             <table className="w-full text-sm">
               <thead className="border-b border-slate-200 text-left text-xs text-slate-500">
                 <tr>
-                  <th className="py-2">Label</th>
-                  <th className="py-2">Used</th>
-                  <th className="py-2">Expires</th>
+                  <th className="py-2">{t("contacts.label")}</th>
+                  <th className="py-2">{t("mb.used")}</th>
+                  <th className="py-2">{t("mb.expires")}</th>
                   <th className="py-2" />
                 </tr>
               </thead>
               <tbody>
                 {openLinks.map((l) => (
                   <tr key={l.id} className="border-b border-slate-100 last:border-0">
-                    <td className="py-2">{l.label || <span className="text-slate-500">No label</span>}</td>
+                    <td className="py-2">{l.label || <span className="text-slate-500">{t("fm.noLabel")}</span>}</td>
                     <td className="py-2">
-                      {l.uses} of {l.max_uses}
+                      {t("mb.usesOf", { uses: l.uses, max: l.max_uses })}
                     </td>
                     <td className="py-2 text-slate-500">{new Date(l.expires_at).toLocaleDateString()}</td>
                     <td className="py-2 text-right">
                       <form action={revokeConnectLink.bind(null, l.id)}>
                         <Button type="submit" variant="danger">
-                          Revoke
+                          {t("mb.revoke")}
                         </Button>
                       </form>
                     </td>
@@ -253,29 +256,29 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
       )}
       {canManage && (
         <Card>
-          <h2 className="mb-3 font-medium">Add Resend sender (default free path)</h2>
+          <h2 className="mb-3 font-medium">{t("mb.addResend")}</h2>
           <form action={addMailbox} className="grid grid-cols-2 gap-3">
-            <Field label="Email">
+            <Field label={t("contacts.col.email")}>
               <Input name="email" type="email" required />
             </Field>
-            <Field label="Name">
+            <Field label={t("sg.name")}>
               <Input name="from_name" maxLength={200} />
             </Field>
-            <Field label="Daily limit">
+            <Field label={t("mb.dailyLimit")}>
               <Input name="daily_limit" type="number" min={1} max={5000} defaultValue={50} required />
             </Field>
-            <Field label="Minimum gap between sends (seconds)">
+            <Field label={t("mb.minGapLabel")}>
               <Input name="min_gap_seconds" type="number" min={0} defaultValue={600} required />
             </Field>
-            <Field label="Status">
+            <Field label={t("ub.status")}>
               <Select name="status" defaultValue="active">
-                <option value="active">active</option>
-                <option value="paused">paused</option>
-                <option value="disconnected">disconnected</option>
+                <option value="active">{t("st.active")}</option>
+                <option value="paused">{t("st.paused")}</option>
+                <option value="disconnected">{t("st.disconnected")}</option>
               </Select>
             </Field>
             <div className="flex items-end">
-              <Button type="submit">Add sender</Button>
+              <Button type="submit">{t("mb.addSender")}</Button>
             </div>
           </form>
         </Card>

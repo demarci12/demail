@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { localDayStart } from "@/lib/send/schedule";
 import { dailyTarget, type Band } from "@/lib/warmup/plan";
+import { getT } from "@/lib/i18n/server";
+import { tLabel } from "@/lib/i18n";
 import { addDomain, checkDomainNow, removeDomain, resumeDnsblDomain, setDnsblAutoPause } from "./actions";
 
 const BAND_STYLE: Record<string, string> = {
@@ -24,11 +26,12 @@ function Badge({ label, style }: { label: string; style: string }) {
   return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${style}`}>{label}</span>;
 }
 
-function RecordBlock({ title, host, value, note }: { title: string; host: string; value: string | null; note: string }) {
+async function RecordBlock({ title, host, value, note }: { title: string; host: string; value: string | null; note: string }) {
+  const t = await getT();
   return (
     <div className="flex flex-col gap-1">
       <div className="text-xs font-medium text-slate-600">{title}</div>
-      <div className="text-xs text-slate-500">Host: {host}</div>
+      <div className="text-xs text-slate-500">{t("dl.host", { host })}</div>
       {value && <code className="block select-all break-all rounded-md bg-slate-100 p-2 text-xs">{value}</code>}
       <div className="text-xs text-slate-500">{note}</div>
     </div>
@@ -39,6 +42,7 @@ const pct = (v: number, digits = 1) => `${(Number(v) * 100).toFixed(digits)}%`;
 
 export default async function DeliverabilityPage({ searchParams }: { searchParams: Promise<{ error?: string; message?: string }> }) {
   const { error, message } = await searchParams;
+  const t = await getT();
   const { supabase, org, user, canManage } = await getOrgContext();
   const now = new Date();
   const [{ data: mailboxes }, { data: health }, { data: events }, { data: domains }, { data: warm }, { data: dnsbl }, { data: dnsblSettings }, { data: dnsblPauses }] = await Promise.all([
@@ -87,9 +91,9 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
   for (const e of events ?? []) if (!lastChange.has(e.mailbox_id)) lastChange.set(e.mailbox_id, e.created_at);
   return (
     <div className="flex max-w-5xl flex-col gap-4">
-      <PageHeader title="Deliverability" />
+      <PageHeader title={t("nav.deliverability")} />
       <p className="text-sm text-slate-600">
-        Bands and DNS checks are guidance based on the last 7 days of your own sending. Nothing here guarantees inbox placement or improves your sender reputation. Bands refresh every few minutes when the database schedule from the setup guide is installed.
+        {t("dl.intro")}
       </p>
       {error && <Alert>{error}</Alert>}
       {message && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
@@ -97,13 +101,13 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 text-left text-xs text-slate-500">
             <tr>
-              <th className="p-3">Mailbox</th>
-              <th className="p-3">Band</th>
-              <th className="p-3">Sent (7d)</th>
-              <th className="p-3">Bounce</th>
-              <th className="p-3">Complaint</th>
-              <th className="p-3">Reason</th>
-              <th className="p-3">Last change</th>
+              <th className="p-3">{t("cm.mailbox")}</th>
+              <th className="p-3">{t("dl.band")}</th>
+              <th className="p-3">{t("dl.sent7")}</th>
+              <th className="p-3">{t("dl.bounce")}</th>
+              <th className="p-3">{t("dl.complaint")}</th>
+              <th className="p-3">{t("sp.reason")}</th>
+              <th className="p-3">{t("dl.lastChange")}</th>
             </tr>
           </thead>
           <tbody>
@@ -115,20 +119,20 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
                 <tr key={m.id} className="border-b border-slate-100 last:border-0">
                   <td className="p-3">{m.email}</td>
                   <td className="p-3">
-                    <Badge label={band} style={BAND_STYLE[band]} />
+                    <Badge label={tLabel(t, "hb", band)} style={BAND_STYLE[band]} />
                   </td>
                   <td className="p-3">{h?.sent_7d ?? 0}</td>
                   <td className="p-3">{pct(h?.bounce_rate ?? 0)}</td>
                   <td className="p-3">{pct(h?.complaint_rate ?? 0, 2)}</td>
-                  <td className="p-3 text-slate-600">{h?.reason ?? "None"}</td>
-                  <td className="p-3 text-slate-500">{changed ? new Date(changed).toLocaleString() : "None"}</td>
+                  <td className="p-3 text-slate-600">{h?.reason ?? t("dl.none")}</td>
+                  <td className="p-3 text-slate-500">{changed ? new Date(changed).toLocaleString() : t("dl.none")}</td>
                 </tr>
               );
             })}
             {(mailboxes ?? []).length === 0 && (
               <tr>
                 <td className="p-3 text-slate-500" colSpan={7}>
-                  Add a mailbox to see its health.
+                  {t("dl.addMailbox")}
                 </td>
               </tr>
             )}
@@ -136,26 +140,26 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
         </table>
       </Card>
       <Card>
-        <h2 className="mb-1 font-medium">Bands</h2>
+        <h2 className="mb-1 font-medium">{t("dl.bands")}</h2>
         <p className="text-sm text-slate-600">
-          Rates use the last 7 days and divide by the larger of messages sent and 20. Watch starts at 2% bounces or 0.1% complaints, or when SPF or DMARC is missing. Throttled starts at 5% or 0.3% and halves the daily limit and doubles the minimum gap. Paused starts at 8% or 0.5% and stops cold sending from that mailbox. A mailbox moves down one band at a time, at least 24 hours apart. Gmail and Microsoft mailboxes do not report spam complaints, so complaints only come from the Resend webhook.
+          {t("dl.bandsText")}
         </p>
       </Card>
       <Card className="p-0">
         <div className="p-3">
-          <h2 className="font-medium">Warmup</h2>
+          <h2 className="font-medium">{t("dl.warmup")}</h2>
           <p className="text-sm text-slate-600">
-            Warmup sends ordinary conversations between your own Google and Microsoft mailboxes. The figures below describe what happened to that mail. They promise nothing about inbox placement or sender reputation. Spam share needs at least 10 checked messages.
+            {t("dl.warmupText")}
           </p>
         </div>
         <table className="w-full text-sm">
           <thead className="border-y border-slate-200 text-left text-xs text-slate-500">
             <tr>
-              <th className="p-3">Mailbox</th>
-              <th className="p-3">Target today</th>
-              <th className="p-3">Sent today</th>
-              <th className="p-3">Replies (7d)</th>
-              <th className="p-3">Landed in spam (7d)</th>
+              <th className="p-3">{t("cm.mailbox")}</th>
+              <th className="p-3">{t("dl.target")}</th>
+              <th className="p-3">{t("dl.sentToday")}</th>
+              <th className="p-3">{t("dl.replies7")}</th>
+              <th className="p-3">{t("dl.spam7")}</th>
             </tr>
           </thead>
           <tbody>
@@ -165,22 +169,22 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
                 <td className="p-3">{w.target}</td>
                 <td className="p-3">{w.sent}</td>
                 <td className="p-3">{w.replies}</td>
-                <td className="p-3">{w.checked >= 10 ? `${Math.round((w.spam / w.checked) * 100)}% of ${w.checked}` : `${w.spam} of ${w.checked} checked`}</td>
+                <td className="p-3">{w.checked >= 10 ? t("dl.spamPct", { pct: Math.round((w.spam / w.checked) * 100), n: w.checked }) : t("dl.spamOf", { spam: w.spam, n: w.checked })}</td>
               </tr>
             ))}
             {warmRows.length === 0 && (
               <tr>
                 <td className="p-3 text-slate-500" colSpan={5}>
-                  Turn warmup on for at least two Google or Microsoft mailboxes on the Mailboxes page.
+                  {t("dl.warmupNone")}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
       </Card>
-      <h2 className="mt-2 text-lg font-semibold">Blocklists</h2>
+      <h2 className="mt-2 text-lg font-semibold">{t("dl.blocklists")}</h2>
       <p className="text-sm text-slate-600">
-        Demail looks up your sending domains and verified portal domains on public DNS blocklists every few hours. A refused or failed lookup shows as unknown and is never read as a listing. A listing is a signal to investigate, not proof of a problem with your mail.
+        {t("dl.blocklistsText")}
       </p>
       {listedDomains.map(([domain, v]) => {
         const lists = v.rows.filter((r) => r.status === "listed").map((r) => r.list).join(", ");
@@ -188,13 +192,13 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
         return (
           <Card key={domain} className="flex flex-wrap items-center gap-3 border-red-200 bg-red-50">
             <div className="text-sm text-red-900">
-              <span className="font-medium">{domain}</span> is listed on {lists}.{" "}
-              {paused ? "Cold sending from its mailboxes is paused." : v.kind !== "sending" ? "This is a portal domain, so no sending is affected." : autoPause ? "Cold sending pauses at the next check." : "Auto-pause is off, so sending continues."} Ask the list operator how to request removal, and fix the cause before you resume.
+              <span className="font-medium">{domain}</span> {t("dl.listedOn", { lists })}{" "}
+              {paused ? t("dl.pausedNow") : v.kind !== "sending" ? t("dl.portal") : autoPause ? t("dl.pauseNext") : t("dl.pauseOff")} {t("dl.askOperator")}
             </div>
             {paused && canManage && (
               <form action={resumeDnsblDomain.bind(null, domain)} className="ml-auto">
                 <Button type="submit" variant="secondary">
-                  Resume sending
+                  {t("dl.resume")}
                 </Button>
               </form>
             )}
@@ -204,12 +208,12 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
       {[...pausedDomains.keys()].filter((d) => !listedDomains.some(([x]) => x === d)).map((domain) => (
         <Card key={domain} className="flex flex-wrap items-center gap-3 border-amber-200 bg-amber-50">
           <div className="text-sm text-amber-900">
-            Cold sending for <span className="font-medium">{domain}</span> is paused ({pausedDomains.get(domain)?.reason ?? "listed"}). The listing no longer shows, so you can resume.
+            {t("dl.pausedFor")} <span className="font-medium">{domain}</span> ({pausedDomains.get(domain)?.reason ?? t("dl.listed")}). {t("dl.noListing")}
           </div>
           {canManage && (
             <form action={resumeDnsblDomain.bind(null, domain)} className="ml-auto">
               <Button type="submit" variant="secondary">
-                Resume sending
+                {t("dl.resume")}
               </Button>
             </form>
           )}
@@ -219,20 +223,20 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 text-left text-xs text-slate-500">
             <tr>
-              <th className="p-3">Domain</th>
-              <th className="p-3">Used for</th>
-              <th className="p-3">Lists</th>
-              <th className="p-3">Last checked</th>
+              <th className="p-3">{t("dl.domain")}</th>
+              <th className="p-3">{t("dl.usedFor")}</th>
+              <th className="p-3">{t("dl.lists")}</th>
+              <th className="p-3">{t("dl.lastChecked")}</th>
             </tr>
           </thead>
           <tbody>
             {[...byDomain].map(([domain, v]) => (
               <tr key={domain} className="border-b border-slate-100 last:border-0">
                 <td className="p-3">{domain}</td>
-                <td className="p-3 text-slate-600">{v.kind === "sending" ? "Sending" : "Portal"}</td>
+                <td className="p-3 text-slate-600">{v.kind === "sending" ? t("dl.kindSending") : t("dl.kindPortal")}</td>
                 <td className="flex flex-wrap gap-1 p-3">
                   {v.rows.map((r) => (
-                    <Badge key={r.list} label={`${r.list}: ${r.status}`} style={r.status === "listed" ? "bg-red-100 text-red-800" : r.status === "clean" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-700"} />
+                    <Badge key={r.list} label={`${r.list}: ${tLabel(t, "ds", r.status)}`} style={r.status === "listed" ? "bg-red-100 text-red-800" : r.status === "clean" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-700"} />
                   ))}
                 </td>
                 <td className="p-3 text-slate-500">{new Date(Math.max(...v.rows.map((r) => new Date(r.checked_at).getTime()))).toLocaleString()}</td>
@@ -241,7 +245,7 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
             {byDomain.size === 0 && (
               <tr>
                 <td className="p-3 text-slate-500" colSpan={4}>
-                  No results yet. The first check runs when the blocklist job from the setup guide is scheduled.
+                  {t("dl.noResults")}
                 </td>
               </tr>
             )}
@@ -253,17 +257,17 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
           <form action={setDnsblAutoPause} className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="auto_pause" defaultChecked={autoPause} />
-              Pause cold sending from a domain while it is listed
+              {t("dl.autoPause")}
             </label>
             <Button type="submit" variant="secondary">
-              Save
+              {t("cd.save")}
             </Button>
-            <p className="w-full text-xs text-slate-500">Off by default. Warmup and replies are not affected. Resume a domain with one click once the listing is dealt with.</p>
+            <p className="w-full text-xs text-slate-500">{t("dl.autoPauseHint")}</p>
           </form>
         </Card>
       )}
-      <h2 className="mt-2 text-lg font-semibold">Sending domains</h2>
-      {(domains ?? []).length === 0 && <p className="text-sm text-slate-500">No domains yet. Domains of your mailboxes are added automatically, or add one below.</p>}
+      <h2 className="mt-2 text-lg font-semibold">{t("dl.sendingDomains")}</h2>
+      {(domains ?? []).length === 0 && <p className="text-sm text-slate-500">{t("dl.noDomains")}</p>}
       {(domains ?? []).map((d) => {
         const hint = d.provider_hint as ProviderHint;
         const rec = recordsToPublish(d.domain, hint, user.email ?? "postmaster@" + d.domain, d.spf_record, d.dkim_selector);
@@ -273,61 +277,61 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
               <span className="font-medium">{d.domain}</span>
               <span className="text-xs text-slate-500">{d.provider_hint}</span>
               <span className="flex items-center gap-1 text-xs">
-                SPF <Badge label={d.spf_status} style={STATUS_STYLE[d.spf_status]} />
+                SPF <Badge label={tLabel(t, "ds", d.spf_status)} style={STATUS_STYLE[d.spf_status]} />
               </span>
               <span className="flex items-center gap-1 text-xs">
-                DKIM <Badge label={d.dkim_status} style={STATUS_STYLE[d.dkim_status]} />
+                DKIM <Badge label={tLabel(t, "ds", d.dkim_status)} style={STATUS_STYLE[d.dkim_status]} />
               </span>
               <span className="flex items-center gap-1 text-xs">
-                DMARC <Badge label={d.dmarc_status} style={STATUS_STYLE[d.dmarc_status]} />
+                DMARC <Badge label={tLabel(t, "ds", d.dmarc_status)} style={STATUS_STYLE[d.dmarc_status]} />
               </span>
-              <span className="text-xs text-slate-500">{d.last_checked_at ? `Checked ${new Date(d.last_checked_at).toLocaleString()}` : "Not checked yet"}</span>
+              <span className="text-xs text-slate-500">{d.last_checked_at ? t("vb.checked", { date: new Date(d.last_checked_at).toLocaleString() }) : t("dl.notChecked")}</span>
               {canManage && (
                 <div className="ml-auto flex gap-2">
                   <form action={checkDomainNow.bind(null, d.id)}>
                     <Button type="submit" variant="secondary">
-                      Check now
+                      {t("dl.checkNow")}
                     </Button>
                   </form>
                   <form action={removeDomain.bind(null, d.id)}>
                     <Button type="submit" variant="danger">
-                      Remove
+                      {t("fm.remove")}
                     </Button>
                   </form>
                 </div>
               )}
             </div>
             {d.dkim_status === "unknown" && (
-              <p className="text-xs text-slate-500">DKIM shows unknown when none of the common selectors answer. The selector is chosen by your provider, so set it when adding the domain if yours differs.</p>
+              <p className="text-xs text-slate-500">{t("dl.dkimUnknown")}</p>
             )}
             <div className="grid gap-3 md:grid-cols-3">
               <RecordBlock title="SPF (TXT)" host={rec.spf.host} value={rec.spf.value} note={rec.spf.note} />
               <RecordBlock title="DKIM" host={rec.dkim.host} value={null} note={rec.dkim.note} />
-              <RecordBlock title="DMARC (TXT)" host={rec.dmarc.host} value={rec.dmarc.value} note="Starts in monitor mode (p=none). Tighten the policy once reports look clean." />
+              <RecordBlock title="DMARC (TXT)" host={rec.dmarc.host} value={rec.dmarc.value} note={t("dl.dmarcNote")} />
             </div>
           </Card>
         );
       })}
       {canManage && (
         <Card>
-          <h2 className="mb-3 font-medium">Add domain</h2>
+          <h2 className="mb-3 font-medium">{t("dl.addDomain")}</h2>
           <form action={addDomain} className="grid grid-cols-2 gap-3">
-            <Field label="Domain">
+            <Field label={t("dl.domain")}>
               <Input name="domain" placeholder="example.com" required maxLength={253} pattern="([a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63}" />
             </Field>
-            <Field label="Provider">
+            <Field label={t("mb.provider")}>
               <Select name="provider_hint" defaultValue="google">
                 <option value="google">Google Workspace</option>
                 <option value="microsoft">Microsoft 365</option>
                 <option value="resend">Resend</option>
-                <option value="other">Other</option>
+                <option value="other">{t("in.other")}</option>
               </Select>
             </Field>
-            <Field label="DKIM selector (optional)">
+            <Field label={t("dl.selector")}>
               <Input name="dkim_selector" maxLength={63} placeholder="google" />
             </Field>
             <div className="flex items-end">
-              <Button type="submit">Add domain</Button>
+              <Button type="submit">{t("dl.addDomain")}</Button>
             </div>
           </form>
         </Card>

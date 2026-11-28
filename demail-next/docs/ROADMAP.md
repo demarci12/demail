@@ -179,3 +179,8 @@ Enrichment line shipped (waterfall email and phone, consensus verification):
 - **Schema.** Migration 004300 only adds tables (`enrichment_settings`, `enrichment_providers`, `enrichment_credentials`, `enrichment_usage`, `contact_enrichment`) and `consensus_*` columns on `contacts`, plus three service-only functions. Keys are sealed with a new `enrichment-key` domain; the previous release never reads any of it.
 - **Never weaker.** `set_contact_consensus` keeps `invalid` and never lifts `risky` to `valid`; the app applies the same rule before writing.
 - **Upgrade order.** Apply `20260101004300_enrichment.sql`, then deploy. No scheduler change.
+
+## Phase 6: developer access
+
+- **Done (API line).** API keys with scopes and per-key rate limit, REST `/api/v1` (contacts, labels, campaigns, suppression, mailboxes), Idempotency-Key, OpenAPI document, signed outgoing webhooks with retry. Upgrade order: migration `20260101004400`, deploy, re-run `schedule.sql`.
+- **Next.** Label assignment on contacts, campaign create and edit, reply and thread routes, a webhook test button, endpoint auto-disable after repeated failures, a pinned-address connection for webhook sends, MCP server and CLI on top of the same scopes.

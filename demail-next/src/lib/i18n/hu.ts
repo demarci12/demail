@@ -36,6 +36,8 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "nav.ai": "MI",
   "nav.crm": "CRM",
   "nav.enrichment": "Adatdúsítás",
+  "nav.api": "API",
+  "nav.webhooks": "Webhookok",
   "nav.health": "Beállítások állapota",
   "nav.agency": "Ügynökség",
   "nav.support": "Támogatás",

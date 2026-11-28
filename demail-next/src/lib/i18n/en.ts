@@ -35,6 +35,8 @@ export const en = {
   "nav.ai": "AI",
   "nav.crm": "CRM",
   "nav.enrichment": "Enrichment",
+  "nav.api": "API",
+  "nav.webhooks": "Webhooks",
   "nav.health": "Setup health",
   "nav.agency": "Agency",
   "nav.support": "Support",

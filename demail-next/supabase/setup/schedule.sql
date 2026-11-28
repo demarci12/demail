@@ -175,3 +175,21 @@ select cron.schedule(
   );
   $job$
 );
+
+-- demail-webhooks: every minute, delivers queued outgoing webhooks with retry and backoff, and purges old delivery and idempotency records. Idempotent.
+select cron.unschedule('demail-webhooks') where exists (select 1 from cron.job where jobname = 'demail-webhooks');
+select cron.schedule(
+  'demail-webhooks',
+  '* * * * *',
+  $job$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'demail_app_url') || '/api/cron/webhooks',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'demail_cron_secret')
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 55000
+  );
+  $job$
+);

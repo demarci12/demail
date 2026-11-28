@@ -1,0 +1,69 @@
+import { z } from "zod";
+import { MAX_LIMIT } from "./pagination";
+import { SCOPES } from "./keys";
+import { contactCreate, contactUpdate, labelCreate, suppressionCreate } from "./schemas";
+
+// Request bodies come straight from the zod schemas the routes validate with, so the document cannot drift from the code.
+const body = (schema: z.ZodType) => {
+  const { $schema: _s, ...json } = z.toJSONSchema(schema, { io: "input", target: "draft-2020-12" }) as Record<string, unknown>;
+  void _s;
+  return { required: true, content: { "application/json": { schema: json } } };
+};
+
+const errorRef = { $ref: "#/components/schemas/Error" };
+const errors = (...codes: string[]) => Object.fromEntries(codes.map((c) => [c, { description: "Error", content: { "application/json": { schema: errorRef } } }]));
+const listParams = [
+  { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: MAX_LIMIT, default: 50 } },
+  { name: "cursor", in: "query", schema: { type: "string" }, description: "next_cursor of the previous page, unchanged." },
+];
+const idParam = { name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } };
+const idem = { name: "Idempotency-Key", in: "header", required: false, schema: { type: "string", maxLength: 128 }, description: "Retrying with the same key and body replays the first answer." };
+const list = (summary: string, scope: string, extra: object[] = []) => ({
+  summary,
+  "x-scope": scope,
+  parameters: [...listParams, ...extra],
+  responses: { "200": { description: "A page of results in data, with pagination." }, ...errors("400", "401", "403", "429") },
+});
+
+export function openApiDocument(serverUrl: string) {
+  return {
+    openapi: "3.1.0",
+    info: { title: "Demail API", version: "1.0.0", description: "Authenticate with Authorization: Bearer <key>. Keys are created by a workspace owner or admin under Settings, API." },
+    servers: [{ url: serverUrl }],
+    security: [{ bearer: [] }],
+    paths: {
+      "/api/v1/contacts": {
+        get: list("List contacts", "contacts:read", [{ name: "email", in: "query", schema: { type: "string" } }]),
+        post: { summary: "Create a contact", "x-scope": "contacts:write", parameters: [idem], requestBody: body(contactCreate), responses: { "201": { description: "Created" }, ...errors("400", "401", "403", "409", "422", "429") } },
+      },
+      "/api/v1/contacts/{id}": {
+        get: { summary: "Get a contact", "x-scope": "contacts:read", parameters: [idParam], responses: { "200": { description: "The contact" }, ...errors("401", "403", "404", "429") } },
+        patch: { summary: "Update a contact", "x-scope": "contacts:write", parameters: [idParam, idem], requestBody: body(contactUpdate), responses: { "200": { description: "The contact" }, ...errors("400", "401", "403", "404", "409", "422", "429") } },
+        delete: { summary: "Delete a contact", "x-scope": "contacts:write", parameters: [idParam], responses: { "204": { description: "Deleted" }, ...errors("401", "403", "404", "429") } },
+      },
+      "/api/v1/labels": {
+        get: list("List labels", "labels:read"),
+        post: { summary: "Create a label", "x-scope": "labels:write", parameters: [idem], requestBody: body(labelCreate), responses: { "201": { description: "Created" }, ...errors("400", "401", "403", "409", "422", "429") } },
+      },
+      "/api/v1/campaigns": { get: list("List campaigns", "campaigns:read") },
+      "/api/v1/campaigns/{id}": { get: { summary: "Get a campaign", "x-scope": "campaigns:read", parameters: [idParam], responses: { "200": { description: "The campaign" }, ...errors("401", "403", "404", "429") } } },
+      "/api/v1/campaigns/{id}/pause": { post: { summary: "Pause an active campaign", "x-scope": "campaigns:write", parameters: [idParam, idem], responses: { "200": { description: "The campaign" }, ...errors("401", "403", "404", "409", "429") } } },
+      "/api/v1/campaigns/{id}/resume": { post: { summary: "Resume a paused campaign", "x-scope": "campaigns:write", parameters: [idParam, idem], responses: { "200": { description: "The campaign" }, ...errors("401", "403", "404", "409", "429") } } },
+      "/api/v1/suppression": {
+        get: list("List suppressed addresses", "suppression:read"),
+        post: { summary: "Suppress an address", "x-scope": "suppression:write", parameters: [idem], requestBody: body(suppressionCreate), responses: { "201": { description: "Created" }, ...errors("400", "401", "403", "409", "422", "429") } },
+      },
+      "/api/v1/mailboxes": { get: list("List mailboxes (read only)", "mailboxes:read") },
+    },
+    components: {
+      securitySchemes: { bearer: { type: "http", scheme: "bearer", description: `Scopes: ${SCOPES.join(", ")}. A write scope includes the read of the same resource.` } },
+      schemas: {
+        Error: {
+          type: "object",
+          required: ["error"],
+          properties: { error: { type: "object", required: ["code", "message", "request_id"], properties: { code: { type: "string" }, message: { type: "string" }, request_id: { type: "string" } } } },
+        },
+      },
+    },
+  };
+}

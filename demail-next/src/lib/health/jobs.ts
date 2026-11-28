@@ -9,6 +9,7 @@ export const HEARTBEAT_JOBS = [
   { job: "forms", label: "Form mail and files", everySeconds: 60 },
   { job: "domains", label: "Domain checks", everySeconds: 3600 },
   { job: "dnsbl", label: "Blocklist checks", everySeconds: 1800 },
+  { job: "webhooks", label: "Webhook delivery", everySeconds: 60 },
 ] as const;
 
 export type JobState = "never" | "ok" | "late" | "failing";

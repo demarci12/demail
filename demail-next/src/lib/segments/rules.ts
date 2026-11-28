@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Translate } from "@/lib/i18n";
 
 export const TEXT_FIELDS = ["email", "first_name", "last_name", "company", "phone"] as const;
 export const TEXT_OPS = ["contains", "not_contains", "equals", "starts_with", "is_empty", "not_empty"] as const;
@@ -13,19 +14,6 @@ export const FIELD_LABELS = {
   created_at: "Added",
   verify_status: "Verification",
 } as const;
-export const OP_LABELS: Record<string, string> = {
-  contains: "contains",
-  not_contains: "does not contain",
-  equals: "is",
-  starts_with: "starts with",
-  is_empty: "is empty",
-  not_empty: "is not empty",
-  is: "is",
-  has: "has",
-  not_has: "does not have",
-  before: "before",
-  after: "after",
-};
 // Operators offered per field, in the order the form lists them.
 export const OPS_FOR: Record<keyof typeof FIELD_LABELS, readonly string[]> = {
   email: TEXT_OPS,
@@ -92,11 +80,11 @@ export function readRules(value: unknown): Rules {
   return parsed.success ? parsed.data : EMPTY_RULES;
 }
 
-export function describeRules(rules: Rules, labels: Map<string, string>): string {
-  if (rules.conditions.length === 0) return "All contacts";
+export function describeRules(rules: Rules, labels: Map<string, string>, t: Translate): string {
+  if (rules.conditions.length === 0) return t("sg.all.contacts");
   const parts = rules.conditions.map((c) => {
-    const value = c.field === "label" ? `"${labels.get(c.value) ?? "a deleted label"}"` : c.field === "subscribed" ? (c.value === "true" ? "subscribed" : "unsubscribed") : c.value ? `"${c.value}"` : "";
-    return `${FIELD_LABELS[c.field]} ${OP_LABELS[c.op]} ${value}`.trim();
+    const value = c.field === "label" ? `"${labels.get(c.value) ?? t("sg.deleted")}"` : c.field === "subscribed" ? (c.value === "true" ? t("contacts.subscribed") : t("contacts.unsubscribed")) : c.value ? `"${c.value}"` : "";
+    return `${t(`sg.field.${c.field}`)} ${t(`sg.op.${c.op}`)} ${value}`.trim();
   });
-  return parts.join(rules.match === "all" ? " and " : " or ");
+  return parts.join(rules.match === "all" ? t("sg.and") : t("sg.or"));
 }

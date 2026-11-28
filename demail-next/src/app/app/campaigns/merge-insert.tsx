@@ -1,7 +1,9 @@
 "use client";
 import { MERGE_FIELDS } from "@/lib/merge";
+import { useT } from "@/lib/i18n/client";
 // Inserts {{field}} at the cursor of the focused subject or body input in the same form.
 export function MergeInsert() {
+  const t = useT();
   function insert(e: React.MouseEvent<HTMLButtonElement>, field: string) {
     const form = e.currentTarget.closest("form");
     const active = document.activeElement;
@@ -12,7 +14,7 @@ export function MergeInsert() {
   }
   return (
     <div className="flex flex-wrap items-center gap-1 text-xs">
-      <span className="text-slate-500">Insert field:</span>
+      <span className="text-slate-500">{t("cp.insert")}</span>
       {MERGE_FIELDS.map((f) => (
         <button
           key={f}

@@ -4,19 +4,22 @@ import { Alert, Card, PageHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { applyMapping, CONTACT_FIELDS, guessTarget, parseCsv, type ColumnTarget } from "@/lib/csv";
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey } from "@/lib/i18n";
 import { importContacts, verifyPendingContacts, type ImportResult } from "../actions";
 
-const LABELS: Record<ColumnTarget, string> = {
-  email: "Email",
-  first_name: "First name",
-  last_name: "Last name",
-  company: "Company",
-  phone: "Phone",
-  custom: "Custom field",
-  ignore: "Ignore",
+const LABELS: Record<ColumnTarget, MessageKey> = {
+  email: "contacts.col.email",
+  first_name: "cf.first",
+  last_name: "cf.last",
+  company: "contacts.col.company",
+  phone: "cf.phone",
+  custom: "ci.custom",
+  ignore: "ci.ignore",
 };
 
 export default function ImportPage() {
+  const t = useT();
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<Record<string, string>[]>([]);
   const [mapping, setMapping] = useState<Record<string, ColumnTarget>>({});
@@ -35,7 +38,7 @@ export default function ImportPage() {
       setRows(parsed.rows);
       setMapping(Object.fromEntries(parsed.headers.map((h) => [h, guessTarget(h)])));
     } catch {
-      setError("Could not read that file as CSV.");
+      setError(t("ci.readerr"));
     }
   }
 
@@ -74,41 +77,42 @@ export default function ImportPage() {
 
   return (
     <div className="flex max-w-2xl flex-col gap-4">
-      <PageHeader title="Import contacts" />
+      <PageHeader title={t("ci.title")} />
       <Card className="flex flex-col gap-3">
         <input type="file" accept=".csv,text/csv" onChange={(e) => onFile(e.target.files?.[0])} className="text-sm" />
-        <p className="text-xs text-slate-500">The first row must hold column names. Existing contacts with the same email are updated. Suppressed addresses are skipped.</p>
+        <p className="text-xs text-slate-500">{t("ci.hint")}</p>
       </Card>
       {headers.length > 0 && (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-medium">Map columns ({rows.length} rows)</h2>
+          <h2 className="font-medium">{t("ci.map", { rows: rows.length })}</h2>
           {headers.map((h) => (
             <div key={h} className="grid grid-cols-2 items-center gap-3 text-sm">
               <span className="truncate">{h}</span>
               <Select value={mapping[h]} onChange={(e) => setMapping({ ...mapping, [h]: e.target.value as ColumnTarget })}>
-                {[...CONTACT_FIELDS, "custom", "ignore"].map((t) => (
-                  <option key={t} value={t}>
-                    {LABELS[t as ColumnTarget]}
+                {[...CONTACT_FIELDS, "custom", "ignore"].map((o) => (
+                  <option key={o} value={o}>
+                    {t(LABELS[o as ColumnTarget])}
                   </option>
                 ))}
               </Select>
             </div>
           ))}
-          {!hasEmail && <Alert>Map one column to Email.</Alert>}
+          {!hasEmail && <Alert>{t("ci.needEmail")}</Alert>}
           <Button onClick={run} disabled={!hasEmail || busy || rows.length === 0}>
-            {busy ? "Importing" : "Import"}
+            {busy ? t("ci.importing") : t("ci.import")}
           </Button>
         </Card>
       )}
       {error && <Alert>{error}</Alert>}
       {result && (
         <Alert tone="info">
-          Created {result.created}, updated {result.updated}, skipped {result.skipped}, invalid {result.invalid}.
+          {t("ci.result", { created: result.created, updated: result.updated, skipped: result.skipped, invalid: result.invalid })}
         </Alert>
       )}
       {verify && (
         <Alert tone="info">
-          Checked {verify.checked} addresses, {verify.invalid} invalid{verify.remaining > 0 ? `, ${verify.remaining} still to check` : ""}. Invalid addresses are never enrolled in a campaign.
+          {t("ci.verified", { checked: verify.checked, invalid: verify.invalid })}
+          {verify.remaining > 0 ? ` ${t("ci.remaining", { remaining: verify.remaining })}` : ""}
         </Alert>
       )}
     </div>

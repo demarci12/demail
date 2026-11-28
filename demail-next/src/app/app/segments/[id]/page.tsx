@@ -8,10 +8,13 @@ import { describeRules, readRules } from "@/lib/segments/rules";
 import type { Json } from "@/lib/database.types";
 import { SegmentForm } from "../segment-form";
 import { deleteSegment, enrichSegment, enrollSegment } from "../actions";
+import { getT } from "@/lib/i18n/server";
+import type { MessageKey } from "@/lib/i18n";
 
 export default async function SegmentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; msg?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
+  const t = await getT();
   const { supabase, org, canManage } = await getOrgContext();
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { data: seg } = await supabase.from("segments").select("*").eq("id", id).eq("organization_id", org.id).maybeSingle();
@@ -25,20 +28,20 @@ export default async function SegmentPage({ params, searchParams }: { params: Pr
   const linked = campaigns?.find((c) => c.id === seg.campaign_id);
   return (
     <div className="flex max-w-2xl flex-col gap-4">
-      <PageHeader title={seg.name} actions={<Link href="/app/segments" className="text-sm text-sky-700">Back to segments</Link>} />
+      <PageHeader title={seg.name} actions={<Link href="/app/segments" className="text-sm text-sky-700">{t("sg.back")}</Link>} />
       {sp.error && <Alert>{sp.error}</Alert>}
       {sp.msg && <Alert tone="info">{sp.msg}</Alert>}
       <Card className="flex flex-col gap-2 text-sm">
-        <p>{describeRules(rules, new Map((labels ?? []).map((l) => [l.id, l.name])))}</p>
+        <p>{describeRules(rules, new Map((labels ?? []).map((l) => [l.id, l.name])), t)}</p>
         <p className="text-slate-600">
-          {count.count ?? 0} matching contacts.{" "}
+          {t("sg.matching", { count: count.count ?? 0 })}{" "}
           <Link href={`/app/contacts?segment=${seg.id}`} className="text-sky-700">
-            View them
+            {t("sg.view")}
           </Link>
         </p>
         {seg.live && linked && (
           <p className="text-slate-600">
-            Live link on: new matches join {linked.name}. {seg.last_synced_at ? `Last run ${new Date(seg.last_synced_at).toISOString().slice(0, 16).replace("T", " ")} UTC, ${seg.last_enrolled} enrolled so far.` : "Not run yet."}
+            {t("sg.liveOn", { name: linked.name })} {seg.last_synced_at ? t("sg.lastRun", { at: new Date(seg.last_synced_at).toISOString().slice(0, 16).replace("T", " "), n: seg.last_enrolled }) : t("sg.notRun")}
           </p>
         )}
       </Card>
@@ -53,42 +56,42 @@ export default async function SegmentPage({ params, searchParams }: { params: Pr
         canManage={canManage}
       />
       <Card className="flex flex-col gap-3">
-        <h2 className="font-medium">Enroll all matching contacts now</h2>
+        <h2 className="font-medium">{t("sg.enrollAll")}</h2>
         <form action={enrollSegment.bind(null, seg.id)} className="flex gap-2">
           <Select name="campaign_id" defaultValue={seg.campaign_id ?? ""} required>
             <option value="" disabled>
-              Pick a campaign
+              {t("sg.pick")}
             </option>
             {(campaigns ?? []).filter((c) => c.status !== "completed").map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name} ({c.status})
+                {c.name} ({t(`st.${c.status}` as MessageKey)})
               </option>
             ))}
           </Select>
           <Button type="submit" variant="secondary">
-            Enroll
+            {t("sg.enroll")}
           </Button>
         </form>
-        <p className="text-xs text-slate-500">Enrolling adds contacts to the campaign. They are mailed when it is active. Unsubscribed and suppressed contacts are skipped.</p>
+        <p className="text-xs text-slate-500">{t("sg.enrollHint")}</p>
       </Card>
       <Card className="flex flex-col gap-3">
-        <h2 className="font-medium">Enrich the first 20 matching contacts</h2>
+        <h2 className="font-medium">{t("sg.enrich")}</h2>
         <form action={enrichSegment.bind(null, seg.id)} className="flex gap-2">
-          <Select name="op" defaultValue="phone" aria-label="Enrichment action">
-            <option value="phone">Find phone numbers</option>
-            <option value="email">Find work emails</option>
-            <option value="consensus">Verify with several providers</option>
+          <Select name="op" defaultValue="phone" aria-label={t("sg.enrichAction")}>
+            <option value="phone">{t("contacts.bulk.enrich_phone")}</option>
+            <option value="email">{t("contacts.bulk.enrich_email")}</option>
+            <option value="consensus">{t("contacts.bulk.consensus")}</option>
           </Select>
           <Button type="submit" variant="secondary">
-            Run
+            {t("sg.run")}
           </Button>
         </form>
-        <p className="text-xs text-slate-500">Provider calls may cost money. This runs only when you click, needs providers set up in Settings, Enrichment, and counts toward its daily cap.</p>
+        <p className="text-xs text-slate-500">{t("sg.enrichHint")}</p>
       </Card>
       {canManage && (
         <form action={deleteSegment.bind(null, seg.id)}>
           <Button type="submit" variant="danger">
-            Delete segment
+            {t("sg.delete")}
           </Button>
         </form>
       )}

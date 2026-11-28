@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ContactFields } from "../fields";
 import { createLabel, deleteContact, setContactLabel, updateContact, verifyContacts } from "../actions";
 import { VerifyBadge } from "../verify-badge";
+import { getT } from "@/lib/i18n/server";
 
 export default async function ContactPage({
   params,
@@ -17,6 +18,7 @@ export default async function ContactPage({
 }) {
   const { id } = await params;
   const sp = await searchParams;
+  const t = await getT();
   const { supabase, org, canManage } = await getOrgContext();
   const { data: contact } = await supabase.from("contacts").select("*").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!contact) notFound();
@@ -40,16 +42,16 @@ export default async function ContactPage({
     : { data: [] as { id: string; host: string; path: string; created_at: string }[] };
   const host = (url: string | null) => {
     try {
-      return url ? new URL(url).host : "a link";
+      return url ? new URL(url).host : t("cd.alink");
     } catch {
-      return "a link";
+      return t("cd.alink");
     }
   };
   const activity = [
-    ...(sentMessages ?? []).map((m) => ({ key: `m${m.id}`, at: m.sent_at ?? "", text: `Sent${m.subject ? `: ${m.subject}` : ""}` })),
-    ...(events ?? []).map((e) => ({ key: `e${e.id}`, at: e.created_at, text: e.type === "open" ? "Opened an email" : `Clicked a link to ${host(e.url)}` })),
-    ...(visits ?? []).map((v) => ({ key: `v${v.id}`, at: v.created_at, text: `Visited ${cleanText(`${v.host}${v.path}`, 300)}` })),
-    ...(inbound ?? []).map((t) => ({ key: `t${t.id}`, at: t.sent_at, text: `${t.kind === "reply" ? "Replied" : t.kind === "bounce" ? "Bounced" : "Automatic reply"}${t.subject ? `: ${t.subject}` : ""}` })),
+    ...(sentMessages ?? []).map((m) => ({ key: `m${m.id}`, at: m.sent_at ?? "", text: `${t("cd.sent")}${m.subject ? `: ${m.subject}` : ""}` })),
+    ...(events ?? []).map((e) => ({ key: `e${e.id}`, at: e.created_at, text: e.type === "open" ? t("cd.opened") : t("cd.clicked", { host: host(e.url) }) })),
+    ...(visits ?? []).map((v) => ({ key: `v${v.id}`, at: v.created_at, text: t("cd.visited", { page: cleanText(`${v.host}${v.path}`, 300) }) })),
+    ...(inbound ?? []).map((m) => ({ key: `t${m.id}`, at: m.sent_at, text: `${m.kind === "reply" ? t("cd.replied") : m.kind === "bounce" ? t("cd.bounced") : t("cd.auto")}${m.subject ? `: ${m.subject}` : ""}` })),
   ]
     .filter((a) => a.at)
     .sort((a, b) => b.at.localeCompare(a.at))
@@ -59,9 +61,9 @@ export default async function ContactPage({
 
   return (
     <div className="flex max-w-xl flex-col gap-4">
-      <PageHeader title={contact.email} actions={<Link href="/app/contacts" className="text-sm text-sky-700">Back to contacts</Link>} />
+      <PageHeader title={contact.email} actions={<Link href="/app/contacts" className="text-sm text-sky-700">{t("cd.back")}</Link>} />
       {sp.error && <Alert>{sp.error}</Alert>}
-      {sp.saved && <Alert tone="info">Saved.</Alert>}
+      {sp.saved && <Alert tone="info">{t("cd.saved")}</Alert>}
       <Card className="flex items-center justify-between gap-3">
         <VerifyBadge status={contact.verify_status} reason={contact.verify_reason} suggestion={contact.verify_suggestion} flags={contact.verify_flags} verifiedAt={contact.verified_at} />
         <form
@@ -71,14 +73,14 @@ export default async function ContactPage({
           }}
         >
           <Button type="submit" variant="secondary">
-            {contact.verify_status ? "Verify again" : "Verify now"}
+            {contact.verify_status ? t("cd.verifyAgain") : t("cd.verifyNow")}
           </Button>
         </form>
       </Card>
-      {!contact.subscribed && <Alert tone="info">This contact is unsubscribed and will not receive campaign email.</Alert>}
+      {!contact.subscribed && <Alert tone="info">{t("cd.unsub")}</Alert>}
       {crmLink && (
         <p className="text-sm text-slate-600">
-          Linked to HubSpot
+          {t("cd.hubspot")}
           {crmConn?.portal_id && (
             <>
               {" "}
@@ -88,7 +90,7 @@ export default async function ContactPage({
                 rel="noreferrer"
                 className="text-sky-700"
               >
-                Open in HubSpot
+                {t("cd.hubspotOpen")}
               </a>
             </>
           )}
@@ -97,11 +99,11 @@ export default async function ContactPage({
       <Card>
         <form action={updateContact.bind(null, id)} className="flex flex-col gap-3">
           <ContactFields values={contact} />
-          <Button type="submit">Save</Button>
+          <Button type="submit">{t("cd.save")}</Button>
         </form>
       </Card>
       <Card className="flex flex-col gap-3">
-        <h2 className="font-medium">Labels</h2>
+        <h2 className="font-medium">{t("cd.labels")}</h2>
         <div className="flex flex-wrap gap-2">
           {(labels ?? []).map((l) => (
             <form key={l.id} action={setContactLabel.bind(null, id, l.id, !assigned.has(l.id))}>
@@ -113,19 +115,19 @@ export default async function ContactPage({
               </button>
             </form>
           ))}
-          {(labels ?? []).length === 0 && <span className="text-sm text-slate-500">No labels yet.</span>}
+          {(labels ?? []).length === 0 && <span className="text-sm text-slate-500">{t("cd.nolabels")}</span>}
         </div>
         <form action={createLabel.bind(null, `/app/contacts/${id}`)} className="flex gap-2">
-          <input name="name" required maxLength={60} placeholder="New label" className="h-9 flex-1 rounded-md border border-slate-300 px-3 text-sm" />
+          <input name="name" required maxLength={60} placeholder={t("contacts.newLabel")} className="h-9 flex-1 rounded-md border border-slate-300 px-3 text-sm" />
           <Button type="submit" variant="secondary">
-            Add label
+            {t("contacts.addLabel")}
           </Button>
         </form>
       </Card>
       <Card>
-        <h2 className="mb-2 font-medium">Activity</h2>
+        <h2 className="mb-2 font-medium">{t("cd.activity")}</h2>
         {activity.length === 0 ? (
-          <p className="text-sm text-slate-500">No activity yet.</p>
+          <p className="text-sm text-slate-500">{t("cd.noactivity")}</p>
         ) : (
           <ul className="flex flex-col gap-1 text-sm">
             {activity.map((a) => (
@@ -141,7 +143,7 @@ export default async function ContactPage({
       </Card>
       {custom.length > 0 && (
         <Card>
-          <h2 className="mb-2 font-medium">Custom fields</h2>
+          <h2 className="mb-2 font-medium">{t("cd.custom")}</h2>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
             {custom.map(([k, v]) => (
               <div key={k} className="contents">
@@ -155,7 +157,7 @@ export default async function ContactPage({
       {canManage && (
         <form action={deleteContact.bind(null, id)}>
           <Button type="submit" variant="danger">
-            Delete contact
+            {t("cd.delete")}
           </Button>
         </form>
       )}

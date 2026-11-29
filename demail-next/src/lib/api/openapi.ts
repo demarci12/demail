@@ -17,6 +17,7 @@ const listParams = [
   { name: "cursor", in: "query", schema: { type: "string" }, description: "next_cursor of the previous page, unchanged." },
 ];
 const idParam = { name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } };
+const labelIdParam = { ...idParam, name: "labelId" };
 const idem = { name: "Idempotency-Key", in: "header", required: false, schema: { type: "string", maxLength: 128 }, description: "Retrying with the same key and body replays the first answer." };
 const list = (summary: string, scope: string, extra: object[] = []) => ({
   summary,
@@ -40,6 +41,10 @@ export function openApiDocument(serverUrl: string) {
         get: { summary: "Get a contact", "x-scope": "contacts:read", parameters: [idParam], responses: { "200": { description: "The contact" }, ...errors("401", "403", "404", "429") } },
         patch: { summary: "Update a contact", "x-scope": "contacts:write", parameters: [idParam, idem], requestBody: body(contactUpdate), responses: { "200": { description: "The contact" }, ...errors("400", "401", "403", "404", "409", "422", "429") } },
         delete: { summary: "Delete a contact", "x-scope": "contacts:write", parameters: [idParam], responses: { "204": { description: "Deleted" }, ...errors("401", "403", "404", "429") } },
+      },
+      "/api/v1/contacts/{id}/labels/{labelId}": {
+        post: { summary: "Assign an existing label to a contact", "x-scope": "contacts:write", parameters: [idParam, labelIdParam, idem], responses: { "204": { description: "Label assigned or already attached" }, ...errors("400", "401", "403", "404", "422", "429") } },
+        delete: { summary: "Remove a label from a contact", "x-scope": "contacts:write", parameters: [idParam, labelIdParam], responses: { "204": { description: "Label removed or already absent" }, ...errors("401", "403", "404", "429") } },
       },
       "/api/v1/labels": {
         get: list("List labels", "labels:read"),

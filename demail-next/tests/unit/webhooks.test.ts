@@ -47,6 +47,6 @@ describe("openapi", () => {
     expect(doc.openapi).toBe("3.1.0");
     expect(Object.keys(schema.properties)).toContain("email");
     expect(schema.required).toContain("email");
-    expect(Object.keys(doc.paths)).toHaveLength(9);
+    expect(Object.keys(doc.paths)).toHaveLength(10);
   });
 });

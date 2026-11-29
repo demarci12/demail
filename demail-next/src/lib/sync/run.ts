@@ -7,6 +7,7 @@ import { MailAuthError } from "@/lib/mail/credentials";
 import { classify } from "./classify";
 import { syncGmail } from "./gmail";
 import { syncGraph } from "./graph";
+import { syncImap } from "./imap";
 import { matchInbound } from "./match";
 import { SyncError, type Inbound } from "./types";
 
@@ -109,7 +110,7 @@ async function ingest(admin: Admin, mailbox: Mailbox, m: Inbound) {
 }
 
 // One sync tick: claims due mailboxes and reads new matching mail, within a wall-clock budget.
-export async function runSyncTick(opts: { organizationId?: string } = {}): Promise<SyncTickResult> {
+export async function runSyncTick(opts: { organizationId?: string; viaPoller?: boolean } = {}): Promise<SyncTickResult> {
   const env = mailEnv();
   const admin = createAdminClient();
   const started = Date.now();
@@ -124,8 +125,13 @@ export async function runSyncTick(opts: { organizationId?: string } = {}): Promi
     if (Date.now() - started > BUDGET_MS) break;
     const { data: mailbox } = await admin.from("mailboxes").select("*").eq("id", state.mailbox_id).eq("organization_id", state.organization_id).maybeSingle();
     if (!mailbox || mailbox.status !== "active") continue;
+    // With IMAP_TICK_FETCH=false only the poller reads IMAP mailboxes; its lease simply lapses here.
+    if (mailbox.provider === "smtp" && !env.IMAP_TICK_FETCH && !opts.viaPoller) {
+      await admin.from("mailbox_sync_state").update({ next_sync_at: new Date(Date.now() + 60 * 60_000).toISOString() }).eq("mailbox_id", state.mailbox_id).eq("organization_id", state.organization_id);
+      continue;
+    }
     try {
-      const sync = mailbox.provider === "google" ? syncGmail : syncGraph;
+      const sync = mailbox.provider === "google" ? syncGmail : mailbox.provider === "smtp" ? syncImap : syncGraph;
       const out = await sync(admin, mailbox, state.cursor, env.SYNC_MESSAGES_PER_MAILBOX);
       for (const m of out.messages) {
         // One bad message must not stall the mailbox, so it is skipped and logged.

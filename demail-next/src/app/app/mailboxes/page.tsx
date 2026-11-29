@@ -56,7 +56,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
       </p>
       {error && <Alert>{error}</Alert>}
       {message && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
-      {canManage && (providers.google || providers.microsoft) && (
+      {canManage && (
         <div className="flex gap-2">
           {providers.google && (
             <Link href="/app/mailboxes/connect/google" prefetch={false} className="rounded-md bg-slate-900 px-3 py-2 text-sm text-white">
@@ -68,6 +68,9 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
               {t("mb.connectMicrosoft")}
             </Link>
           )}
+          <Link href="/app/mailboxes/connect/smtp" prefetch={false} className="rounded-md bg-slate-900 px-3 py-2 text-sm text-white">
+            {t("mb.connectSmtp")}
+          </Link>
         </div>
       )}
       <Card className="p-0">

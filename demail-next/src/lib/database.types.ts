@@ -279,7 +279,7 @@ export type Database = {
           email: string;
           from_name: string;
           reply_to: string | null;
-          provider: 'resend' | 'google' | 'microsoft';
+          provider: 'resend' | 'google' | 'microsoft' | 'smtp';
           status: Database['public']['Enums']['mailbox_status'];
           daily_limit: number;
           min_gap_seconds: number;
@@ -310,7 +310,7 @@ export type Database = {
           email: string;
           from_name?: string;
           reply_to?: string | null;
-          provider?: 'resend' | 'google' | 'microsoft';
+          provider?: 'resend' | 'google' | 'microsoft' | 'smtp';
           status?: Database['public']['Enums']['mailbox_status'];
           daily_limit?: number;
           min_gap_seconds?: number;
@@ -341,7 +341,7 @@ export type Database = {
           email?: string;
           from_name?: string;
           reply_to?: string | null;
-          provider?: 'resend' | 'google' | 'microsoft';
+          provider?: 'resend' | 'google' | 'microsoft' | 'smtp';
           status?: Database['public']['Enums']['mailbox_status'];
           daily_limit?: number;
           min_gap_seconds?: number;
@@ -821,6 +821,45 @@ export type Database = {
           version?: number;
           scopes?: string | null;
           expires_at?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      mailbox_servers: {
+        Row: {
+          mailbox_id: string;
+          organization_id: string;
+          smtp_host: string;
+          smtp_port: number;
+          smtp_security: string;
+          imap_host: string | null;
+          imap_port: number | null;
+          imap_security: string | null;
+          spam_folder: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          mailbox_id: string;
+          organization_id: string;
+          smtp_host: string;
+          smtp_port: number;
+          smtp_security: string;
+          imap_host?: string | null;
+          imap_port?: number | null;
+          imap_security?: string | null;
+          spam_folder?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          mailbox_id?: string;
+          organization_id?: string;
+          smtp_host?: string;
+          smtp_port?: number;
+          smtp_security?: string;
+          imap_host?: string | null;
+          imap_port?: number | null;
+          imap_security?: string | null;
+          spam_folder?: string | null;
           updated_at?: string;
         };
         Relationships: [];

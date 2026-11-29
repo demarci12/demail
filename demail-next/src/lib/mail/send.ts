@@ -5,6 +5,7 @@ import { sendMail } from "@/lib/email/resend";
 import { MailAuthError } from "./credentials";
 import { sendGmail } from "./gmail";
 import { sendGraph } from "./graph";
+import { sendSmtp } from "./smtp/send";
 import type { OutgoingMail, SendOutcome } from "./types";
 
 type Mailbox = Database["public"]["Tables"]["mailboxes"]["Row"];
@@ -13,6 +14,7 @@ type Mailbox = Database["public"]["Tables"]["mailboxes"]["Row"];
 export async function sendThrough(admin: SupabaseClient<Database>, mailbox: Mailbox, mail: OutgoingMail): Promise<SendOutcome> {
   if (mailbox.provider === "google") return guard(() => sendGmail(admin, mailbox, mail));
   if (mailbox.provider === "microsoft") return guard(() => sendGraph(admin, mailbox, mail));
+  if (mailbox.provider === "smtp") return guard(() => sendSmtp(admin, mailbox, mail));
   return sendMail(mail);
 }
 

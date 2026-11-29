@@ -39,6 +39,8 @@ const mailSchema = z.object({
   SYNC_BATCH_SIZE: z.coerce.number().int().min(1).max(50).default(5),
   WARMUP_BATCH_SIZE: z.coerce.number().int().min(1).max(50).default(10),
   SYNC_MESSAGES_PER_MAILBOX: z.coerce.number().int().min(1).max(200).default(50),
+  IMAP_TICK_FETCH: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
+  POLLER_TOKEN: z.string().min(32).optional(),
 });
 // Google and Microsoft mailbox settings, all optional so Resend-only installs need nothing new.
 export function mailEnv() {

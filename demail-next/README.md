@@ -37,7 +37,7 @@ Demail is an open-source cold outreach tool that runs on free tiers: Next.js on 
 - A branded unsubscribe page for contacts of agency and client workspaces.
 - Client connect links: a client connects their own Google or Microsoft mailbox into a workspace without an account.
 - A custom portal domain for agencies: one hostname proven by a DNS TXT record, with branded sign-in and sign-up pages, where the dashboard works too.
-Not included yet: attachments, SMTP/IMAP mailboxes, enrichment, CRMs other than HubSpot, auto-send of AI replies. This release builds roadmap Phase 5 part 5 (condition steps in campaigns including visited site, hosted form extras) on top of parts 1 to 4 (AI with your own key, AI drafts with approval, reply classification, HubSpot sync, hosted forms, agencies with client workspaces, white-label, attach with consent, shared send and AI limits, branded unsubscribe page, client connect links, website tracking with consent modes and visitor matching, a custom portal domain with a branded sign-in page); Phase 5 part 6 is next. See [docs/ROADMAP.md](docs/ROADMAP.md).
+Not included yet: attachments, enrichment, CRMs other than HubSpot, auto-send of AI replies. This release builds roadmap Phase 5 part 5 (condition steps in campaigns including visited site, hosted form extras) on top of parts 1 to 4 (AI with your own key, AI drafts with approval, reply classification, HubSpot sync, hosted forms, agencies with client workspaces, white-label, attach with consent, shared send and AI limits, branded unsubscribe page, client connect links, website tracking with consent modes and visitor matching, a custom portal domain with a branded sign-in page); Phase 5 part 6 is next. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Free-tier stack and limits
 
@@ -113,6 +113,8 @@ Also listed with comments in `.env.example`.
 | `WARMUP_BATCH_SIZE` | no | Warmup jobs run per tick, default 10, max 50 |
 | `SYNC_BATCH_SIZE` | no | Mailboxes read per sync tick, default 5, max 50 |
 | `SYNC_MESSAGES_PER_MAILBOX` | no | Messages read per mailbox per tick, default 50, max 200 |
+| `IMAP_TICK_FETCH` | no | `true` (default) lets the sync cron read replies from SMTP/IMAP mailboxes. `false` leaves that to the poller |
+| `POLLER_TOKEN` | no | Shared secret (32+ characters) that enables the optional poller routes. Unset: the poller routes answer 401 |
 | `AI_API_KEY` | no | Instance AI key, used by every workspace that has AI on and no key of its own. Leave it unset on a shared or public instance |
 | `AI_BASE_URL` | no | OpenAI-compatible base URL for the instance key, default `https://api.openai.com/v1`. Trusted and not checked, so a local Ollama (`http://localhost:11434/v1`) works |
 | `AI_MODEL` | no | Default model, `gpt-4o-mini` when unset. A workspace with its own key can pick another |
@@ -140,7 +142,7 @@ curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/c
 ```
 
 ## Connecting Google and Microsoft mailboxes
-Optional. Resend senders keep working without any of this. Set `MAILBOX_ENCRYPTION_KEY` first, then one or both providers. The redirect URI is `<NEXT_PUBLIC_APP_URL>/app/mailboxes/connect/<google|microsoft>/callback`. SMTP and IMAP mailboxes are not supported, because long-lived connections cannot run on Vercel or Supabase Edge Functions.
+Optional. Resend senders keep working without any of this. Set `MAILBOX_ENCRYPTION_KEY` first, then one or both providers. The redirect URI is `<NEXT_PUBLIC_APP_URL>/app/mailboxes/connect/<google|microsoft>/callback`. SMTP and IMAP mailboxes need only `MAILBOX_ENCRYPTION_KEY` and are described in the next section.
 Reconnecting an address that is already in the workspace replaces its credentials and clears its error. A disconnected mailbox becomes active again, while a paused one stays paused until a member presses Resume.
 
 **Google**
@@ -156,6 +158,15 @@ Reconnecting an address that is already in the workspace replaces its credential
 2. Add a Web redirect URI `<NEXT_PUBLIC_APP_URL>/app/mailboxes/connect/microsoft/callback`.
 3. Under Certificates and secrets, create a client secret and copy its value (not the id) into `MICROSOFT_CLIENT_SECRET`. Copy the application id into `MICROSOFT_CLIENT_ID`.
 4. API permissions: delegated `offline_access`, `User.Read`, `Mail.ReadWrite` and `Mail.Send`.
+
+
+### SMTP and IMAP mailboxes
+
+Connect any provider at Mailboxes, Connect SMTP and IMAP. Presets fill Zoho, Yahoo, Fastmail and iCloud. Choose SSL/TLS or STARTTLS (plain text is not offered, certificates are always verified). Usernames and passwords are sealed with `MAILBOX_ENCRYPTION_KEY` like OAuth tokens; hosts and ports are stored readable in `mailbox_servers`. Saving signs in to both servers first and stores nothing if either refuses. Server addresses that are private, loopback, link-local or local names are refused, and the address is resolved again and pinned at every connection.
+
+- **Sending.** The send tick uses nodemailer with the same MIME, threading and unsubscribe headers as Gmail and Microsoft, and the same caps, ramp and health bands. A refused sign-in disconnects the mailbox.
+- **Replies, without a poller.** Each sync tick opens one short IMAP session per due mailbox, reads INBOX and the spam folder by UID (up to `SYNC_MESSAGES_PER_MAILBOX`, about 25 seconds at most) and stores the UID position per folder. The first run records the starting point only. A changed `UIDVALIDITY` looks back two days once. Without an IMAP server set, the mailbox only sends.
+- **Replies, with the poller.** `poller/` holds IDLE connections and calls the app when mail arrives. See `poller/README.md`. Set `IMAP_TICK_FETCH=false` to read only through it.
 
 ## Client connect links
 - **Who creates them.** Owners and admins of a workspace, agency staff included, create a link in the Connect links card on the Mailboxes page. The card shows when at least one of Google or Microsoft is set up.
@@ -448,7 +459,7 @@ test("a stranger cannot rename a workspace", async () => {
 
 - **Directory name.** The rewrite lives in `demail-next/` next to the Go code, as its own pnpm project with its own lockfile.
 - **Scheduling split.** Vercel Hobby cron runs at most once a day, so it cannot drive sending. Supabase `pg_cron` runs every minute and calls the app through `pg_net`. The URL and secret sit in Supabase Vault and are set by `schedule.sql`, never by a migration. `vercel.json` keeps a daily call as a fallback. Edge Functions and a queue extension are not used, because sending shares code with the app and a claimed queue table is enough.
-- **Long-lived connections.** IMAP idle and pooled SMTP connections cannot run on Vercel or Supabase Edge Functions, so SMTP and IMAP mailboxes are not supported. Gmail and Microsoft Graph are plain HTTPS APIs and work from a serverless function.
+- **Long-lived connections.** IMAP IDLE cannot run on Vercel or Supabase Edge Functions. SMTP and IMAP mailboxes therefore send and read in short sessions inside the cron ticks, and the optional `poller/` service adds IDLE for instant replies.
 - **Mailbox encryption.** OAuth tokens are sealed in the app with AES-256-GCM using `MAILBOX_ENCRYPTION_KEY` and stored in `mailbox_credentials`, a table with row level security, no policies and no grants for signed-in users, so only the service role reads it. Supabase Vault was not used: it needs one RPC per read and is awkward to dump and restore for self-hosts, while here a database dump alone is useless without the key. Resend-only installs need no key.
 - **Polling over push.** Gmail watch needs a Pub/Sub topic and a renewal every 7 days, and Graph subscriptions need a public validated webhook renewed every 3 days. Both work against a free, easy install, so replies are polled. Push could be added later as an accelerator.
 - **Cron split.** Work that needs the app (mail APIs, tokens) is an HTTP job: `demail-send`, `demail-sync`, `demail-warmup` and `demail-ai` every minute, `demail-crm` every 5 minutes and `demail-domains` hourly, each bounded to stay under the 60 second Vercel Hobby limit. Work that is only SQL (`demail-health` every 5 minutes, `demail-purge` daily) runs inside Postgres with no HTTP call. Vercel keeps its two daily fallback crons and no more. An existing install re-runs `supabase/setup/schedule.sql` to add `demail-ai` and `demail-crm`; without them, reply classification and scheduled HubSpot sync stay idle, while AI drafts and Sync now still work.
@@ -470,7 +481,7 @@ test("a stranger cannot rename a workspace", async () => {
 If the key is lost and there is no previous key, stored tokens cannot be opened and each mailbox must be reconnected.
 
 ## Known limitations
-- SMTP and IMAP mailboxes are not supported. Use Gmail, Microsoft or Resend.
+- SMTP and IMAP mailboxes use passwords or app passwords only (no XOAUTH2), do not copy sent mail to a Sent folder, and cannot be warmed up.
 - Only replies to Demail campaign mail (and mail sent from the unibox) are stored. The rest of a connected inbox is never read into the database.
 - Supabase Realtime on the free tier allows 200 concurrent connections, and each open unibox tab uses one.
 - Microsoft Graph accepts no `List-Unsubscribe` header, so Microsoft mail carries only the footer unsubscribe link.

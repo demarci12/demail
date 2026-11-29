@@ -98,7 +98,10 @@ Also listed with comments in `.env.example`.
 | `SUPABASE_SERVICE_ROLE_KEY` | yes | Service role key, server only, used by the sender and the unsubscribe route |
 | `RESEND_API_KEY` | yes | Resend API key |
 | `CRON_SECRET` | yes | Bearer secret for `/api/cron/send`, at least 16 characters |
-| `UNSUBSCRIBE_SECRET` | yes | HMAC secret for unsubscribe links, at least 32 characters. Changing it invalidates links already sent |
+| `UNSUBSCRIBE_SECRET` | yes | Shared HMAC secret, at least 32 characters. Also the default unsubscribe signing key |
+| `UNSUBSCRIBE_SIGNING_SECRET` | no | Dedicated current key for unsubscribe links, at least 32 characters. Defaults to `UNSUBSCRIBE_SECRET` |
+| `UNSUBSCRIBE_SIGNING_SECRET_PREVIOUS` | no | Verify-only unsubscribe key, at least 32 characters. Requires a valid `UNSUBSCRIBE_SIGNING_READ_UNTIL` |
+| `UNSUBSCRIBE_SIGNING_READ_UNTIL` | no | Exclusive cutoff for the verify-only key, in ISO 8601 format with an explicit timezone |
 | `NEXT_PUBLIC_APP_URL` | yes | Public base URL without a trailing slash, used in links inside mail |
 | `SEND_BATCH_SIZE` | no | Enrollments processed per tick, default 20 |
 | `INSTANCE_DAILY_SEND_CAP` | no | Mails per UTC day for the whole instance, default 100 (Resend senders only) |
@@ -493,6 +496,16 @@ test("a stranger cannot rename a workspace", async () => {
 - **Connect links.** A link holder has no session, so the two OAuth callback paths are not forced through sign-in; the callback checks the session and role for member flows and the link from the sealed cookie for link flows. `consume_connect_link` takes one use atomically before the mailbox is stored, and the lookup and consume functions run only with the service role.
 - **Portal domains.** A portal hostname is trusted only after its owner publishes a TXT record and the service role stores the result; members can insert only the workspace and hostname and cannot update a row. The app never calls a hosting or DNS API, so adding the hostname to the hosting project and to Supabase Auth Redirect URLs stays a manual operator step that costs nothing. An allowlisted redirect URL lets whoever controls that hostname receive Supabase Auth links for any user, so the operator adds it only for trusted agencies and removes it when the domain goes away.
 - **Tenant isolation.** Every organization-owned table has `organization_id`, row level security and composite foreign keys, so a row cannot reference another workspace. Server Actions never take the workspace from form data. Agency staff reach client rows through `is_org_member` and `has_org_role`, which also accept a member of the client's agency, so no policy names agencies itself. Members can only rename a workspace; agency fields change only through security definer functions. Trigger functions run only as triggers and no signed-in or anonymous user can call them. The service role key is used only in `src/lib/supabase/admin.ts`.
+
+## Rotating the unsubscribe signing key
+
+Keep `UNSUBSCRIBE_SECRET` at its existing value. It also backs tracking, hosted forms, and website tracking. Rotate only the dedicated unsubscribe key:
+
+1. Deploy code that supports both keys across all senders and unsubscribe endpoints. Keep the current signer and set `UNSUBSCRIBE_SIGNING_SECRET_PREVIOUS` to the prospective signing key, with a cutoff that extends beyond the planned rollout and rollback window.
+2. Once all instances accept both keys, set `UNSUBSCRIBE_SIGNING_SECRET` to the prospective key and `UNSUBSCRIBE_SIGNING_SECRET_PREVIOUS` to the old signer. The old signer is `UNSUBSCRIBE_SECRET` if no dedicated key was set before. Set the cutoff for accepting links signed by the old key, then redeploy.
+3. For rollback during rotation, use the staged deployment from step 1 while its cutoff still allows links signed by the prospective key. At the old key cutoff, old browser and one-click links stop verifying with the active configuration. Remove the read-key settings when the overlap ends.
+
+Each deployment supports one verify-only key. An incomplete or invalid read-key configuration disables it.
 
 ## Rotating the mailbox encryption key
 1. Set `MAILBOX_ENCRYPTION_KEY_PREVIOUS` to the current key.

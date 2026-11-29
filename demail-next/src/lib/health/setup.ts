@@ -9,11 +9,12 @@ const has = (name: string) => !!process.env[name];
 export function setupChecks(): SetupCheck[] {
   const oauth = oauthProviders();
   const hops = process.env.TRUSTED_PROXY_HOPS;
+  const unsubscribeSigningSecret = process.env.UNSUBSCRIBE_SIGNING_SECRET;
   return [
     { key: "supabase", label: "Supabase keys", ok: has("NEXT_PUBLIC_SUPABASE_URL") && has("NEXT_PUBLIC_SUPABASE_ANON_KEY") && has("SUPABASE_SERVICE_ROLE_KEY"), required: true, hint: "NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY." },
     { key: "resend", label: "Resend sending", ok: has("RESEND_API_KEY"), required: true, hint: "RESEND_API_KEY sends platform mail and campaigns from unconnected senders." },
     { key: "cron", label: "Scheduler secret", ok: (process.env.CRON_SECRET ?? "").length >= 16, required: true, hint: "CRON_SECRET, at least 16 characters, must equal the secret stored by supabase/setup/schedule.sql." },
-    { key: "unsub", label: "Unsubscribe signing", ok: (process.env.UNSUBSCRIBE_SECRET ?? "").length >= 32, required: true, hint: "UNSUBSCRIBE_SECRET, at least 32 characters." },
+    { key: "unsub", label: "Unsubscribe signing", ok: (process.env.UNSUBSCRIBE_SECRET ?? "").length >= 32 && (!unsubscribeSigningSecret || unsubscribeSigningSecret.length >= 32), required: true, hint: "UNSUBSCRIBE_SECRET and optional UNSUBSCRIBE_SIGNING_SECRET each need at least 32 characters." },
     { key: "app_url", label: "Public app URL", ok: has("NEXT_PUBLIC_APP_URL") && !/localhost/.test(process.env.NEXT_PUBLIC_APP_URL ?? ""), required: true, hint: "NEXT_PUBLIC_APP_URL must be your public https address, because links in mail use it." },
     { key: "seal", label: "Mailbox encryption key", ok: has("MAILBOX_ENCRYPTION_KEY"), required: false, hint: "MAILBOX_ENCRYPTION_KEY is needed to connect Google and Microsoft mailboxes and to store AI and HubSpot keys." },
     { key: "google", label: "Google mailboxes", ok: oauth.google, required: false, hint: "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, plus the encryption key." },

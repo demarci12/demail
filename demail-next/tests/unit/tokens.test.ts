@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { oneClickUnsubscribeUrl, signUnsubscribe, unsubscribeUrl, verifyUnsubscribe } from "@/lib/unsubscribe";
 import { clickUrl, isOwnReader, openUrl, signClick, signOpen, verifyClick, verifyOpen } from "@/lib/tracking/token";
 import { readerMarker } from "@/lib/tracking/reader";
@@ -10,6 +10,9 @@ const MSG = "33333333-3333-4333-8333-333333333333";
 const saved = { ...process.env };
 
 beforeEach(() => {
+  delete process.env.UNSUBSCRIBE_SIGNING_SECRET;
+  delete process.env.UNSUBSCRIBE_SIGNING_SECRET_PREVIOUS;
+  delete process.env.UNSUBSCRIBE_SIGNING_READ_UNTIL;
   Object.assign(process.env, {
     UNSUBSCRIBE_SECRET: SECRET,
     SUPABASE_SERVICE_ROLE_KEY: "x",
@@ -21,6 +24,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  vi.useRealTimers();
   process.env = { ...saved };
 });
 
@@ -60,6 +64,57 @@ describe("unsubscribe token", () => {
     process.env.UNSUBSCRIBE_SECRET = "short";
     expect(() => signUnsubscribe(ORG, CONTACT)).toThrow();
   });
+
+  test("a configured dedicated signer must meet the current key length requirement", () => {
+    process.env.UNSUBSCRIBE_SIGNING_SECRET = "short";
+    expect(() => signUnsubscribe(ORG, CONTACT)).toThrow();
+  });
+
+  test("browser and one-click links in both deployment versions verify during rotation", () => {
+    const cutoff = "2027-01-01T00:00:00Z";
+    const next = "t".repeat(40);
+    const parsed = { orgId: ORG, contactId: CONTACT };
+    const old = signUnsubscribe(ORG, CONTACT);
+    const pixel = signOpen(MSG);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-31T23:59:59.999Z"));
+
+    process.env.UNSUBSCRIBE_SIGNING_SECRET = next;
+    process.env.UNSUBSCRIBE_SIGNING_SECRET_PREVIOUS = SECRET;
+    process.env.UNSUBSCRIBE_SIGNING_READ_UNTIL = cutoff;
+    const browser = unsubscribeUrl("https://a.example.com", ORG, CONTACT);
+    const oneClick = oneClickUnsubscribeUrl("https://a.example.com", ORG, CONTACT);
+    const fresh = browser.split("/").at(-1)!;
+    expect(fresh).not.toBe(old);
+    expect(oneClick.split("/").at(-1)).toBe(fresh);
+    expect(verifyUnsubscribe(old)).toEqual(parsed);
+    expect(verifyUnsubscribe(fresh)).toEqual(parsed);
+    expect(verifyOpen(pixel)).toEqual({ messageId: MSG });
+    expect(signOpen(MSG)).toBe(pixel);
+
+    vi.setSystemTime(new Date(cutoff));
+    expect(verifyUnsubscribe(old)).toBeNull();
+    expect(verifyUnsubscribe(fresh)).toEqual(parsed);
+
+    vi.setSystemTime(new Date("2026-12-31T23:59:59.999Z"));
+    delete process.env.UNSUBSCRIBE_SIGNING_SECRET;
+    process.env.UNSUBSCRIBE_SIGNING_SECRET_PREVIOUS = next;
+    expect(signUnsubscribe(ORG, CONTACT)).toBe(old);
+    expect(verifyUnsubscribe(fresh)).toEqual(parsed);
+    expect(verifyUnsubscribe(old)).toEqual(parsed);
+  });
+
+  test.each([undefined, "not a date", "2027-01-01T00:00:00", "2027-02-30T00:00:00Z"])(
+    "refuses the old key when the cutoff %j is missing or invalid",
+    (cutoff) => {
+      const old = signUnsubscribe(ORG, CONTACT);
+      process.env.UNSUBSCRIBE_SIGNING_SECRET = "t".repeat(40);
+      process.env.UNSUBSCRIBE_SIGNING_SECRET_PREVIOUS = SECRET;
+      if (cutoff) process.env.UNSUBSCRIBE_SIGNING_READ_UNTIL = cutoff;
+      expect(verifyUnsubscribe(old)).toBeNull();
+      expect(verifyUnsubscribe(signUnsubscribe(ORG, CONTACT))).toEqual({ orgId: ORG, contactId: CONTACT });
+    },
+  );
 });
 
 describe("tracking tokens", () => {
@@ -116,7 +171,6 @@ describe("own-reader marker", () => {
 // Go unsublink behaviour demail-next does not have; see docs/port-map/TEST_GAPS.md.
 describe("gaps: unsubscribe links", () => {
   test.todo("TestRoundTrip: the token carries an expiry; an expired token is rejected as expired (365 days)");
-  test.todo("TestReadKeysPreserveIssuedLinksWithinCutoff: a previous secret verifies links until a cutoff");
   test.todo("TestTicketsAreShortAndTellThemselvesApartFromSignedTokens: 22 character tickets, IsTicket false for a signed token");
   test.todo("TestAnUnusableSignerMintsNothingAndNeverPanics: an empty base URL yields no link instead of a relative one");
   test.todo("the token key is derived with a purpose string (demail:unsubscribe-link:v1) so it cannot be replayed as another signed artifact");

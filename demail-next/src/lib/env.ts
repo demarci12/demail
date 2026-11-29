@@ -28,6 +28,27 @@ export function publicEnv() {
 export function serverEnv() {
   return serverSchema.parse(process.env);
 }
+
+const unsubscribeSecretSchema = z.string().min(32);
+const unsubscribeReadKeySchema = z.object({
+  secret: unsubscribeSecretSchema,
+  until: z.iso.datetime({ offset: true }).transform(Date.parse),
+});
+
+export function unsubscribeSigningKey() {
+  const shared = serverEnv().UNSUBSCRIBE_SECRET;
+  return unsubscribeSecretSchema.optional().parse(process.env.UNSUBSCRIBE_SIGNING_SECRET || undefined)
+    ?? shared;
+}
+
+export function unsubscribeReadKey() {
+  const parsed = unsubscribeReadKeySchema.safeParse({
+    secret: process.env.UNSUBSCRIBE_SIGNING_SECRET_PREVIOUS,
+    until: process.env.UNSUBSCRIBE_SIGNING_READ_UNTIL,
+  });
+  return parsed.data;
+}
+
 const mailSchema = z.object({
   MAILBOX_ENCRYPTION_KEY: z.string().min(1).optional(),
   MAILBOX_ENCRYPTION_KEY_PREVIOUS: z.string().min(1).optional(),

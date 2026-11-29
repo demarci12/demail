@@ -5,7 +5,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const manifests = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? '/Users/martondeak/Developer/demail/demail/.agents/tasks/ledger/manifests'
+const manifests = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? join(root, '..', '.agents', 'tasks', 'ledger', 'manifests')
 const ledgerDir = join(root, 'docs/port-map/ledger')
 
 const ledger = readdirSync(ledgerDir)

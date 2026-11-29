@@ -88,3 +88,10 @@ Next steps, in order:
 Rules for workers: never write the old brand name; no em dashes; migrations additive, RLS on every table; nothing that spends money is on by default; do not push main (use a branch and a PR).
 
 Tooling: `export PATH="$HOME/.local/npm-global/bin:$PATH"`; supabase CLI linked to `tyesrlmgknnyewycgvgn`; vercel logged in; deploy dir `/tmp/demail-deploy/demail-next`. Production is at round 3 (migrations through 004300). Rounds 3 and 4 code is deployed; PRs #2 and #3 still need merging on GitHub.
+
+## Continuation on 2026-11-29
+
+- Local `main` includes REST API keys and webhooks, workspace security, SMTP/IMAP, lead finder, and automations (`56fb5cc01`). A read-only production query confirmed those features' tables and active `demail-webhooks` and `demail-automations` cron jobs. Vercel reports a ready November 29 production deployment without a source SHA. Supabase's recorded migration IDs differ from the filenames in the local tree, so use schema evidence when reconciling the releases.
+- Merged the independently reviewed gap ledgers 001 through 006. `node demail-next/scripts/check-port-coverage.mjs` reports 5,265 of 5,984 manifest paths covered, with 719 still open.
+- The implementation order and release checks are in `demail-next/docs/port-map/BUILD_PLAN.md`.
+- Independently reviewed and integrated CSV parsing and deduplication (`ad26d8c47`) and contextual display-name validation (`4b6b38781`). Neither slice needs a database migration.

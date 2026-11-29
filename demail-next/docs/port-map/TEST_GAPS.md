@@ -22,14 +22,9 @@ Two tiny bugs were fixed while porting, both in pure functions: `open` in `src/l
 | dsn TestParsePermanent, TestParseTransientNotPermanent, TestWithFailedRecipientsReadsAStatuslessNotice, TestReasonIsBounded | Permanent only from machine fields; X-Failed-Recipients; diagnostic capped at 500 | new `src/lib/deliverability/dsn.ts` | inbound-classify |
 | bounceclass TestAddressIsFine, TestNamesAddress | Only a confident recipient_invalid may suppress an address | `src/lib/deliverability/bounce-class.ts` | inbound-classify |
 | Click burst rule (event_tracking.go) | Clicks from one source on several links inside the burst window are machine clicks | `src/lib/tracking/record.ts` | inbound-classify |
-| displayname Kind bounds | Person 50, Workspace 64, Heading 60, Message 200 characters; `invalid_name` | `src/lib/input.ts` | display-name |
-| displayname Link (IPv4, scheme list) | `192.168.1.1`, `mailto:x`, `tel:x`, `javascript:x` refused (`it.fails`) | `isSafeName` in `src/lib/input.ts` | display-name |
-| displayname NoLetter | A person name needs a letter (`it.fails`) | `isSafeName` in `src/lib/input.ts` | display-name |
-| displayname Characters | Format, private-use and separator characters refused on write | `src/lib/input.ts` | display-name |
+| displayname Kind bounds at remaining entry points | Apply the shared bounds and Unicode rules to any remaining name writes that need them | Name creation and update paths | display-name |
 | displayname FromEmail | Name from an email local part | `src/lib/input.ts` | display-name |
 | Custom headers overwriting From or To | Not a feature here yet; when added they must never overwrite From, To or Message-ID | `src/lib/mail/mime.ts` | mime |
 | MaxEmailBodySize vs MAX_BODY_SIZE | One body limit (300 KB), enforced before sending | send path | mime |
-| TestParseCSV | Quoted fields, BOM, semicolons; `parseCsv` needs a `File` | `src/lib/csv.ts` | csv-mapping |
-| Duplicate emails in one file | Merged case-insensitively before import | `src/lib/csv.ts` | csv-mapping |
 
 Not ported because no code exists in demail-next: rate-limit helpers, pagination cursors, idempotency keys, the verifier's SMTP probe and consensus scoring (the syntax part is already tested in `verify-syntax.test.ts`).

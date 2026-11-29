@@ -8,6 +8,8 @@ The old Go stack (about 662k Go lines and 302k dashboard lines) is the source of
 
 Decisions used everywhere: PORT (same rules), ADAPT (same idea, new shape), IMPROVE (port and fix a known flaw), SKIP (reason given). Marks: `[read]` the file was read, `[skimmed]` or `[digest]` it was only partly read.
 
+See the [build plan](BUILD_PLAN.md) for implementation order and release checks.
+
 ## Maps (package level)
 
 | File | Scope |
@@ -71,6 +73,12 @@ Each ledger lists every file of its manifests with rules, a decision, a target i
 | `ui-033-037.md` | Dashboard API client layer and analytics hooks |
 | `ui-038-042.md` | Dashboard data hooks under `web/src/lib/api/hooks/app` |
 | `ui-043-047.md` | Dashboard `web/src/lib`: models, buy, email, helpers, unibox, stores |
+| `gap-001.md` | API handlers through CLI sign-in |
+| `gap-002.md` | Client reports, contacts, CRM, and workspace and mailbox handlers |
+| `gap-003.md` | Fleet, forms, integrations, and leads handlers |
+| `gap-004.md` | Mailbox handlers, MCP handlers, and AI tools |
+| `gap-005.md` | AI tools, authentication, branding, campaigns, and client-report tests |
+| `gap-006.md` | Connect links, inbox tagging, and instance checks |
 
 Gaps in the ledgers: see `COVERAGE_GAPS.md`. Re-run `node scripts/check-port-coverage.mjs --write` to refresh it. The iOS app is out of scope.
 

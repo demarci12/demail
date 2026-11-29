@@ -113,16 +113,8 @@ describe("classifyHit", () => {
 
 // Go cases demail-next does not implement; see docs/port-map/TEST_GAPS.md.
 describe("gaps: bounce parsing and engagement", () => {
-  test.todo("TestBlame: 550-5.1.1 ... does not exist is recipient_invalid");
-  test.todo("TestBlame: 550 5.7.1 <b@x>: Sender address rejected: User unknown in local recipient table is reputation_block");
-  test.todo("TestBlame: 552 5.2.2 Mailbox full is mailbox_full");
-  test.todo("TestBlame: 450 Recipient address rejected: Greylisted is transient");
-  test.todo("TestBlame: 554 5.3.4 message too big for system is transient");
-  test.todo("TestBlame: 550 5.7.1 mailbox unavailable is reputation_block but bare 550 Mailbox unavailable is recipient_invalid");
-  test.todo("TestBlame: 451 4.7.1 try later, then 550 5.1.1 user unknown is recipient_invalid; Delivery to [IP] failed, 5.0.0, 550 and 554 Transaction failed are unknown");
   test.todo("TestParsePermanent: Permanent only from Status 5.x.x, Diagnostic-Code 5xx or Action failed without a 4.x.x status; a 4.x.x status overrides failed");
   test.todo("TestWithFailedRecipientsReadsAStatuslessNotice: X-Failed-Recipients header gives permanent with recipient info@example.org");
   test.todo("TestReasonIsBounded: the bounce diagnostic is cut at 500 characters");
-  test.todo("TestAddressIsFine: only mailbox_full, reputation_block and transient leave the address usable; only recipient_invalid may suppress");
   test.todo("Burst rule: a click from the same source on another link of the same message within the burst window makes the click a machine click");
 });

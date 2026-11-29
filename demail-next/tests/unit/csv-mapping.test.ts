@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { applyMapping, EMAIL_PATTERN, guessTarget } from "@/lib/csv";
+import { applyMapping, EMAIL_PATTERN, guessTarget, mergeDuplicateContacts, parseCsv } from "@/lib/csv";
 
 describe("guessTarget", () => {
   test.each([
@@ -44,7 +44,42 @@ describe("EMAIL_PATTERN", () => {
   test.each(["", "a@b", "a b@c.de", "@b.co", "a@@b.co", "a@b.c o"])("refuses %j", (e) => expect(EMAIL_PATTERN.test(e)).toBe(false));
 });
 
-describe("gaps: CSV import", () => {
-  test.todo("TestParseCSV: quoted fields, embedded commas and newlines, a BOM and semicolon delimiters (parseCsv needs a File; test it in a jsdom or Node File harness)");
-  test.todo("duplicate emails inside one file are merged case-insensitively before import");
+describe("CSV import", () => {
+  test("normalizes BOM headers and parses quoted commas, quotes and newlines", async () => {
+    const file = new File(['\ufeffemail, note\r\nada@example.com,"Smith, ""Ada""\nLondon"\r\n'], "contacts.csv");
+    await expect(parseCsv(file)).resolves.toEqual({
+      headers: ["email", "note"],
+      rows: [{ email: "ada@example.com", note: 'Smith, "Ada"\nLondon' }],
+    });
+  });
+
+  test("uses the semicolon header even with leading blank lines, commas and ragged rows", async () => {
+    const file = new File(['\ufeff,,\n   \nemail;"Note, long"\nada@example.com;Smith, Ada\nbo@example.com\n'], "contacts.csv");
+    await expect(parseCsv(file)).resolves.toEqual({
+      headers: ["email", "Note, long"],
+      rows: [
+        { email: "ada@example.com", "Note, long": "Smith, Ada" },
+        { email: "bo@example.com" },
+      ],
+    });
+  });
+
+  test("merges repeated addresses before import batches and keeps the last nonblank values", () => {
+    const first = { email: " ADA@example.com ", first_name: "Ada", company: "Old", custom: { City: "London", Title: "Lead" } };
+    const rows = [
+      first,
+      ...Array.from({ length: 2_000 }, (_, i) => ({ email: `row${i}@example.com` })),
+      { email: "ada@EXAMPLE.com", first_name: "", company: "New", custom: { City: " ", Title: "Founder" } },
+      { email: "invalid" },
+      { email: "invalid" },
+    ];
+    const result = mergeDuplicateContacts(rows);
+    expect(result.skipped).toBe(1);
+    expect(result.rows).toHaveLength(2_003);
+    expect(result.rows[0]).toEqual({
+      email: "ada@example.com", first_name: "Ada", company: "New", custom: { City: "London", Title: "Founder" },
+    });
+    expect(result.rows.slice(-2)).toEqual([{ email: "invalid" }, { email: "invalid" }]);
+    expect(first.company).toBe("Old");
+  });
 });

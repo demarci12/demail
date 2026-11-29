@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getOrgContext } from "@/lib/org";
-import { EMAIL_PATTERN } from "@/lib/csv";
+import { EMAIL_PATTERN, importEmail, mergeDuplicateContacts } from "@/lib/csv";
 import type { Json } from "@/lib/database.types";
 import { verifyTargets } from "@/lib/verify/run";
 
@@ -99,15 +99,15 @@ export async function importContacts(rows: unknown): Promise<ImportResult> {
   const parsed = importSchema.safeParse(rows);
   if (!parsed.success) return { ...result, error: "The file could not be read. Check the column mapping." };
 
-  // Validate, lowercase and dedupe by email; later rows in the file win.
+  const merged = mergeDuplicateContacts(parsed.data);
+  result.skipped = merged.skipped;
   const byEmail = new Map<string, (typeof parsed.data)[number]>();
-  for (const row of parsed.data) {
-    const email = (row.email ?? "").trim().toLowerCase();
-    if (!EMAIL_PATTERN.test(email) || email.length > 320) {
+  for (const row of merged.rows) {
+    const email = importEmail(row.email);
+    if (!email) {
       result.invalid++;
       continue;
     }
-    if (byEmail.has(email)) result.skipped++;
     byEmail.set(email, row);
   }
   const emails = [...byEmail.keys()];

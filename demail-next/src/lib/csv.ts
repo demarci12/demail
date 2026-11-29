@@ -16,16 +16,46 @@ const GUESSES: Record<ContactField, string[]> = {
   phone: ["phone", "phone number", "mobile", "tel", "telephone"],
 };
 
-export function parseCsv(file: File): Promise<{ headers: string[]; rows: Record<string, string>[] }> {
-  return new Promise((resolve, reject) => {
-    Papa.parse<Record<string, string>>(file, {
-      header: true,
-      skipEmptyLines: true,
-      transformHeader: (h) => h.trim(),
-      complete: (r) => resolve({ headers: r.meta.fields ?? [], rows: r.data }),
-      error: reject,
-    });
+function csvHeader(text: string): { offset: number; delimiter?: string } {
+  const counts = new Map([[",", 0], [";", 0], ["\t", 0], ["|", 0], ["\x1e", 0], ["\x1f", 0]]);
+  let quoted = false;
+  let content = false;
+  let offset = 0;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (char === '"') {
+      quoted = !quoted;
+    } else if (!quoted && (char === "\n" || char === "\r")) {
+      if (content) break;
+      for (const delimiter of counts.keys()) counts.set(delimiter, 0);
+      offset = i + 1;
+    } else if (!quoted && counts.has(char)) {
+      counts.set(char, (counts.get(char) ?? 0) + 1);
+    } else if (char.trim()) {
+      content = true;
+    }
+  }
+  let delimiter: string | undefined;
+  let highest = 0;
+  for (const [candidate, count] of counts) {
+    if (count > highest) {
+      delimiter = candidate;
+      highest = count;
+    }
+  }
+  return { offset, delimiter };
+}
+
+export async function parseCsv(file: File): Promise<{ headers: string[]; rows: Record<string, string>[] }> {
+  const text = await file.text();
+  const { offset, delimiter } = csvHeader(text);
+  const parsed = Papa.parse<Record<string, string>>(text.slice(offset), {
+    delimiter,
+    header: true,
+    skipEmptyLines: true,
+    transformHeader: (h) => h.trim(),
   });
+  return { headers: parsed.meta.fields ?? [], rows: parsed.data };
 }
 
 export function guessTarget(header: string): ColumnTarget {
@@ -45,4 +75,38 @@ export function applyMapping(rows: Record<string, string>[], mapping: Record<str
     }
     return out;
   });
+}
+
+export function importEmail(email?: string): string {
+  const address = (email ?? "").trim().toLowerCase();
+  return address.length <= 320 && EMAIL_PATTERN.test(address) ? address : "";
+}
+
+export function mergeDuplicateContacts(rows: ImportRow[]): { rows: ImportRow[]; skipped: number } {
+  const merged: ImportRow[] = [];
+  const byEmail = new Map<string, ImportRow>();
+  let skipped = 0;
+  for (const row of rows) {
+    const email = importEmail(row.email);
+    if (!email) {
+      merged.push(row);
+      continue;
+    }
+    const first = byEmail.get(email);
+    if (!first) {
+      const contact = { ...row, email };
+      byEmail.set(email, contact);
+      merged.push(contact);
+      continue;
+    }
+    skipped++;
+    for (const field of CONTACT_FIELDS) {
+      if (field !== "email" && row[field]?.trim()) first[field] = row[field];
+    }
+    if (row.custom) {
+      const custom = Object.fromEntries(Object.entries(row.custom).filter(([, value]) => value.trim()));
+      if (Object.keys(custom).length) first.custom = { ...first.custom, ...custom };
+    }
+  }
+  return { rows: merged, skipped };
 }

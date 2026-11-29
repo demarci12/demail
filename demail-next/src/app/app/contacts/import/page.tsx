@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Alert, Card, PageHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
-import { applyMapping, CONTACT_FIELDS, guessTarget, parseCsv, type ColumnTarget } from "@/lib/csv";
+import { applyMapping, CONTACT_FIELDS, guessTarget, mergeDuplicateContacts, parseCsv, type ColumnTarget } from "@/lib/csv";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n";
 import { importContacts, verifyPendingContacts, type ImportResult } from "../actions";
@@ -47,8 +47,8 @@ export default function ImportPage() {
   async function run() {
     setBusy(true);
     setError("");
-    const mapped = applyMapping(rows, mapping);
-    const total: ImportResult = { created: 0, updated: 0, skipped: 0, invalid: 0 };
+    const { rows: mapped, skipped } = mergeDuplicateContacts(applyMapping(rows, mapping));
+    const total: ImportResult = { created: 0, updated: 0, skipped, invalid: 0 };
     // Send in slices so each request stays well under the body size limit.
     for (let i = 0; i < mapped.length; i += 2000) {
       const part = await importContacts(mapped.slice(i, i + 2000));

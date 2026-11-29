@@ -64,6 +64,17 @@ describe("CSV import", () => {
     });
   });
 
+  test("infers the delimiter across rows when a header contains more than one candidate", async () => {
+    const file = new File(["email;Company, Inc\nada@example.com;Acme\nbo@example.com;Beta\n"], "contacts.csv");
+    await expect(parseCsv(file)).resolves.toEqual({
+      headers: ["email", "Company, Inc"],
+      rows: [
+        { email: "ada@example.com", "Company, Inc": "Acme" },
+        { email: "bo@example.com", "Company, Inc": "Beta" },
+      ],
+    });
+  });
+
   test("merges repeated addresses before import batches and keeps the last nonblank values", () => {
     const first = { email: " ADA@example.com ", first_name: "Ada", company: "Old", custom: { City: "London", Title: "Lead" } };
     const rows = [

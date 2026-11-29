@@ -16,7 +16,7 @@ const GUESSES: Record<ContactField, string[]> = {
   phone: ["phone", "phone number", "mobile", "tel", "telephone"],
 };
 
-function csvHeader(text: string): { offset: number; delimiter?: string } {
+function csvHeader(text: string): { offset: number; delimiter?: string; mixed: boolean } {
   const counts = new Map([[",", 0], [";", 0], ["\t", 0], ["|", 0], ["\x1e", 0], ["\x1f", 0]]);
   let quoted = false;
   let content = false;
@@ -37,24 +37,31 @@ function csvHeader(text: string): { offset: number; delimiter?: string } {
   }
   let delimiter: string | undefined;
   let highest = 0;
+  let candidates = 0;
   for (const [candidate, count] of counts) {
+    if (count > 0) candidates++;
     if (count > highest) {
       delimiter = candidate;
       highest = count;
     }
   }
-  return { offset, delimiter };
+  return { offset, delimiter, mixed: candidates > 1 };
 }
 
 export async function parseCsv(file: File): Promise<{ headers: string[]; rows: Record<string, string>[] }> {
   const text = await file.text();
-  const { offset, delimiter } = csvHeader(text);
-  const parsed = Papa.parse<Record<string, string>>(text.slice(offset), {
-    delimiter,
+  const { offset, delimiter, mixed } = csvHeader(text);
+  const input = text.slice(offset);
+  const options = {
+    delimiter: mixed ? undefined : delimiter,
     header: true,
     skipEmptyLines: true,
-    transformHeader: (h) => h.trim(),
-  });
+    transformHeader: (h: string) => h.trim(),
+  };
+  let parsed = Papa.parse<Record<string, string>>(input, options);
+  if (mixed && parsed.errors.some((error) => error.code === "UndetectableDelimiter")) {
+    parsed = Papa.parse<Record<string, string>>(input, { ...options, delimiter });
+  }
   return { headers: parsed.meta.fields ?? [], rows: parsed.data };
 }
 

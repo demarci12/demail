@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { classify } from "@/lib/sync/classify";
+import { bounceEventDetail, classify } from "@/lib/sync/classify";
 import { classifyHit, BOT_AGENTS, MIN_CLICK_MS, MIN_OPEN_MS, type Hit } from "@/lib/tracking/classify";
 import type { Inbound } from "@/lib/sync/types";
 
@@ -108,6 +108,20 @@ describe("classifyHit", () => {
   });
   test("an unknown send time is not too early", () => {
     expect(classifyHit(hit({ msSinceSent: null })).counted).toBe(true);
+  });
+});
+
+describe("bounce event detail", () => {
+  test("uses only a stable cause label from status and diagnostic fields", () => {
+    expect(bounceEventDetail("Delivery failed.\r\nStatus: 5.2.2\r\nDiagnostic-Code: smtp; Mailbox full\r\n")).toBe("mailbox_full");
+  });
+
+  test("ignores diagnostic fields in the returned original message", () => {
+    expect(bounceEventDetail("Status: 5.0.0\n-----Original Message-----\nDiagnostic-Code: smtp; User unknown")).toBe("Delivery failure");
+  });
+
+  test("keeps generic detail for unstructured text", () => {
+    expect(bounceEventDetail("550 User unknown")).toBe("Delivery failure");
   });
 });
 

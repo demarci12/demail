@@ -119,7 +119,7 @@ export function enhancedStatusIn(text: string): EnhancedStatus | undefined {
   let first: EnhancedStatus | undefined;
   let firstSpecific: EnhancedStatus | undefined;
   for (const [token] of text.matchAll(/[\p{Nd}.]+/gu)) {
-    const code = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(token.replace(/^\.+|\.+$/g, ""));
+    const code = /^\.*(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.*$/.exec(token);
     if (!code) continue;
     const statusClass = Number(code[1]);
     if (statusClass !== 2 && statusClass !== 4 && statusClass !== 5) continue;
@@ -165,7 +165,7 @@ function statusCause(status: EnhancedStatus | undefined): DsnCause {
 
 // Classify diagnostic text from a delivery refusal.
 export function classifyDsnCause(text: string): DsnCause {
-  const lower = text.toLowerCase();
+  const lower = text.replaceAll("\u0130", "i").toLowerCase();
   const status = enhancedStatusIn(lower);
   const has = (markers: string[]) => markers.some((marker) => lower.includes(marker));
 

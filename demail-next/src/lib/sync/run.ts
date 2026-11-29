@@ -4,7 +4,7 @@ import { mailEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/database.types";
 import { MailAuthError } from "@/lib/mail/credentials";
-import { classify } from "./classify";
+import { bounceEventDetail, classify } from "./classify";
 import { syncGmail } from "./gmail";
 import { syncGraph } from "./graph";
 import { syncImap } from "./imap";
@@ -88,7 +88,7 @@ async function ingest(admin: Admin, mailbox: Mailbox, m: Inbound) {
         campaign_id: match.campaignId,
         type: "bounce",
         source: "sync",
-        detail: "Delivery failure",
+        detail: bounceEventDetail(m.text),
       });
       if (eventError && eventError.code !== "23505") throw new SyncError("Could not record bounce event");
       const { data: contact } = await admin.from("contacts").select("email").eq("id", match.contactId).eq("organization_id", org).maybeSingle();

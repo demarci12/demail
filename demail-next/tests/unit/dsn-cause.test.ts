@@ -68,6 +68,10 @@ describe("classifyDsnCause", () => {
     expect(classifyDsnCause(text)).toBe(expected);
   });
 
+  test("lowercases dotted uppercase I as Go does", () => {
+    expect(classifyDsnCause("İNVALİD RECİPİENT")).toBe("recipient_invalid");
+  });
+
   test.each<DsnCause>(["", "recipient_invalid", "mailbox_full", "reputation_block", "transient"])(
     "interprets cause %j for the address",
     (cause) => {
@@ -80,6 +84,10 @@ describe("classifyDsnCause", () => {
 describe("enhancedStatusIn", () => {
   test("treats dotted tokens as a whole", () => {
     expect(enhancedStatusIn("Delivery to 5.1.1.25 failed")).toBeUndefined();
+  });
+
+  test("skips a long malformed dotted token and finds the next status", () => {
+    expect(enhancedStatusIn(`5${".".repeat(50_000)}1.1.25 5.2.2`)).toEqual({ class: 5, subject: 2, detail: 2 });
   });
 
   test("prefers a specific status to an undefined permanent status", () => {

@@ -1,3 +1,4 @@
+import { classifyDsnCause } from "@/lib/deliverability/dsn";
 import type { Inbound } from "./types";
 
 export type InboundKind = "reply" | "auto_reply" | "bounce";
@@ -23,4 +24,18 @@ export function classify(m: Inbound): InboundKind {
     return "auto_reply";
   }
   return "reply";
+}
+
+// Store only a cause label from report fields before the returned message.
+export function bounceEventDetail(text: string): string {
+  let status = "";
+  let diagnostic = "";
+  for (const line of text.split("\n")) {
+    const field = line.trim();
+    if (/^(?:(?:-{2,}[ \t]*)?original message(?: headers)?\b|message\/rfc822\b)/i.test(field)) break;
+    status ||= /^status:[ \t]*([245]\.\d{1,3}\.\d{1,3})$/i.exec(field)?.[1] ?? "";
+    diagnostic ||= /^diagnostic-code:[^;]*;[ \t]*(.*)$/i.exec(field)?.[1] ?? "";
+    if (status && diagnostic) break;
+  }
+  return classifyDsnCause(`${status} ${diagnostic}`) || "Delivery failure";
 }

@@ -18,7 +18,6 @@ Two tiny bugs were fixed while porting, both in pure functions: `open` in `src/l
 | TestTicketsAreShortAndTellThemselvesApartFromSignedTokens | 22 character tickets, `IsTicket` false for a signed token | `src/lib/unsubscribe.ts` | tokens |
 | TestAnUnusableSignerMintsNothingAndNeverPanics | An empty base URL yields no link | `src/lib/unsubscribe.ts` | tokens |
 | Unsubscribe key purpose | Key derived with a purpose string, as the tracking token does | `src/lib/unsubscribe.ts` | tokens |
-| dsn TestBlame (about 70 rows) | `blame(text)` gives recipient_invalid, mailbox_full, reputation_block, transient or unknown in the Go evaluation order | new `src/lib/deliverability/dsn.ts` | inbound-classify |
 | dsn TestParsePermanent, TestParseTransientNotPermanent, TestWithFailedRecipientsReadsAStatuslessNotice, TestReasonIsBounded | Permanent only from machine fields; X-Failed-Recipients; diagnostic capped at 500 | new `src/lib/deliverability/dsn.ts` | inbound-classify |
 | bounceclass TestAddressIsFine, TestNamesAddress | Only a confident recipient_invalid may suppress an address | `src/lib/deliverability/bounce-class.ts` | inbound-classify |
 | Click burst rule (event_tracking.go) | Clicks from one source on several links inside the burst window are machine clicks | `src/lib/tracking/record.ts` | inbound-classify |

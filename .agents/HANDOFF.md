@@ -95,3 +95,5 @@ Tooling: `export PATH="$HOME/.local/npm-global/bin:$PATH"`; supabase CLI linked 
 - Merged the independently reviewed gap ledgers 001 through 006. `node demail-next/scripts/check-port-coverage.mjs` reports 5,265 of 5,984 manifest paths covered, with 719 still open.
 - The implementation order and release checks are in `demail-next/docs/port-map/BUILD_PLAN.md`.
 - Independently reviewed and integrated CSV parsing and deduplication (`ad26d8c47`) and contextual display-name validation (`4b6b38781`). Neither slice needs a database migration.
+- Integrated REST contact label assignment and removal (`c833bbcc8`) and legacy delivery-status classification for bounce diagnostics (`f8230c2a1`) after independent review. Diagnostics use one plain-text report block and do not drive suppression. MIME parsing and recipient-specific suppression parity are still open.
+- Deployed `f8230c2a1` to production on Vercel (`dpl_2epCtTQW6acvPQZXxTQKzEmn3Hyj`). Typecheck, lint and Vitest passed (675 passed, 22 TODOs). The live `/api/v1/openapi.json` lists both contact-label operations. The release needed no database migration or scheduler change.

@@ -36,7 +36,7 @@ function hasLinkish(s: string) {
   return MARKUP.test(s) || s.includes("@") || lower.includes("://") || lower.includes("www.");
 }
 
-function hasSafeNameContent(s: string): boolean {
+export function hasSafeNameContent(s: string): boolean {
   if (NAME_CHARACTERS.test(s) || MARKUP.test(s) || COMBINING_RUN.test(s)) return false;
   const folded = s.normalize("NFKC").toLowerCase().replace(/[\u3002\uFF61]/g, ".");
   return !folded.includes("@") && !folded.includes("//") && !folded.includes("www.") && !/https?:/.test(folded) &&

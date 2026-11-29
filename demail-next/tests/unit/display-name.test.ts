@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { cleanText, displayName, isSafeCompany, isSafeName, validateDisplayName } from "@/lib/input";
+import { cleanText, displayName, hasSafeNameContent, isSafeCompany, isSafeName, validateDisplayName } from "@/lib/input";
 
 // Ported from internal/pkg/displayname: Link, Characters and NoLetter refusals.
 describe("name rules (Go displayname)", () => {
@@ -39,6 +39,10 @@ describe("contextual Go displayname validation", () => {
     expect(isSafeName("!!!")).toBe(false);
     expect(validateDisplayName("1234", "workspace")).toBe("1234");
     expect(validateDisplayName("!!!", "workspace")).toBeNull();
+  });
+  test("generic sender names and labels can use digits or punctuation", () => {
+    expect(hasSafeNameContent("1234")).toBe(true);
+    expect(hasSafeNameContent("+++")).toBe(true);
   });
   test.each([
     ["person", 50],

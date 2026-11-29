@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
 import { mailEnv } from "@/lib/env";
-import { cleanText, isSafeName } from "@/lib/input";
+import { cleanText, hasSafeNameContent } from "@/lib/input";
 import { recordAudit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { EMAIL_PATTERN } from "@/lib/csv";
@@ -19,7 +19,7 @@ export async function submitSmtp(_prev: SmtpFormState, f: FormData): Promise<Smt
   const email = str(f, "email").trim().toLowerCase();
   if (!EMAIL_PATTERN.test(email)) return { error: "Enter a valid email address." };
   const fromName = cleanText(f.get("from_name"), 100);
-  if (fromName && !isSafeName(fromName)) return { error: "That sender name is not allowed." };
+  if (fromName && !hasSafeNameContent(fromName)) return { error: "That sender name is not allowed." };
   const smtpUser = str(f, "smtp_username") || email;
   const smtpPass = str(f, "smtp_password");
   const useImap = f.get("imap_enabled") === "on";

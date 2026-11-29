@@ -19,6 +19,7 @@ const nav: { href: string; label: MessageKey }[] = [
   { href: "/app/unibox", label: "nav.unibox" },
   { href: "/app/campaigns", label: "nav.campaigns" },
   { href: "/app/forms", label: "nav.forms" },
+  { href: "/app/automations", label: "nav.automations" },
   { href: "/app/website", label: "nav.website" },
   { href: "/app/mailboxes", label: "nav.mailboxes" },
   { href: "/app/deliverability", label: "nav.deliverability" },

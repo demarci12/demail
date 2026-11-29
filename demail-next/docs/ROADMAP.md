@@ -191,3 +191,6 @@ Security line shipped (viewer role, audit log, two-factor):
 - **Upgrade order.** Apply `20260101004500`, then `20260101004510`, then deploy, then re-run `schedule.sql`. No environment variable.
 - **Later.** Audit entries for member removal, workspace export and API keys once those exist; hiding every write control for viewers on the remaining pages (the database already refuses the writes).
 
+Automations line shipped:
+- **Done.** Typed jsonb graph with zod and a database version check, eight triggers, four conditions, eight actions plus wait, event table with small triggers, cron route with lease and heartbeat, per-contact loop guard, daily workspace cap, run log, `/app/automations` editor and run history. Upgrade order: migration `20260101004800`, deploy, re-run `schedule.sql`.
+- **Next.** Email notification for "notify members", a test run on one contact, a branch merge step, a per-workspace cap setting, Hungarian text in the editor.

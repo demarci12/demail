@@ -303,6 +303,22 @@ Optional and off by default. Demail runs with no provider configured, and nothin
 - **Live link.** A segment can link a campaign and turn the live link on (off by default). The `demail-segments` SQL job (every 5 minutes) then enrolls new matches, up to 5,000 per segment per run. While it is on, matching contacts receive that campaign's email once it is active, with no further click. Deleting the campaign unlinks the segment.
 - **Upgrade.** Apply `20260101003700_segments.sql`, deploy, then re-run `supabase/setup/schedule.sql` to add `demail-segments`. Without the job, segments, the contacts list and Enroll now still work; only the live link stays idle. After a rollback to the previous release the segments table stays unused.
 
+## Automations
+
+`/app/automations` runs steps when something happens to a contact. Every automation starts off, and a viewer can read but not change them.
+
+- **Triggers.** Contact created, label added, form submitted, reply received (optionally for one intent, which needs AI reply classification), email opened, link clicked, campaign completed, inbound webhook. A trigger can be narrowed to one label, form or campaign.
+- **Conditions.** Field compare, has label, random split, and an AI yes or no question. The AI question uses the workspace AI settings and daily limits. When AI is off or the limit is reached, the run fails with that reason instead of guessing a branch.
+- **Actions.** Add or remove a label, update a field, enroll in a campaign (through `enroll_contacts`, so suppressed and unsubscribed contacts stay out), stop enrollment, add to suppression, send an outgoing webhook, notify members, and wait (minutes to 30 days).
+- **Graph.** One jsonb document per automation, checked with zod on every write and by a database check on `version` (1) and the trigger. At most 40 steps, no loops. The editor is a vertical flow: add, edit or remove a step, and a condition has a yes and a no path.
+- **Engine.** Small database triggers write `automation_events` only when the workspace has an enabled automation for that event. `/api/cron/automations` (job `demail-automations`, every minute, heartbeat `automations`) turns events into runs and runs up to 25 runs per tick, each for at most 25 steps, under a five minute lease. A run that loses its lease five times is failed.
+- **Limits.** Each automation starts at most N runs per contact per 24 hours (default 1, up to 50); further events are logged as skipped runs with the reason `loop guard`. A workspace starts at most 2,000 runs per UTC day (`automation_daily_cap()`); the rest are skipped with `daily cap`. Run states: pending, running, done, failed, skipped. The last 80 step notes of each run are kept 60 days.
+- **Inbound webhook.** The editor makes a secret URL `/api/automations/hook/<id>/<secret>`. Only the SHA-256 of the secret is stored, and the URL is shown once. POST `{"email": "..."}` (4 KB max); the contact is found or created and only that automation runs.
+- **Outgoing webhook.** The action queues the `automation.fired` event to the endpoints that listen for it (add it on `/app/settings/webhooks`).
+- **Notify members.** Writes an in-app notice shown on `/app/automations`; no email is sent.
+- **Upgrade order.** Apply `20260101004800_automations.sql`, deploy, then re-run `supabase/setup/schedule.sql` to add `demail-automations`. No environment variable. Without the schedule re-run, events queue and nothing runs. After a rollback the tables stay and nothing consumes them.
+- **Not covered.** The step editor text is English only. Events are not written for contacts created by a database import that disables triggers.
+
 ## Hosted forms
 - **Building.** Members create forms under Forms (`/app/forms`). Each field maps to a contact field (email, first name, last name, company, phone), to a custom field, or only keeps the answer. A form can add a label to every contact it brings in, carries a title, intro, consent text, accent color, a card or plain layout, a theme, focus mode and an optional redirect after submit, and goes live when you publish it. Unpublishing closes it at once.
 - **Sharing and embedding.** A published form has a link, `<NEXT_PUBLIC_APP_URL>/f/<slug>`, with a random slug, and an iframe snippet that loads the same page with `?embed=1` (no page padding). Search engines are asked not to index form pages.

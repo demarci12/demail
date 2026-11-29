@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
-export const WEBHOOK_EVENTS = ["contact.created", "reply.received", "email.bounced", "campaign.completed", "unsubscribe"] as const;
+export const WEBHOOK_EVENTS = ["contact.created", "reply.received", "email.bounced", "campaign.completed", "unsubscribe", "automation.fired"] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 
 export const newWebhookSecret = () => `whsec_${randomBytes(32).toString("base64url")}`;

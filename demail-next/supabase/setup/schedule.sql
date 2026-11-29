@@ -193,3 +193,21 @@ select cron.schedule(
   );
   $job$
 );
+
+-- demail-automations: every minute, turns new events into automation runs and runs due steps in small batches with leases. Idempotent.
+select cron.unschedule('demail-automations') where exists (select 1 from cron.job where jobname = 'demail-automations');
+select cron.schedule(
+  'demail-automations',
+  '* * * * *',
+  $job$
+  select net.http_post(
+    url := (select decrypted_secret from vault.decrypted_secrets where name = 'demail_app_url') || '/api/cron/automations',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'demail_cron_secret')
+    ),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 55000
+  );
+  $job$
+);

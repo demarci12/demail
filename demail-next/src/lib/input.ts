@@ -3,6 +3,12 @@ const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g;
 const MARKUP = /[<>{}[\]\\"`]/;
 const HOSTNAME = /[\p{L}\p{N}-]+\.[a-z]{2,24}(?![\p{L}\p{N}])/iu;
 const COMBINING_RUN = /\p{M}{3,}/u;
+const NAME_CHARACTERS = /[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Zl}\p{Zp}\uFFFD]/u;
+const NAME_HOSTNAME = /[\p{L}\p{N}-]\.(?:\p{L}{2,}|xn--)/u;
+const NAME_IPV4 = /\d{1,3}(?:\.\d{1,3}){3}/;
+const NAME_SCHEME = /(?:^|[^\p{L}\p{N}])(?:https?|ftps?|mailto|tel|sms|callto|skype|javascript|data|file|news|irc|xmpp|ssh|git|ws|wss):\S/u;
+const DISPLAY_NAME_LIMITS = { person: 50, workspace: 64, heading: 60, message: 200 } as const;
+type NameKind = keyof typeof DISPLAY_NAME_LIMITS;
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TEL_RE = /^[+()0-9 .-]{3,40}$/;
 const KEY_RE = /^[a-z][a-z0-9_]{0,39}$/;
@@ -30,12 +36,25 @@ function hasLinkish(s: string) {
   return MARKUP.test(s) || s.includes("@") || lower.includes("://") || lower.includes("www.");
 }
 
-// A person's name: no markup, links, addresses or hostnames, and no stacked combining marks.
-export function isSafeName(s: string): boolean {
-  if (hasLinkish(s) || /https?:/i.test(s)) return false;
-  const folded = s.replace(/[\u3002\uFF0E\uFF61]/g, ".");
-  if (HOSTNAME.test(folded)) return false;
-  return !COMBINING_RUN.test(s);
+function hasSafeNameContent(s: string): boolean {
+  if (NAME_CHARACTERS.test(s) || MARKUP.test(s) || COMBINING_RUN.test(s)) return false;
+  const folded = s.normalize("NFKC").toLowerCase().replace(/[\u3002\uFF61]/g, ".");
+  return !folded.includes("@") && !folded.includes("//") && !folded.includes("www.") && !/https?:/.test(folded) &&
+    !NAME_HOSTNAME.test(folded) && !NAME_IPV4.test(folded) && !NAME_SCHEME.test(folded);
+}
+
+export function isSafeName(s: string, kind: NameKind = "person"): boolean {
+  return hasSafeNameContent(s) && (kind === "person" ? /\p{L}/u : /[\p{L}\p{Nd}]/u).test(s);
+}
+
+// Validates before dropping any characters or truncating the value.
+export function validateDisplayName(value: unknown, kind: NameKind, optional = false): string | null {
+  if (value == null) return optional ? "" : null;
+  if (typeof value !== "string" || NAME_CHARACTERS.test(value)) return null;
+  const name = value.normalize("NFC").trim().replace(/\p{Zs}+/gu, " ");
+  if (!name) return optional ? "" : null;
+  if (Array.from(name).length > DISPLAY_NAME_LIMITS[kind] || !isSafeName(name, kind)) return null;
+  return name;
 }
 
 // A company name: dots are fine ("Booking.com Ltd"), markup, links and addresses are not.
@@ -52,7 +71,7 @@ export function isSafeAnswer(s: string): boolean {
 // A name chosen in another workspace, cleaned at render: anything that fails the name rules shows the fallback.
 export function displayName(value: unknown, fallback: string, max = 100): string {
   const s = cleanText(value, max);
-  return s && isSafeName(s) ? s : fallback;
+  return s && hasSafeNameContent(s) ? s : fallback;
 }
 
 export function isHttpsUrl(s: string, max = 500): boolean {
@@ -261,6 +280,12 @@ export function validateSubmission(fields: FormField[], get: (name: string) => s
       value = cleanText(raw, 100);
       if (value && !(f.options ?? []).includes(value)) return { ok: false, error: "invalid" };
     } else value = cleanText(raw, 200);
+    if (f.maps_to === "first_name" || f.maps_to === "last_name") {
+      const name = validateDisplayName(raw, "person", true);
+      if (name === null) return { ok: false, error: "name" };
+      if (f.type === "select" && name && !(f.options ?? []).includes(name)) return { ok: false, error: "invalid" };
+      value = name;
+    }
     if (!value) {
       if (f.required) return { ok: false, error: "invalid" };
       continue;
@@ -272,7 +297,6 @@ export function validateSubmission(fields: FormField[], get: (name: string) => s
         break;
       case "first_name":
       case "last_name":
-        if (!isSafeName(value)) return { ok: false, error: "name" };
         contact[f.maps_to] = value;
         break;
       case "company":

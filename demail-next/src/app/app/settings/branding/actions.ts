@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
-import { cleanText, isHttpsUrl, isSafeName, normalizeHostname } from "@/lib/input";
+import { isHttpsUrl, normalizeHostname, validateDisplayName } from "@/lib/input";
 import { checkAndStorePortal } from "@/lib/deliverability/run";
 import { appHost } from "@/lib/portal";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -30,9 +30,8 @@ function link(formData: FormData, name: string): string | null {
 }
 export async function saveBranding(formData: FormData) {
   const { supabase, org } = await manager();
-  const brand_name = cleanText(formData.get("brand_name"), 60);
-  if (!brand_name) return fail("Enter a brand name up to 60 characters.");
-  if (!isSafeName(brand_name)) return fail("Brand names cannot contain links, web or email addresses.");
+  const brand_name = validateDisplayName(formData.get("brand_name"), "heading");
+  if (brand_name === null) return fail("Enter a brand name up to 60 characters with at least one letter or number. Use plain text without links or addresses.");
   const accent_color = String(formData.get("accent_color") ?? "").trim().toLowerCase();
   if (!HEX_RE.test(accent_color)) return fail("Pick an accent color like #0284c7.");
   const row = {

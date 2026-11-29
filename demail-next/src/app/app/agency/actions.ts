@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getOrgContext, setOrgCookie } from "@/lib/org";
-import { cleanText, isSafeName } from "@/lib/input";
+import { validateDisplayName } from "@/lib/input";
 import { publicEnv } from "@/lib/env";
 const PATH = "/app/agency";
 export type AttachState = { link?: string; error?: string };
@@ -33,9 +33,8 @@ export async function turnOffAgency() {
 export async function createClientWorkspace(formData: FormData) {
   const { supabase, org, canManage } = await getOrgContext();
   if (!org.is_agency || !canManage) return fail("Only owners and admins of an agency can create client workspaces.");
-  const name = cleanText(formData.get("name"), 80);
-  if (!name) return fail("Enter a workspace name up to 80 characters.");
-  if (!isSafeName(name)) return fail("Workspace names cannot contain links, web or email addresses.");
+  const name = validateDisplayName(formData.get("name"), "workspace");
+  if (name === null) return fail("Enter a workspace name up to 64 characters with at least one letter or number. Use plain text without links or addresses.");
   const { data, error } = await supabase.rpc("create_client_workspace", { p_agency: org.id, p_name: name });
   if (error || !data) return fail("Could not create the client workspace.");
   return done(`Created ${name}. Open it from the list or the workspace switcher.`);

@@ -164,6 +164,8 @@ describe("validateSubmission", () => {
     ["option not on the list", { ...good, f_plan: "Enterprise" }, "invalid"],
     ["bad phone", { ...good, f_tel: "call me" }, "invalid"],
     ["link in a name", { ...good, f_first: "visit acme.com" }, "name"],
+    ["overlong name", { ...good, f_first: "A".repeat(51) }, "name"],
+    ["invisible character in a name", { ...good, f_first: "Ada\u200b" }, "name"],
     ["link in a free-text answer", { ...good, f_note: "see http://x.co" }, "link"],
   ])("refuses %s", (_n, values, error) => {
     expect(validateSubmission(fields, getter(values as Record<string, string>), false)).toEqual({ ok: false, error });

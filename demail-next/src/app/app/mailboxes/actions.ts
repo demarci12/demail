@@ -144,7 +144,7 @@ export async function createConnectLink(_prev: ConnectLinkState, formData: FormD
   const { supabase, org, canManage } = await getOrgContext();
   if (!canManage) return { error: "Only owners and admins can create connect links." };
   const label = cleanText(formData.get("label"), 80);
-  if (label && !isSafeName(label)) return { error: "A label cannot contain links, addresses or markup." };
+  if (label && !isSafeName(label, "heading")) return { error: "Enter a label with at least one letter or number. Use plain text without links or addresses." };
   const parsed = linkSchema.safeParse({ days: formData.get("days"), max_uses: formData.get("max_uses") });
   if (!parsed.success) return { error: "A link is valid for 1 to 30 days and connects 1 to 50 mailboxes." };
   const { data, error } = await supabase.rpc("create_connect_link", { p_org: org.id, p_label: label, p_days: parsed.data.days, p_max_uses: parsed.data.max_uses });

@@ -191,7 +191,7 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
             <h2 className="font-medium">{t("ag.newClient")}</h2>
             <form action={createClientWorkspace} className="flex items-end gap-2">
               <Field label={t("onb.name")}>
-                <Input name="name" required maxLength={80} />
+                <Input name="name" required />
               </Field>
               <Button type="submit">{t("ag.createBtn")}</Button>
             </form>

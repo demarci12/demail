@@ -60,7 +60,7 @@ export default async function BrandingPage({ searchParams }: { searchParams: Pro
       <Card>
         <form action={saveBranding} className="flex flex-col gap-3">
           <Field label={t("br.name")}>
-            <Input name="brand_name" required maxLength={60} defaultValue={brand?.brand_name ?? org.name} disabled={readOnly} />
+            <Input name="brand_name" required defaultValue={brand?.brand_name ?? org.name} disabled={readOnly} />
           </Field>
           <Field label={t("br.logo")}>
             <Input name="logo_url" type="url" maxLength={500} defaultValue={brand?.logo_url ?? ""} placeholder="https://" disabled={readOnly} />

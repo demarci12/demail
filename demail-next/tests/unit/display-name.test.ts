@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { cleanText, displayName, isSafeCompany, isSafeName } from "@/lib/input";
+import { cleanText, displayName, isSafeCompany, isSafeName, validateDisplayName } from "@/lib/input";
 
 // Ported from internal/pkg/displayname: Link, Characters and NoLetter refusals.
 describe("name rules (Go displayname)", () => {
@@ -29,17 +29,35 @@ describe("name rules (Go displayname)", () => {
   });
 });
 
-// Go displayname rules demail-next does not enforce yet; see docs/port-map/TEST_GAPS.md.
-describe("gaps: display name", () => {
-  test.fails("Link: a dotted IPv4 is refused", () => expect(isSafeName("192.168.1.1")).toBe(false));
-  test.fails("Link: a mailto, tel or javascript scheme followed by text is refused", () => {
+describe("contextual Go displayname validation", () => {
+  test("Link: a dotted IPv4 is refused", () => expect(isSafeName("192.168.1.1")).toBe(false));
+  test("Link: a mailto, tel or javascript scheme followed by text is refused", () => {
     for (const v of ["mailto:bob", "tel:12345", "javascript:alert"]) expect(isSafeName(v)).toBe(false);
   });
-  test.fails("NoLetter: a person name made only of digits or punctuation is refused", () => {
+  test("NoLetter: a person name requires a letter but a workspace name accepts digits", () => {
     expect(isSafeName("1234")).toBe(false);
     expect(isSafeName("!!!")).toBe(false);
+    expect(validateDisplayName("1234", "workspace")).toBe("1234");
+    expect(validateDisplayName("!!!", "workspace")).toBeNull();
   });
-  test.todo("Kind bounds: Person 50, Workspace 64, Heading 60, Message 200 characters, refusal TooLong with 400 invalid_name");
-  test.todo("Characters: format (Cf), private use and line separator characters are refused, not silently dropped, on write");
+  test.each([
+    ["person", 50],
+    ["workspace", 64],
+    ["heading", 60],
+    ["message", 200],
+  ] as const)("%s accepts %i normalized code points", (kind, limit) => {
+    expect(validateDisplayName("𐐀".repeat(limit), kind)).toBe("𐐀".repeat(limit));
+    expect(validateDisplayName("é".repeat(limit + 1), kind)).toBeNull();
+  });
+  test("normalizes eligible names without shortening them", () => {
+    expect(validateDisplayName("  Zoe\u0308\u00a0\u2003 Smith  ", "person")).toBe("Zoë Smith");
+    expect(validateDisplayName(" ", "person", true)).toBe("");
+    expect(validateDisplayName(" ", "person")).toBeNull();
+    expect(displayName("A".repeat(70), "Workspace")).toBe("A".repeat(70));
+  });
+  test.each(["\u200b", "\uE000", "\u2028", "\u2029", "\n", "\uFFFD", "\uD800"])("refuses prohibited characters on write (%j)", (character) => {
+    expect(validateDisplayName(`Ada${character}Lovelace`, "person")).toBeNull();
+    expect(validateDisplayName(`${character}Ada`, "person")).toBeNull();
+  });
   test.todo("FromEmail: the local part before + with . _ - turned into spaces, cut to 50, for names taken from an email address");
 });

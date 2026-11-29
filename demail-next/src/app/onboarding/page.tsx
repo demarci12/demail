@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { setOrgCookie } from "@/lib/org";
-import { cleanText } from "@/lib/input";
+import { validateDisplayName } from "@/lib/input";
 import { Alert, Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
@@ -11,8 +11,8 @@ import { LocaleSwitch } from "@/components/locale-switch";
 async function createOrganization(formData: FormData) {
   "use server";
   const t = await getT();
-  const name = cleanText(formData.get("name"), 200);
-  if (name.length < 1 || name.length > 80) redirect("/onboarding?error=" + encodeURIComponent(t("onb.err.name")));
+  const name = validateDisplayName(formData.get("name"), "workspace");
+  if (name === null) redirect("/onboarding?error=" + encodeURIComponent(t("onb.err.name")));
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("create_organization", { org_name: name });
   if (error?.code === "23514") redirect("/onboarding?error=" + encodeURIComponent(t("onb.err.link")));
@@ -36,7 +36,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
         {error && <Alert>{error}</Alert>}
         <form action={createOrganization} className="flex flex-col gap-3">
           <Field label={t("onb.name")}>
-            <Input name="name" required maxLength={80} />
+            <Input name="name" required />
           </Field>
           <Button type="submit">{t("onb.create")}</Button>
         </form>

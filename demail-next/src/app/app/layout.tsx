@@ -15,6 +15,7 @@ import { twoFactorGate } from "@/lib/security/two-factor";
 const nav: { href: string; label: MessageKey }[] = [
   { href: "/app/contacts", label: "nav.contacts" },
   { href: "/app/segments", label: "nav.segments" },
+  { href: "/app/leads", label: "nav.leads" },
   { href: "/app/unibox", label: "nav.unibox" },
   { href: "/app/campaigns", label: "nav.campaigns" },
   { href: "/app/forms", label: "nav.forms" },

@@ -25,6 +25,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "nav.signout": "Kijelentkezés",
   "nav.contacts": "Kapcsolatok",
   "nav.segments": "Szegmensek",
+  "nav.leads": "Leadek",
   "nav.unibox": "Közös postaláda",
   "nav.campaigns": "Kampányok",
   "nav.forms": "Űrlapok",

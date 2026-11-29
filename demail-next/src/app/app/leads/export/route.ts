@@ -1,0 +1,18 @@
+import { NextResponse } from "next/server";
+import { getOrgContext } from "@/lib/org";
+import { leadsToCsv } from "@/lib/leads/csv";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+// CSV of one search's leads, scoped to the current workspace by the row policy and an explicit filter.
+export async function GET(request: Request) {
+  const { supabase, org } = await getOrgContext();
+  const search = new URL(request.url).searchParams.get("s") ?? "";
+  if (!/^[0-9a-f-]{36}$/i.test(search)) return NextResponse.json({ error: "search_not_found" }, { status: 404 });
+  const { data, error } = await supabase.from("leads" as never).select("*").eq("organization_id", org.id).eq("search_id", search).order("score", { ascending: false }).limit(1000);
+  if (error) return NextResponse.json({ error: "export_failed" }, { status: 500 });
+  return new NextResponse(leadsToCsv((data ?? []) as unknown as Record<string, unknown>[]), {
+    headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="leads.csv"', "Cache-Control": "no-store" },
+  });
+}

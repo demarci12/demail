@@ -24,6 +24,7 @@ export const en = {
   "nav.signout": "Sign out",
   "nav.contacts": "Contacts",
   "nav.segments": "Segments",
+  "nav.leads": "Leads",
   "nav.unibox": "Unibox",
   "nav.campaigns": "Campaigns",
   "nav.forms": "Forms",

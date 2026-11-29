@@ -184,7 +184,8 @@ Enrichment line shipped (waterfall email and phone, consensus verification):
 
 - **Done (API line).** API keys with scopes and per-key rate limit, REST `/api/v1` (contacts, labels, campaigns, suppression, mailboxes), Idempotency-Key, OpenAPI document, signed outgoing webhooks with retry. Upgrade order: migration `20260101004400`, deploy, re-run `schedule.sql`.
 - **Done (contact labels).** Assign and remove existing labels through `/api/v1/contacts/{id}/labels/{labelId}` with `contacts:write`. This uses the existing schema.
-- **Next.** Campaign create and edit, reply and thread routes, a webhook test button, endpoint auto-disable after repeated failures, a pinned-address connection for webhook sends, MCP server and CLI on top of the same scopes.
+- **Done (campaign settings).** Create draft campaigns and edit campaign settings over REST with `campaigns:write`, using the existing schema and dashboard field rules.
+- **Next.** Reply and thread routes, a webhook test button, endpoint auto-disable after repeated failures, a pinned-address connection for webhook sends, MCP server and CLI on top of the same scopes.
 Security line shipped (viewer role, audit log, two-factor):
 - **Viewer.** A read-only member role. The enum value is added by `20260101004500_viewer_role.sql` alone; `20260101004510_security_audit.sql` rewrites every write policy to `can_write_org`, so existing roles behave as before.
 - **Audit.** `audit_events` is written through the service role only, readable by owners and admins, purged by the daily job (default 365 days, per workspace).

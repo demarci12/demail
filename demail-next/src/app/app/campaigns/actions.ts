@@ -15,35 +15,14 @@ import type { Database } from "@/lib/database.types";
 import { RULE_INTENTS, RULE_TRIGGERS } from "@/lib/send/rules";
 import { BRANCH_ACTIONS, BRANCH_CONDITIONS, graphProblems, type BranchAction, type BranchCondition } from "@/lib/send/branch";
 import { recordAudit } from "@/lib/audit";
+import { campaignSettings } from "@/lib/campaign-settings";
 const uuid = z.string().uuid();
 function back(id: string, key: "error" | "msg", message: string): never {
   return redirect(`/app/campaigns/${id}?${key}=${encodeURIComponent(message)}`);
 }
-const settingsSchema = z
-  .object({
-    name: z.string().trim().min(1).max(200),
-    timezone: z.string().trim().min(1).max(64),
-    send_days: z.number().int().min(0).max(127),
-    send_start: z.string().regex(/^\d{2}:\d{2}$/),
-    send_end: z.string().regex(/^\d{2}:\d{2}$/),
-    track_opens: z.boolean(),
-    track_clicks: z.boolean(),
-    stop_on_reply: z.boolean(),
-    skip_holidays: z.boolean(),
-    esp_matching: z.boolean(),
-  })
-  .refine((v) => v.send_end > v.send_start, "end")
-  .refine((v) => {
-    try {
-      new Intl.DateTimeFormat("en-US", { timeZone: v.timezone });
-      return true;
-    } catch {
-      return false;
-    }
-  }, "timezone");
 function settings(formData: FormData) {
   const send_days = formData.getAll("day").reduce<number>((mask, v) => mask | (1 << Number(v)), 0);
-  return settingsSchema.safeParse({
+  return campaignSettings.safeParse({
     name: formData.get("name"),
     timezone: formData.get("timezone"),
     send_days,

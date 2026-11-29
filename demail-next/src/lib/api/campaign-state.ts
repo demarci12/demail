@@ -3,6 +3,13 @@ import { dbFail, notFound, ok } from "./handler";
 import { isUuid } from "./pagination";
 import { CAMPAIGN_COLUMNS } from "./schemas";
 import type { ScopedDb } from "./scope";
+import { campaignWindowError } from "@/lib/campaign-settings";
+
+// The database checks a partial window edit against the current bounds atomically.
+export function campaignMetadataWriteFail(error: { code?: string }): never {
+  if (error.code === "23514") throw new ApiError(400, "invalid_request", campaignWindowError);
+  dbFail(error);
+}
 
 // Pause is allowed from active and resume from paused; the status check sits in the UPDATE so two callers cannot both win.
 export async function transition(db: ScopedDb, id: string, from: "active" | "paused", to: "active" | "paused") {

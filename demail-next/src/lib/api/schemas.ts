@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { campaignSettingsFields, campaignWindowError, orderedCampaignWindow } from "@/lib/campaign-settings";
 
 const text = (max: number) => z.string().trim().max(max);
 const email = z.string().trim().toLowerCase().email().max(320);
@@ -19,11 +20,18 @@ export const contactUpdate = contactCreate
 export const labelCreate = z.object({ name: z.string().trim().min(1).max(60), color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional() });
 export const suppressionCreate = z.object({ email, reason: text(300).nullish() });
 
+const mutableCampaignSettings = campaignSettingsFields.partial().strict();
+export const campaignCreate = mutableCampaignSettings.required({ name: true }).refine(orderedCampaignWindow, campaignWindowError);
+export const campaignUpdate = mutableCampaignSettings
+  .refine((value) => Object.keys(value).length > 0, "send at least one field to change")
+  .refine(orderedCampaignWindow, campaignWindowError);
+
 export const listQuery = z.object({ limit: z.string().optional(), cursor: z.string().optional() });
 export const contactListQuery = listQuery.extend({ email: z.string().max(320).optional() });
 
 export const CONTACT_COLUMNS = "id, email, first_name, last_name, company, phone, custom_fields, subscribed, created_at, updated_at";
 export const LABEL_COLUMNS = "id, name, color, created_at";
 export const CAMPAIGN_COLUMNS = "id, name, status, stop_on_reply, daily_limit, timezone, send_days, send_start, send_end, created_at, updated_at";
+export const CAMPAIGN_METADATA_COLUMNS = `${CAMPAIGN_COLUMNS}, track_opens, track_clicks, skip_holidays, esp_matching`;
 export const SUPPRESSION_COLUMNS = "id, email, reason, source, campaign_id, expires_at, created_at";
 export const MAILBOX_COLUMNS = "id, email, from_name, provider, status, daily_limit, min_gap_seconds, timezone, created_at";

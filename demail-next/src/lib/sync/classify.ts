@@ -26,16 +26,29 @@ export function classify(m: Inbound): InboundKind {
   return "reply";
 }
 
-// Store only a cause label from report fields before the returned message.
+// Use one set of plain-text report fields before the returned message.
 export function bounceEventDetail(text: string): string {
+  const fallback = "Delivery failure";
   let status = "";
   let diagnostic = "";
+  let reportEnded = false;
+  let recipientSeen = false;
   for (const line of text.split("\n")) {
     const field = line.trim();
     if (/^(?:(?:-{2,}[ \t]*)?original message(?: headers)?\b|message\/rfc822\b)/i.test(field)) break;
-    status ||= /^status:[ \t]*([245]\.\d{1,3}\.\d{1,3})$/i.exec(field)?.[1] ?? "";
-    diagnostic ||= /^diagnostic-code:[^;]*;[ \t]*(.*)$/i.exec(field)?.[1] ?? "";
-    if (status && diagnostic) break;
+    if (/^final-recipient:/i.test(field)) {
+      if (recipientSeen || status || diagnostic) return fallback;
+      recipientSeen = true;
+    }
+    const nextStatus = /^status:[ \t]*([245]\.\d{1,3}\.\d{1,3})$/i.exec(field)?.[1];
+    const nextDiagnostic = /^diagnostic-code:[^;]*;[ \t]*(.+)$/i.exec(field)?.[1];
+    if (nextStatus || nextDiagnostic) {
+      if (reportEnded || (nextStatus && status) || (nextDiagnostic && diagnostic)) return fallback;
+      status ||= nextStatus ?? "";
+      diagnostic ||= nextDiagnostic ?? "";
+    } else if ((status || diagnostic) && !/^[a-z][a-z0-9-]*:/i.test(field)) {
+      reportEnded = true;
+    }
   }
-  return classifyDsnCause(`${status} ${diagnostic}`) || "Delivery failure";
+  return classifyDsnCause(`${status} ${diagnostic}`) || fallback;
 }

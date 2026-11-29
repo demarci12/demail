@@ -123,6 +123,15 @@ describe("bounce event detail", () => {
   test("keeps generic detail for unstructured text", () => {
     expect(bounceEventDetail("550 User unknown")).toBe("Delivery failure");
   });
+
+  test("keeps generic detail for separate recipient report blocks", () => {
+    const text = "Final-Recipient: rfc822; first@example.com\nStatus: 5.2.2\n\nFinal-Recipient: rfc822; second@example.com\nDiagnostic-Code: smtp; User unknown";
+    expect(bounceEventDetail(text)).toBe("Delivery failure");
+  });
+
+  test("does not combine fields across a blank line", () => {
+    expect(bounceEventDetail("Status: 5.2.2\n\nDiagnostic-Code: smtp; User unknown")).toBe("Delivery failure");
+  });
 });
 
 // Go cases demail-next does not implement; see docs/port-map/TEST_GAPS.md.

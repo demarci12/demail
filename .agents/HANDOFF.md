@@ -97,3 +97,9 @@ Tooling: `export PATH="$HOME/.local/npm-global/bin:$PATH"`; supabase CLI linked 
 - Independently reviewed and integrated CSV parsing and deduplication (`ad26d8c47`) and contextual display-name validation (`4b6b38781`). Neither slice needs a database migration.
 - Integrated REST contact label assignment and removal (`c833bbcc8`) and legacy delivery-status classification for bounce diagnostics (`f8230c2a1`) after independent review. Diagnostics use one plain-text report block and do not drive suppression. MIME parsing and recipient-specific suppression parity are still open.
 - Deployed `f8230c2a1` to production on Vercel (`dpl_2epCtTQW6acvPQZXxTQKzEmn3Hyj`). Typecheck, lint and Vitest passed (675 passed, 22 TODOs). The live `/api/v1/openapi.json` lists both contact-label operations. The release needed no database migration or scheduler change.
+
+## Next implementation wave
+
+- Independently reviewed REST draft campaign creation and metadata edits (`4e215df15`) and optional unsubscribe signing key rotation with a timed verify-only key (`7bec44844`). Key rotation requires explicit operator configuration. Neither change adds a migration or scheduler job.
+- Integrated gap-007 for instance settings, integrations and automations. Port ledger coverage is 5,293 of 5,984 paths, with 691 gaps.
+- Deployed `7bec44844` to Vercel production (`dpl_C1Y8HP8uDc9rHpviY8n1XVLf91qU`). Typecheck and lint passed, and Vitest reported 696 passed and 21 TODOs. The live OpenAPI serves draft campaign creation and metadata editing. No production signing keys were rotated.

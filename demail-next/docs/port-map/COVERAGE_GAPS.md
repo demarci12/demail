@@ -1,6 +1,6 @@
 # Coverage gaps
 
-Manifest files: 5984. Covered: 5265. Missing full path: 719. Of these, 707 have their file name mentioned in a ledger (grouped entries) and 12 are not mentioned at all.
+Manifest files: 5984. Covered: 5293. Missing full path: 691. Of these, 679 have their file name mentioned in a ledger (grouped entries) and 12 are not mentioned at all.
 
 A path counts as covered when its full string appears in a file under `docs/port-map/ledger/`.
 
@@ -12,42 +12,8 @@ A path counts as covered when its full string appears in a file under `docs/port
 - `./ledger/repo-001-002.md`
 - `./ledger/ui-010-012.md`
 
-## internal/app/instanceconfig (4)
+## internal/app/integration (14)
 
-- `internal/app/instanceconfig/entries.go` (name only)
-- `internal/app/instanceconfig/instanceconfig.go` (name only)
-- `internal/app/instanceconfig/limits.go` (name only)
-- `internal/app/instanceconfig/redact.go` (name only)
-
-## internal/app/instancesettings (8)
-
-- `internal/app/instancesettings/document.go` (name only)
-- `internal/app/instancesettings/document_test.go` (name only)
-- `internal/app/instancesettings/full_check_test.go` (name only)
-- `internal/app/instancesettings/notifications.go` (name only)
-- `internal/app/instancesettings/service.go` (name only)
-- `internal/app/instancesettings/store.go` (name only)
-- `internal/app/instancesettings/store_retail.go` (name only)
-- `internal/app/instancesettings/usage.go` (name only)
-
-## internal/app/integration (30)
-
-- `internal/app/integration/account_label_test.go` (name only)
-- `internal/app/integration/action_provider_test.go` (name only)
-- `internal/app/integration/actions.go` (name only)
-- `internal/app/integration/ai_actions.go` (name only)
-- `internal/app/integration/automation_run_event_test.go` (name only)
-- `internal/app/integration/calendly.go` (name only)
-- `internal/app/integration/catalog.go` (name only)
-- `internal/app/integration/clay.go` (name only)
-- `internal/app/integration/condition_list_test.go` (name only)
-- `internal/app/integration/dispatch.go` (name only)
-- `internal/app/integration/google_sheets.go` (name only)
-- `internal/app/integration/graph_executor.go` (name only)
-- `internal/app/integration/inbound_signature.go` (name only)
-- `internal/app/integration/inbound_signature_test.go` (name only)
-- `internal/app/integration/native_actions.go` (name only)
-- `internal/app/integration/native_actions_test.go` (name only)
 - `internal/app/integration/oauth.go` (name only)
 - `internal/app/integration/oauth_origin_test.go` (name only)
 - `internal/app/integration/popularity.go` (name only)

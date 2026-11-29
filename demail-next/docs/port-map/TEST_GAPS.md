@@ -14,7 +14,6 @@ Two tiny bugs were fixed while porting, both in pure functions: `open` in `src/l
 | TestThreadJudgmentReject | Judge thresholds 0.60, 0.80, naturalness < 1, confidence < 0.70 | `src/lib/warmup/` judge (not built) | warmup-wording-library |
 | invalid_filter_tag | A user-chosen filter tag that fails the wording check is refused | warmup settings action | warmup-wording-library |
 | unsublink TestRoundTrip (expiry) | Token carries an expiry (365 days); expired gives an "expired" result | `src/lib/unsubscribe.ts` | tokens |
-| TestReadKeysPreserveIssuedLinksWithinCutoff | A previous secret verifies links until a cutoff | `src/lib/unsubscribe.ts` | tokens |
 | TestTicketsAreShortAndTellThemselvesApartFromSignedTokens | 22 character tickets, `IsTicket` false for a signed token | `src/lib/unsubscribe.ts` | tokens |
 | TestAnUnusableSignerMintsNothingAndNeverPanics | An empty base URL yields no link | `src/lib/unsubscribe.ts` | tokens |
 | Unsubscribe key purpose | Key derived with a purpose string, as the tracking token does | `src/lib/unsubscribe.ts` | tokens |

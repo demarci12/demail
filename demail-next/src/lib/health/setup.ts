@@ -1,7 +1,7 @@
 import "server-only";
-import { oauthProviders, turnstileEnabled } from "@/lib/env";
+import { oauthProviders, turnstileEnabled, unsubscribeReadKey } from "@/lib/env";
 
-export type SetupCheck = { key: string; label: string; ok: boolean; required: boolean; hint: string };
+export type SetupCheck = { key: string; label: string; ok: boolean; required: boolean; hint: string; warnIfInactive?: boolean };
 
 const has = (name: string) => !!process.env[name];
 
@@ -10,7 +10,7 @@ export function setupChecks(): SetupCheck[] {
   const oauth = oauthProviders();
   const hops = process.env.TRUSTED_PROXY_HOPS;
   const unsubscribeSigningSecret = process.env.UNSUBSCRIBE_SIGNING_SECRET;
-  return [
+  const checks: SetupCheck[] = [
     { key: "supabase", label: "Supabase keys", ok: has("NEXT_PUBLIC_SUPABASE_URL") && has("NEXT_PUBLIC_SUPABASE_ANON_KEY") && has("SUPABASE_SERVICE_ROLE_KEY"), required: true, hint: "NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY." },
     { key: "resend", label: "Resend sending", ok: has("RESEND_API_KEY"), required: true, hint: "RESEND_API_KEY sends platform mail and campaigns from unconnected senders." },
     { key: "cron", label: "Scheduler secret", ok: (process.env.CRON_SECRET ?? "").length >= 16, required: true, hint: "CRON_SECRET, at least 16 characters, must equal the secret stored by supabase/setup/schedule.sql." },
@@ -24,4 +24,21 @@ export function setupChecks(): SetupCheck[] {
     { key: "turnstile", label: "Form bot check", ok: turnstileEnabled(), required: false, hint: "Optional. TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY add Cloudflare Turnstile to hosted forms." },
     { key: "proxy", label: "Visitor address header", ok: hops !== undefined && hops !== "", required: false, hint: "Optional. TRUSTED_PROXY_HOPS tells forms and tracking which proxy header to trust." },
   ];
+  if (has("UNSUBSCRIBE_SIGNING_SECRET_PREVIOUS") || has("UNSUBSCRIBE_SIGNING_READ_UNTIL")) {
+    const readKey = unsubscribeReadKey();
+    const active = readKey !== undefined && Date.now() < readKey.until;
+    checks.push({
+      key: "unsub_rotation",
+      label: "Unsubscribe key rotation",
+      ok: active,
+      required: false,
+      warnIfInactive: true,
+      hint: !readKey
+        ? "Set UNSUBSCRIBE_SIGNING_SECRET_PREVIOUS and an ISO 8601 cutoff with a timezone in UNSUBSCRIBE_SIGNING_READ_UNTIL."
+        : active
+          ? "The verify-only key is active until the configured cutoff."
+          : "The cutoff has passed. Remove both verify-only settings when the rotation is complete.",
+    });
+  }
+  return checks;
 }

@@ -827,6 +827,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "hl.configured": "Beállítva",
   "hl.missing": "Hiányzik",
   "hl.notSet": "Nincs beállítva",
+  "hl.inactive": "Inaktív",
   "hl.scheduler": "Ütemező",
   "hl.noTable": "A szívverés-tábla még nem érhető el. Alkalmazza a 20260101003500_cron_heartbeats.sql migrációt.",
   "hl.job": "Feladat",

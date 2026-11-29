@@ -43,7 +43,9 @@ export default async function SetupHealthPage() {
                 <span className="font-medium">{c.label}</span>
                 <span className="block text-xs text-slate-500">{c.hint}</span>
               </span>
-              <span className={`shrink-0 text-xs font-medium ${c.ok ? "text-emerald-700" : c.required ? "text-red-700" : "text-slate-500"}`}>{c.ok ? t("hl.configured") : c.required ? t("hl.missing") : t("hl.notSet")}</span>
+              <span className={`shrink-0 text-xs font-medium ${c.ok ? "text-emerald-700" : c.required ? "text-red-700" : c.warnIfInactive ? "text-amber-700" : "text-slate-500"}`}>
+                {c.ok ? t("hl.configured") : c.required ? t("hl.missing") : c.warnIfInactive ? t("hl.inactive") : t("hl.notSet")}
+              </span>
             </li>
           ))}
         </ul>

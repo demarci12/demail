@@ -826,6 +826,7 @@ export const en = {
   "hl.configured": "Configured",
   "hl.missing": "Missing",
   "hl.notSet": "Not set",
+  "hl.inactive": "Inactive",
   "hl.scheduler": "Scheduler",
   "hl.noTable": "The heartbeat table is not available yet. Apply migration 20260101003500_cron_heartbeats.sql.",
   "hl.job": "Job",

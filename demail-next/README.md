@@ -506,6 +506,7 @@ Keep `UNSUBSCRIBE_SECRET` at its existing value. It also backs tracking, hosted 
 3. For rollback during rotation, use the staged deployment from step 1 while its cutoff still allows links signed by the prospective key. At the old key cutoff, old browser and one-click links stop verifying with the active configuration. Remove the read-key settings when the overlap ends.
 
 Each deployment supports one verify-only key. An incomplete or invalid read-key configuration disables it.
+Setup Health shows whether a configured verify-only key is active and flags incomplete settings or a passed cutoff. It never displays a key value.
 
 ## Rotating the mailbox encryption key
 1. Set `MAILBOX_ENCRYPTION_KEY_PREVIOUS` to the current key.

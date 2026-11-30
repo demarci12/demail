@@ -1,10 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
-import { sendGmail } from "./gmail";
-import { sendGraph } from "./graph";
-import { sendSmtp } from "./smtp/send";
 import { MailAuthError } from "./credentials";
+import { sendThrough } from "./send";
 import type { MailThread, SendOutcome } from "./types";
 type Mailbox = Database["public"]["Tables"]["mailboxes"]["Row"];
 // One-to-one mail from the unibox: no unsubscribe footer or headers, OAuth mailboxes only, suppressed recipients refused.
@@ -30,8 +28,7 @@ export async function sendManual(
     plain: true,
   };
   try {
-    if (mailbox.provider === "smtp") return await sendSmtp(admin, mailbox, mail);
-    return mailbox.provider === "google" ? await sendGmail(admin, mailbox, mail) : await sendGraph(admin, mailbox, mail);
+    return await sendThrough(admin, mailbox, mail);
   } catch (e) {
     if (e instanceof MailAuthError) return { ok: false, retryable: false, message: "Reconnect this mailbox first" };
     return { ok: false, retryable: true, message: "Could not reach the mail provider" };

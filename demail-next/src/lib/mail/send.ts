@@ -9,9 +9,13 @@ import { sendSmtp } from "./smtp/send";
 import type { OutgoingMail, SendOutcome } from "./types";
 
 type Mailbox = Database["public"]["Tables"]["mailboxes"]["Row"];
+const MAX_BODY_BYTES = 300 * 1024;
 
 // Dispatches on the mailbox provider; throws MailAuthError when an OAuth mailbox needs reconnecting.
 export async function sendThrough(admin: SupabaseClient<Database>, mailbox: Mailbox, mail: OutgoingMail): Promise<SendOutcome> {
+  if (Buffer.byteLength(mail.text) + Buffer.byteLength(mail.html ?? "") > MAX_BODY_BYTES) {
+    return { ok: false, retryable: false, message: "The email body exceeds 300 KiB" };
+  }
   if (mailbox.provider === "google") return guard(() => sendGmail(admin, mailbox, mail));
   if (mailbox.provider === "microsoft") return guard(() => sendGraph(admin, mailbox, mail));
   if (mailbox.provider === "smtp") return guard(() => sendSmtp(admin, mailbox, mail));

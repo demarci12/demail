@@ -1,6 +1,16 @@
-import { describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { sendMail } from "@/lib/email/resend";
+import { sendGmail } from "@/lib/mail/gmail";
+import { sendGraph } from "@/lib/mail/graph";
 import { buildMime, parseAddress } from "@/lib/mail/mime";
+import { sendThrough } from "@/lib/mail/send";
+import { sendSmtp } from "@/lib/mail/smtp/send";
 import type { OutgoingMail } from "@/lib/mail/types";
+
+vi.mock("@/lib/email/resend", () => ({ sendMail: vi.fn() }));
+vi.mock("@/lib/mail/gmail", () => ({ sendGmail: vi.fn() }));
+vi.mock("@/lib/mail/graph", () => ({ sendGraph: vi.fn() }));
+vi.mock("@/lib/mail/smtp/send", () => ({ sendSmtp: vi.fn() }));
 
 const mail = (over: Partial<OutgoingMail> = {}): OutgoingMail => ({
   from: "Ada Lovelace <ada@example.com>",
@@ -111,8 +121,31 @@ describe("buildMime", () => {
   });
 });
 
-// Go mail defects the audit said not to copy; see docs/port-map/TEST_GAPS.md.
-describe("gaps: mime", () => {
-  test.todo("custom headers never overwrite From, To or Message-ID (the Go stack allowed it; demail has no custom headers yet)");
-  test.todo("MaxEmailBodySize and MAX_BODY_SIZE agree on one limit (300 KB) and a larger body is refused before sending");
+test("only supported fields set From, To and Message-ID", () => {
+  const decorated = { ...mail(), headers: { From: "other@example.com", To: "other@example.com", "Message-ID": "<other@example.com>" } };
+  const { raw, messageId } = buildMime(decorated, "x.com");
+  const headers = headerBlock(raw).split("\r\n");
+  expect(headers.filter((header) => header.startsWith("From:"))).toEqual(['From: "Ada Lovelace" <ada@example.com>']);
+  expect(headers.filter((header) => header.startsWith("To:"))).toEqual(["To: bo@example.org"]);
+  expect(headers.filter((header) => header.startsWith("Message-ID:"))).toEqual([`Message-ID: ${messageId}`]);
+});
+
+describe("outgoing body limit", () => {
+  const admin = {} as Parameters<typeof sendThrough>[0];
+  const mailbox = (provider: Parameters<typeof sendThrough>[1]["provider"]) => ({ provider }) as Parameters<typeof sendThrough>[1];
+
+  beforeEach(() => vi.clearAllMocks());
+
+  test.each(["resend", "google", "microsoft", "smtp"] as const)("rejects excess combined UTF-8 bytes before calling %s", async (provider) => {
+    const message = mail({ text: "é".repeat(150 * 1024), html: "a" });
+    await expect(sendThrough(admin, mailbox(provider), message)).resolves.toEqual({ ok: false, retryable: false, message: "The email body exceeds 300 KiB" });
+    for (const send of [sendMail, sendGmail, sendGraph, sendSmtp]) expect(send).not.toHaveBeenCalled();
+  });
+
+  test("accepts exactly 300 KiB of combined plain-text and HTML body", async () => {
+    vi.mocked(sendMail).mockResolvedValueOnce({ ok: true, id: "sent" });
+    const message = mail({ text: "é".repeat(100 * 1024), html: "a".repeat(100 * 1024) });
+    await expect(sendThrough(admin, mailbox("resend"), message)).resolves.toEqual({ ok: true, id: "sent" });
+    expect(sendMail).toHaveBeenCalledExactlyOnceWith(message);
+  });
 });

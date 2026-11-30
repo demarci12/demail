@@ -43,7 +43,7 @@ function htmlFromPlain(text: string, wrap: ((url: string) => string) | null) {
 }
 // One scheduler tick: claims a bounded batch of due enrollments and advances each by one step.
 export async function runSendTick(now = new Date()): Promise<TickResult> {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? (process.env.NODE_ENV === "production" ? "" : publicEnv().NEXT_PUBLIC_APP_URL);
+  const baseUrl = process.env.NODE_ENV === "production" ? process.env.NEXT_PUBLIC_APP_URL ?? "" : publicEnv().NEXT_PUBLIC_APP_URL;
   if (!isUnsubscribeBaseUrl(baseUrl)) throw new Error("Campaign sending requires a valid NEXT_PUBLIC_APP_URL for unsubscribe links");
   const env = serverEnv();
   const admin = createAdminClient();

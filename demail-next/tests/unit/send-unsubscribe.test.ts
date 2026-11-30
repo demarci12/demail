@@ -6,7 +6,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  vi.clearAllMocks();
+  vi.resetAllMocks();
 });
 
 test.each([undefined, "", "mailto:owner@example.test", "https://example.test/?p=1"])(
@@ -18,3 +18,16 @@ test.each([undefined, "", "mailto:owner@example.test", "https://example.test/?p=
     expect(createAdminClient).not.toHaveBeenCalled();
   },
 );
+
+test.each([undefined, ""])("uses the local default in development when the link base is %j", async (base) => {
+  vi.stubEnv("NODE_ENV", "development");
+  vi.stubEnv("NEXT_PUBLIC_APP_URL", base);
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.test");
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "example");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "example");
+  vi.stubEnv("RESEND_API_KEY", "example");
+  vi.stubEnv("CRON_SECRET", "c".repeat(16));
+  vi.stubEnv("UNSUBSCRIBE_SECRET", "s".repeat(32));
+  vi.mocked(createAdminClient).mockImplementation(() => { throw new Error("Reached claim setup"); });
+  await expect(runSendTick()).rejects.toThrow("Reached claim setup");
+});

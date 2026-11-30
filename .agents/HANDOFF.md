@@ -103,3 +103,9 @@ Tooling: `export PATH="$HOME/.local/npm-global/bin:$PATH"`; supabase CLI linked 
 - Independently reviewed REST draft campaign creation and metadata edits (`4e215df15`) and optional unsubscribe signing key rotation with a timed verify-only key (`7bec44844`). Key rotation requires explicit operator configuration. Neither change adds a migration or scheduler job.
 - Integrated gap-007 for instance settings, integrations and automations. Port ledger coverage is 5,293 of 5,984 paths, with 691 gaps.
 - Deployed `7bec44844` to Vercel production (`dpl_C1Y8HP8uDc9rHpviY8n1XVLf91qU`). Typecheck and lint passed, and Vitest reported 696 passed and 21 TODOs. The live OpenAPI serves draft campaign creation and metadata editing. No production signing keys were rotated.
+
+## Webhook transport and setup health
+
+- Webhook delivery now connects only to validated public addresses and keeps HTTPS verification for the configured hostname (`27cb0219c`). Setup Health flags inactive unsubscribe rotation settings (`ef44ed587`). Both changes passed independent review. Typecheck and lint passed, and Vitest reported 703 passed and 21 TODOs.
+- Integrated gap-008. The port ledger now covers 5,324 of 5,984 paths, with 660 gaps.
+- Deployed `27cb0219c` to Vercel production (`dpl_HWKbNd9pmmSNjAA4JxhT8jZNVxb5`). The production OpenAPI responds, and the webhook scheduler route requires authentication. The release needed no migration or scheduler change.

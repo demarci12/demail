@@ -25,4 +25,4 @@ Two tiny bugs were fixed while porting, both in pure functions: `open` in `src/l
 | Custom headers overwriting From or To | Not a feature here yet; when added they must never overwrite From, To or Message-ID | `src/lib/mail/mime.ts` | mime |
 | MaxEmailBodySize vs MAX_BODY_SIZE | One body limit (300 KB), enforced before sending | send path | mime |
 
-Not ported because no code exists in demail-next: rate-limit helpers, pagination cursors, idempotency keys, the verifier's SMTP probe and consensus scoring (the syntax part is already tested in `verify-syntax.test.ts`).
+The verifier's SMTP probe remains outside the current implementation. API rate limits, cursor pagination and idempotency have coverage in `tests/unit/api.test.ts`. Existing verification syntax and enrichment consensus are covered in `tests/unit/verify-syntax.test.ts` and `tests/unit/enrichment.test.ts`.

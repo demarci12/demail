@@ -80,6 +80,7 @@ Each ledger lists every file of its manifests with rules, a decision, a target i
 | `gap-005.md` | AI tools, authentication, branding, campaigns, and client-report tests |
 | `gap-006.md` | Connect links, inbox tagging, and instance checks |
 | `gap-007.md` | Instance configuration and settings, provider integrations, and automation actions |
+| `gap-008.md` | Integration connections, credential rotation, and lead finder |
 
 Gaps in the ledgers: see `COVERAGE_GAPS.md`. Re-run `node scripts/check-port-coverage.mjs --write` to refresh it. The iOS app is out of scope.
 

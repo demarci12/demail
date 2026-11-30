@@ -1,6 +1,6 @@
 # Coverage gaps
 
-Manifest files: 5984. Covered: 5293. Missing full path: 691. Of these, 679 have their file name mentioned in a ledger (grouped entries) and 12 are not mentioned at all.
+Manifest files: 5984. Covered: 5324. Missing full path: 660. Of these, 649 have their file name mentioned in a ledger (grouped entries) and 11 are not mentioned at all.
 
 A path counts as covered when its full string appears in a file under `docs/port-map/ledger/`.
 
@@ -12,45 +12,8 @@ A path counts as covered when its full string appears in a file under `docs/port
 - `./ledger/repo-001-002.md`
 - `./ledger/ui-010-012.md`
 
-## internal/app/integration (14)
+## internal/app/leadfinder (9)
 
-- `internal/app/integration/oauth.go` (name only)
-- `internal/app/integration/oauth_origin_test.go` (name only)
-- `internal/app/integration/popularity.go` (name only)
-- `internal/app/integration/popularity_test.go` (name only)
-- `internal/app/integration/project.go` (name only)
-- `internal/app/integration/public_error.go` (name only)
-- `internal/app/integration/push.go` (name only)
-- `internal/app/integration/salesforce_instance_test.go` (name only)
-- `internal/app/integration/service.go` (name only)
-- `internal/app/integration/slack.go` (name only)
-- `internal/app/integration/slack_escape_test.go` (name only)
-- `internal/app/integration/template.go` (name only)
-- `internal/app/integration/template_test.go` (name only)
-- `internal/app/integration/verification_test.go` (name only)
-
-## internal/app/keystatus (2)
-
-- `internal/app/keystatus/keystatus.go` (name only)
-- `internal/app/keystatus/keystatus_test.go`
-
-## internal/app/leadfinder (24)
-
-- `internal/app/leadfinder/categories.go` (name only)
-- `internal/app/leadfinder/contacts.go` (name only)
-- `internal/app/leadfinder/crawl.go` (name only)
-- `internal/app/leadfinder/enrich.go` (name only)
-- `internal/app/leadfinder/export.go` (name only)
-- `internal/app/leadfinder/foursquare.go` (name only)
-- `internal/app/leadfinder/geo.go` (name only)
-- `internal/app/leadfinder/geocode.go` (name only)
-- `internal/app/leadfinder/google.go` (name only)
-- `internal/app/leadfinder/jina.go` (name only)
-- `internal/app/leadfinder/keys.go` (name only)
-- `internal/app/leadfinder/leadfinder_test.go` (name only)
-- `internal/app/leadfinder/normalize.go` (name only)
-- `internal/app/leadfinder/osm.go` (name only)
-- `internal/app/leadfinder/outscraper.go` (name only)
 - `internal/app/leadfinder/people.go` (name only)
 - `internal/app/leadfinder/people_service.go` (name only)
 - `internal/app/leadfinder/people_test.go` (name only)

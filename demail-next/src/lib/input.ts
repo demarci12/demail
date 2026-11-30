@@ -57,6 +57,16 @@ export function validateDisplayName(value: unknown, kind: NameKind, optional = f
   return name;
 }
 
+export function nameFromEmail(address: string): string {
+  const at = address.indexOf("@");
+  if (at < 1) return "";
+  const local = address.slice(0, at).split("+", 1)[0].replace(/[._-]/g, " ");
+  if (NAME_CHARACTERS.test(local)) return "";
+  const name = local.normalize("NFC").trim().replace(/\p{Zs}+/gu, " ");
+  const shortened = Array.from(name).slice(0, DISPLAY_NAME_LIMITS.person).join("");
+  return validateDisplayName(shortened, "person", true) ?? "";
+}
+
 // A company name: dots are fine ("Booking.com Ltd"), markup, links and addresses are not.
 export function isSafeCompany(s: string): boolean {
   return !hasLinkish(s);

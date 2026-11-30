@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { cleanText, displayName, hasSafeNameContent, isSafeCompany, isSafeName, validateDisplayName } from "@/lib/input";
+import { cleanText, displayName, hasSafeNameContent, isSafeCompany, isSafeName, nameFromEmail, validateDisplayName } from "@/lib/input";
 
 // Ported from internal/pkg/displayname: Link, Characters and NoLetter refusals.
 describe("name rules (Go displayname)", () => {
@@ -63,5 +63,14 @@ describe("contextual Go displayname validation", () => {
     expect(validateDisplayName(`Ada${character}Lovelace`, "person")).toBeNull();
     expect(validateDisplayName(`${character}Ada`, "person")).toBeNull();
   });
-  test.todo("FromEmail: the local part before + with . _ - turned into spaces, cut to 50, for names taken from an email address");
+  test.each([
+    ["john.smith@example.com", "john smith"],
+    ["ada+tag@example.com", "ada"],
+    ["google.com@example.com", "google com"],
+    ["www.evil.com@x.io", "www evil com"],
+    ["12345@example.com", ""],
+    ["no-at-sign", ""],
+    ["zoë_ana-marie@example.com", "zoë ana marie"],
+    [`${"𐐀".repeat(55)}@example.com`, "𐐀".repeat(50)],
+  ])("FromEmail derives a safe name from %s", (email, expected) => expect(nameFromEmail(email)).toBe(expected));
 });

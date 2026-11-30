@@ -3,7 +3,6 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { oauthProviders, publicEnv } from "@/lib/env";
 import { open } from "@/lib/crypto/secretbox";
-import { displayName } from "@/lib/input";
 import { OAUTH_COOKIE, exchangeCode, fetchProfile, isProvider } from "@/lib/mail/oauth";
 import { storeConnectedMailbox } from "@/lib/mail/connect";
 type Pending = { state: string; verifier: string; provider: string; org: string; user?: string; link?: string; token?: string };
@@ -45,7 +44,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
       provider,
       tokens: { ...tokens, refresh_token: tokens.refresh_token },
       profile,
-      fromName: profile.name ?? "",
       createdBy: auth.user.id,
     });
     return done("message=" + encodeURIComponent(`Connected ${profile.email}.`));
@@ -76,7 +74,6 @@ async function linkFlow(req: NextRequest, provider: string, pending: Pending, li
       provider,
       tokens: { ...tokens, refresh_token: tokens.refresh_token },
       profile,
-      fromName: displayName(profile.name ?? "", "", 200),
       createdBy: link.created_by,
     });
     return redirectTo(`/connect/${token}?done=1`);

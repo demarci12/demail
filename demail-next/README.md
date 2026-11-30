@@ -147,6 +147,7 @@ curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/c
 ## Connecting Google and Microsoft mailboxes
 Optional. Resend senders keep working without any of this. Set `MAILBOX_ENCRYPTION_KEY` first, then one or both providers. The redirect URI is `<NEXT_PUBLIC_APP_URL>/app/mailboxes/connect/<google|microsoft>/callback`. SMTP and IMAP mailboxes need only `MAILBOX_ENCRYPTION_KEY` and are described in the next section.
 Reconnecting an address that is already in the workspace replaces its credentials and clears its error. A disconnected mailbox becomes active again, while a paused one stays paused until a member presses Resume.
+New OAuth mailboxes use the provider's display name when it passes the name check. Otherwise Demail tries a display name derived from the part of the email address before `@`.
 
 **Google**
 1. In Google Cloud, create a project and enable the Gmail API.
@@ -178,7 +179,7 @@ Connect any provider at Mailboxes, Connect SMTP and IMAP. Presets fill Zoho, Yah
 - **What the client sees.** Opening the link needs no account. The page shows the workspace name, the label, the agency branding when there is one, what connecting allows and a Connect Google or Connect Microsoft button for each configured provider. The page sends no referrer and is not indexed.
 - **No provider change.** The link uses the same redirect URIs as above, so nothing changes in Google Cloud or Microsoft Entra.
 - **Uses.** A use is taken when the provider grants access, just before the mailbox is stored. Reconnecting an address that is already in the workspace counts as a use. It replaces the credentials but never resumes a mailbox the workspace paused; only a member can do that.
-- **Afterwards.** The mailbox appears on the Mailboxes page like any other connected mailbox, recorded as connected by the member who created the link, with the provider's display name as its sender name when that name passes the name check.
+- **Afterwards.** The mailbox appears on the Mailboxes page, recorded as connected by the member who created the link. It uses the same sender-name rules as other OAuth mailboxes.
 
 ## How sending works
 

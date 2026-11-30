@@ -13,9 +13,7 @@ Two tiny bugs were fixed while porting, both in pure functions: `open` in `src/l
 | TestBatchRejectsRepeatedSubjectsAndOpenings | Generated warmup threads that repeat a subject or opening are rejected | `src/lib/warmup/` generation (not built) | warmup-wording-library |
 | TestThreadJudgmentReject | Judge thresholds 0.60, 0.80, naturalness < 1, confidence < 0.70 | `src/lib/warmup/` judge (not built) | warmup-wording-library |
 | invalid_filter_tag | A user-chosen filter tag that fails the wording check is refused | warmup settings action | warmup-wording-library |
-| unsublink TestRoundTrip (expiry) | Token carries an expiry (365 days); expired gives an "expired" result | `src/lib/unsubscribe.ts` | tokens |
 | TestTicketsAreShortAndTellThemselvesApartFromSignedTokens | 22 character tickets, `IsTicket` false for a signed token | `src/lib/unsubscribe.ts` | tokens |
-| Unsubscribe key purpose | Key derived with a purpose string, as the tracking token does | `src/lib/unsubscribe.ts` | tokens |
 | Delivery report provider metadata | Supply the parsed report with provider `X-Failed-Recipients` metadata and keep diagnostics bounded and private | `src/lib/sync` | dsn-report |
 | bounceclass TestAddressIsFine, TestNamesAddress | Only a confident recipient_invalid may suppress an address | `src/lib/deliverability/bounce-class.ts` | inbound-classify |
 | Click burst rule (event_tracking.go) | Clicks from one source on several links inside the burst window are machine clicks | `src/lib/tracking/record.ts` | inbound-classify |

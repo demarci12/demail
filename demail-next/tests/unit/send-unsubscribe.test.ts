@@ -19,6 +19,14 @@ test.each([undefined, "", "mailto:owner@example.test", "https://example.test/?p=
   },
 );
 
+test("stops before claiming campaign enrollments when the unsubscribe format is invalid", async () => {
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://example.test");
+  vi.stubEnv("UNSUBSCRIBE_TOKEN_FORMAT", "invalid-mode");
+  await expect(runSendTick()).rejects.toThrow("UNSUBSCRIBE_TOKEN_FORMAT must be legacy or v2");
+  expect(createAdminClient).not.toHaveBeenCalled();
+});
+
 test.each([undefined, ""])("uses the local default in development when the link base is %j", async (base) => {
   vi.stubEnv("NODE_ENV", "development");
   vi.stubEnv("NEXT_PUBLIC_APP_URL", base);

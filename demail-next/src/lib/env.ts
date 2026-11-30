@@ -37,7 +37,9 @@ const unsubscribeReadKeySchema = z.object({
 });
 
 export function unsubscribeTokenFormat() {
-  return unsubscribeTokenFormatSchema.parse(process.env.UNSUBSCRIBE_TOKEN_FORMAT || undefined);
+  const parsed = unsubscribeTokenFormatSchema.safeParse(process.env.UNSUBSCRIBE_TOKEN_FORMAT || undefined);
+  if (!parsed.success) throw new Error("UNSUBSCRIBE_TOKEN_FORMAT must be legacy or v2");
+  return parsed.data;
 }
 
 export function unsubscribeSigningKey() {

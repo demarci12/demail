@@ -102,7 +102,7 @@ Also listed with comments in `.env.example`.
 | `UNSUBSCRIBE_SIGNING_SECRET` | no | Dedicated current key for unsubscribe links, at least 32 characters. Defaults to `UNSUBSCRIBE_SECRET` |
 | `UNSUBSCRIBE_SIGNING_SECRET_PREVIOUS` | no | Verify-only unsubscribe key, at least 32 characters. Requires a valid `UNSUBSCRIBE_SIGNING_READ_UNTIL` |
 | `UNSUBSCRIBE_SIGNING_READ_UNTIL` | no | Exclusive cutoff for the verify-only key, in ISO 8601 format with an explicit timezone |
-| `UNSUBSCRIBE_TOKEN_FORMAT` | no | Issuance mode, `legacy` by default. Enable `v2` only after all serving and rollback deployments support both formats |
+| `UNSUBSCRIBE_TOKEN_FORMAT` | no | Issuance mode, `legacy` by default. Enable `v2` only after all serving and rollback deployments support both formats. An invalid value stops the sender before it claims work |
 | `NEXT_PUBLIC_APP_URL` | yes | Public HTTP(S) base URL used in links inside mail. Use HTTPS for a hosted instance. Campaign sending requires an explicit production URL and refuses bases with credentials, query strings, or fragments |
 | `SEND_BATCH_SIZE` | no | Enrollments processed per tick, default 20 |
 | `INSTANCE_DAILY_SEND_CAP` | no | Mails per UTC day for the whole instance, default 100 (Resend senders only) |

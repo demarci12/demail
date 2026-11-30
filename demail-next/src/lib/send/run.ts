@@ -1,5 +1,5 @@
 import "server-only";
-import { serverEnv, publicEnv } from "@/lib/env";
+import { serverEnv, publicEnv, unsubscribeTokenFormat } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/database.types";
 import { contactData, escapeHtml, renderTemplate } from "@/lib/merge";
@@ -45,6 +45,7 @@ function htmlFromPlain(text: string, wrap: ((url: string) => string) | null) {
 export async function runSendTick(now = new Date()): Promise<TickResult> {
   const baseUrl = process.env.NODE_ENV === "production" ? process.env.NEXT_PUBLIC_APP_URL ?? "" : publicEnv().NEXT_PUBLIC_APP_URL;
   if (!isUnsubscribeBaseUrl(baseUrl)) throw new Error("Campaign sending requires a valid NEXT_PUBLIC_APP_URL for unsubscribe links");
+  unsubscribeTokenFormat();
   const env = serverEnv();
   const admin = createAdminClient();
   const result: TickResult = { claimed: 0, sent: 0, waited: 0, deferred: 0, stopped: 0, failed: 0, completed: 0, branched: 0 };

@@ -1,5 +1,5 @@
 import { parseAddress } from "@/lib/mail/mime";
-import { splitReferences, stripHtml, truncate, type Inbound } from "@/lib/sync/types";
+import { normalizeFailedRecipient, splitReferences, stripHtml, truncate, type Inbound } from "@/lib/sync/types";
 import type { Fetched } from "./parse";
 import { decodeWords, parseMessage } from "./message";
 
@@ -32,6 +32,7 @@ export function toInbound(folder: string, uidValidity: number, f: Fetched): Inbo
     headers: {
       autoSubmitted: h.get("auto-submitted"),
       precedence: h.get("precedence"),
+      failedRecipient: normalizeFailedRecipient(h.get("x-failed-recipients")),
       xAutoreply: h.get("x-autoreply"),
       xAutoResponseSuppress: h.get("x-auto-response-suppress"),
     },

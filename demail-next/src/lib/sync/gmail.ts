@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { MailAuthError, getAccessToken } from "@/lib/mail/credentials";
 import { parseAddress } from "@/lib/mail/mime";
-import { SyncError, splitReferences, stripHtml, truncate, type Inbound, type SyncMailbox, type SyncResult } from "./types";
+import { SyncError, collectInboundHeaders, normalizeFailedRecipient, splitReferences, stripHtml, truncate, type Inbound, type SyncMailbox, type SyncResult } from "./types";
 
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
 const TIMEOUT_MS = 20_000;
@@ -23,8 +23,7 @@ function findPart(part: Part | undefined, type: string): string | null {
 }
 
 function parse(msg: Full): Inbound {
-  const headers = new Map<string, string>();
-  for (const h of msg.payload?.headers ?? []) if (!headers.has(h.name.toLowerCase())) headers.set(h.name.toLowerCase(), h.value);
+  const headers = collectInboundHeaders(msg.payload?.headers);
   const from = parseAddress(headers.get("from") ?? "");
   const plain = findPart(msg.payload, "text/plain");
   const html = plain === null ? findPart(msg.payload, "text/html") : null;
@@ -45,6 +44,7 @@ function parse(msg: Full): Inbound {
     headers: {
       autoSubmitted: headers.get("auto-submitted"),
       precedence: headers.get("precedence"),
+      failedRecipient: normalizeFailedRecipient(headers.get("x-failed-recipients")),
       xAutoreply: headers.get("x-autoreply"),
       xAutoResponseSuppress: headers.get("x-auto-response-suppress"),
     },

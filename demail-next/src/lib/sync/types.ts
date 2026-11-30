@@ -1,4 +1,5 @@
 export type InboundHeaders = {
+  failedRecipient?: string;
   autoSubmitted?: string;
   precedence?: string;
   xAutoreply?: string;
@@ -45,4 +46,23 @@ export function stripHtml(html: string) {
 }
 export function splitReferences(value: string | undefined | null) {
   return (value ?? "").match(/<[^<>\s]+>/g) ?? [];
+}
+
+export function collectInboundHeaders(fields: { name: string; value: string }[] = []) {
+  const headers = new Map<string, string>();
+  for (const { name, value } of fields) {
+    const key = name.toLowerCase();
+    if (!headers.has(key)) headers.set(key, value);
+    else if (key === "x-failed-recipients") headers.set(key, "");
+  }
+  return headers;
+}
+
+// Multi-recipient and oversized headers cannot safely supply a contact-specific diagnostic.
+export function normalizeFailedRecipient(value: string | undefined): string | undefined {
+  if (!value || value.length > 512) return undefined;
+  const unfolded = value.replace(/\r?\n[ \t]+/g, " ").trim();
+  const address = unfolded.startsWith("<") && unfolded.endsWith(">") ? unfolded.slice(1, -1) : unfolded;
+  if (address.length > 320 || !/^[^\s\p{Cc}<>@,]+@[^\s\p{Cc}<>@,]+$/u.test(address)) return undefined;
+  return address.toLowerCase();
 }

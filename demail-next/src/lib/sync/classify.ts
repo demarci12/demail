@@ -28,7 +28,7 @@ export function classify(m: Inbound): InboundKind {
 }
 
 // Use one set of plain-text report fields before the returned message.
-export function bounceEventDetail(text: string): string {
+export function bounceEventDetail(text: string, notice?: { subject: string; failedRecipient?: string; contactEmail?: string }): string {
   const fallback = "Delivery failure";
   const report: string[] = [];
   let status = false;
@@ -60,5 +60,9 @@ export function bounceEventDetail(text: string): string {
       diagnosticContinuation = false;
     }
   }
-  return classifyDsnCause(dsnReason(parseDsnReport(report.join("\n")))) || fallback;
+  if (report.length > 0) return classifyDsnCause(dsnReason(parseDsnReport(report.join("\n")))) || fallback;
+  if (!notice?.failedRecipient || notice.failedRecipient !== notice.contactEmail?.toLowerCase()) return fallback;
+  const parsed = parseDsnReport(text, notice.subject, notice.failedRecipient);
+  if (!parsed.permanent || parsed.failedRecipient?.toLowerCase() !== notice.failedRecipient) return fallback;
+  return classifyDsnCause(dsnReason(parsed)) || fallback;
 }

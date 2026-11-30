@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { MailAuthError, getAccessToken } from "@/lib/mail/credentials";
-import { SyncError, splitReferences, stripHtml, truncate, type Inbound, type SyncMailbox, type SyncResult } from "./types";
+import { SyncError, collectInboundHeaders, normalizeFailedRecipient, splitReferences, stripHtml, truncate, type Inbound, type SyncMailbox, type SyncResult } from "./types";
 
 const ORIGIN = "https://graph.microsoft.com/";
 const START = `${ORIGIN}v1.0/me/mailFolders/inbox/messages/delta`;
@@ -26,8 +26,7 @@ type GraphMessage = {
 };
 
 function parse(msg: GraphMessage): Inbound {
-  const headers = new Map<string, string>();
-  for (const h of msg.internetMessageHeaders ?? []) if (!headers.has(h.name.toLowerCase())) headers.set(h.name.toLowerCase(), h.value);
+  const headers = collectInboundHeaders(msg.internetMessageHeaders);
   const content = msg.uniqueBody?.content ?? msg.body?.content ?? "";
   const isHtml = (msg.uniqueBody?.contentType ?? msg.body?.contentType) === "html";
   return {
@@ -46,6 +45,7 @@ function parse(msg: GraphMessage): Inbound {
     headers: {
       autoSubmitted: headers.get("auto-submitted"),
       precedence: headers.get("precedence"),
+      failedRecipient: normalizeFailedRecipient(headers.get("x-failed-recipients")),
       xAutoreply: headers.get("x-autoreply"),
       xAutoResponseSuppress: headers.get("x-auto-response-suppress"),
     },

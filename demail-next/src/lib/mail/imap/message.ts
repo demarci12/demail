@@ -48,6 +48,7 @@ export function parseHeaders(head: string): Headers {
     if (i <= 0) continue;
     const name = line.slice(0, i).trim().toLowerCase();
     if (!out.has(name)) out.set(name, line.slice(i + 1).trim());
+    else if (name === "x-failed-recipients") out.set(name, "");
   }
   return out;
 }

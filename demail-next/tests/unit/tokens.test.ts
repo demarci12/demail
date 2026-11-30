@@ -1,5 +1,6 @@
+import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { oneClickUnsubscribeUrl, signUnsubscribe, unsubscribeUrl, verifyUnsubscribe } from "@/lib/unsubscribe";
+import { oneClickUnsubscribeUrl, signUnsubscribe, unsubscribeUrl, unsubscribeUrls, verifyUnsubscribe } from "@/lib/unsubscribe";
 import { clickUrl, isOwnReader, openUrl, signClick, signOpen, verifyClick, verifyOpen } from "@/lib/tracking/token";
 import { readerMarker } from "@/lib/tracking/reader";
 
@@ -13,6 +14,7 @@ beforeEach(() => {
   delete process.env.UNSUBSCRIBE_SIGNING_SECRET;
   delete process.env.UNSUBSCRIBE_SIGNING_SECRET_PREVIOUS;
   delete process.env.UNSUBSCRIBE_SIGNING_READ_UNTIL;
+  delete process.env.UNSUBSCRIBE_TOKEN_FORMAT;
   Object.assign(process.env, {
     UNSUBSCRIBE_SECRET: SECRET,
     SUPABASE_SERVICE_ROLE_KEY: "x",
@@ -133,6 +135,80 @@ describe("unsubscribe token", () => {
   );
 });
 
+describe("versioned unsubscribe tokens", () => {
+  const start = Date.UTC(2026, 9, 1, 12);
+  const day = 24 * 60 * 60 * 1000;
+  const expiry = start + 365 * day;
+  const claims = { orgId: ORG, contactId: CONTACT };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(start);
+  });
+
+  test("legacy issuance is the default and both readers accept the originally delivered links", () => {
+    const legacy = signUnsubscribe(ORG, CONTACT);
+    expect(legacy.split(".")).toHaveLength(3);
+
+    process.env.UNSUBSCRIBE_TOKEN_FORMAT = "v2";
+    const { browser, oneClick } = unsubscribeUrls("https://a.example.test", ORG, CONTACT);
+    const token = browser.split("/").at(-1)!;
+    expect(browser).toBe(`https://a.example.test/unsubscribe/${token}`);
+    expect(oneClick).toBe(`https://a.example.test/api/unsubscribe/${token}`);
+    expect(token.split(".").slice(0, 4)).toEqual(["v2", ORG, CONTACT, String(expiry)]);
+    expect(verifyUnsubscribe(legacy)).toEqual(claims);
+    expect(verifyUnsubscribe(token)).toEqual(claims);
+
+    process.env.UNSUBSCRIBE_TOKEN_FORMAT = "legacy";
+    expect(signUnsubscribe(ORG, CONTACT)).toBe(legacy);
+    vi.setSystemTime(expiry - 1);
+    expect(verifyUnsubscribe(token)).toEqual(claims);
+    vi.setSystemTime(expiry);
+    expect(verifyUnsubscribe(token)).toBeNull();
+    expect(verifyUnsubscribe(legacy)).toEqual(claims);
+  });
+
+  test.each([
+    ["the key cutoff", start + day, start + day],
+    ["the token expiry", expiry + day, expiry],
+  ])("v2 under the verify-only key is limited by %s", (_label, cutoff, bound) => {
+    process.env.UNSUBSCRIBE_TOKEN_FORMAT = "v2";
+    const token = signUnsubscribe(ORG, CONTACT);
+    process.env.UNSUBSCRIBE_TOKEN_FORMAT = "legacy";
+    const legacy = signUnsubscribe(ORG, CONTACT);
+    process.env.UNSUBSCRIBE_SIGNING_SECRET = "t".repeat(40);
+    process.env.UNSUBSCRIBE_SIGNING_SECRET_PREVIOUS = SECRET;
+    process.env.UNSUBSCRIBE_SIGNING_READ_UNTIL = new Date(cutoff).toISOString();
+    const fresh = signUnsubscribe(ORG, CONTACT);
+    vi.setSystemTime(bound - 1);
+    expect(verifyUnsubscribe(token)).toEqual(claims);
+    expect(verifyUnsubscribe(legacy)).toEqual(claims);
+    vi.setSystemTime(bound);
+    expect(verifyUnsubscribe(token)).toBeNull();
+    expect(verifyUnsubscribe(legacy)).toEqual(bound === cutoff ? null : claims);
+    expect(verifyUnsubscribe(fresh)).toEqual(claims);
+    vi.setSystemTime(cutoff);
+    expect(verifyUnsubscribe(legacy)).toBeNull();
+  });
+
+  test("binds the signature to the version, expiry and unsubscribe purpose", () => {
+    const legacy = signUnsubscribe(ORG, CONTACT);
+    process.env.UNSUBSCRIBE_TOKEN_FORMAT = "v2";
+    const versioned = signUnsubscribe(ORG, CONTACT);
+    const payload = `v2.${ORG}.${CONTACT}.${expiry}`;
+    const token = (key: string | Buffer) => `${payload}.${createHmac("sha256", key).update(payload).digest("base64url")}`;
+    const derive = (purpose: string) => createHmac("sha256", SECRET).update(purpose).digest();
+    expect(versioned).toBe(token(derive("demail:unsubscribe-link:v1")));
+    expect(verifyUnsubscribe(token(SECRET))).toBeNull();
+    expect(verifyUnsubscribe(token(derive("demail:tracking:v1")))).toBeNull();
+    expect(verifyUnsubscribe(`${payload}.${legacy.split(".").at(-1)}`)).toBeNull();
+    expect(verifyUnsubscribe(`${ORG}.${CONTACT}.${versioned.split(".").at(-1)}`)).toBeNull();
+    expect(verifyUnsubscribe(versioned.replace(String(expiry), String(expiry + 1)))).toBeNull();
+    expect(verifyUnsubscribe(versioned.replace(/^v2/, "v3"))).toBeNull();
+    expect(verifyUnsubscribe(`${versioned}\n`)).toBeNull();
+  });
+});
+
 describe("tracking tokens", () => {
   test("open token round trips and is bound to the message", () => {
     expect(verifyOpen(signOpen(MSG))).toEqual({ messageId: MSG });
@@ -186,7 +262,5 @@ describe("own-reader marker", () => {
 
 // Go unsublink behaviour demail-next does not have; see docs/port-map/TEST_GAPS.md.
 describe("gaps: unsubscribe links", () => {
-  test.todo("TestRoundTrip: the token carries an expiry; an expired token is rejected as expired (365 days)");
   test.todo("TestTicketsAreShortAndTellThemselvesApartFromSignedTokens: 22 character tickets, IsTicket false for a signed token");
-  test.todo("the token key is derived with a purpose string (demail:unsubscribe-link:v1) so it cannot be replayed as another signed artifact");
 });

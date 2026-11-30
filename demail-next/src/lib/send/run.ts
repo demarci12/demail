@@ -6,7 +6,7 @@ import { contactData, escapeHtml, renderTemplate } from "@/lib/merge";
 import { randomUUID } from "node:crypto";
 import { linkifyPlain, pixelTag, rewriteLinks } from "@/lib/tracking/rewrite";
 import { clickUrl, openUrl } from "@/lib/tracking/token";
-import { isUnsubscribeBaseUrl, oneClickUnsubscribeUrl, unsubscribeUrl } from "@/lib/unsubscribe";
+import { isUnsubscribeBaseUrl, unsubscribeUrls } from "@/lib/unsubscribe";
 import { MailAuthError } from "@/lib/mail/credentials";
 import { sendThrough } from "@/lib/mail/send";
 import type { MailThread } from "@/lib/mail/types";
@@ -398,7 +398,7 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       await advance(e, steps, step, { attempts: 0 });
       continue;
     }
-    const link = unsubscribeUrl(baseUrl, e.organization_id, contact.id);
+    const { browser: link, oneClick } = unsubscribeUrls(baseUrl, e.organization_id, contact.id);
     const sigPlain = chosen.signature_plain ? `\n\n${chosen.signature_plain}` : "";
     const outText = `${text.text}${sigPlain}\n\n--\nTo stop receiving these emails: ${link}`;
     const footer = `<p style="font-size:12px;color:#64748b"><a href="${escapeHtml(link)}">Unsubscribe</a></p>`;
@@ -424,7 +424,7 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       text: outText,
       html: outHtml,
       unsubscribeUrl: link,
-      oneClickUrl: oneClickUnsubscribeUrl(baseUrl, e.organization_id, contact.id),
+      oneClickUrl: oneClick,
       idempotencyKey: key,
       thread,
       });

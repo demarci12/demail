@@ -1,32 +1,47 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { unsubscribeReadKey, unsubscribeSigningKey } from "@/lib/env";
+import { unsubscribeReadKey, unsubscribeSigningKey, unsubscribeTokenFormat } from "@/lib/env";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SIGNATURE = /^[A-Za-z0-9_-]{43}$/;
+const VERSION = "v2";
+const PURPOSE = "demail:unsubscribe-link:v1";
+const VALIDITY_MS = 365 * 24 * 60 * 60 * 1000;
 
-function mac(payload: string, secret: string) {
-  return createHmac("sha256", secret).update(payload).digest("base64url");
+function mac(payload: string, secret: string, versioned: boolean) {
+  const key = versioned ? createHmac("sha256", secret).update(PURPOSE).digest() : secret;
+  return createHmac("sha256", key).update(payload).digest("base64url");
 }
 
-function matchesMac(payload: string, given: Buffer, secret: string) {
-  const expected = Buffer.from(mac(payload, secret));
+function matchesMac(payload: string, given: Buffer, secret: string, versioned: boolean) {
+  const expected = Buffer.from(mac(payload, secret, versioned));
   return expected.length === given.length && timingSafeEqual(expected, given);
 }
 
-// Token layout: <org id>.<contact id>.<hmac>.
+// Layouts are <org>.<contact>.<mac> and v2.<org>.<contact>.<expiryMs>.<mac>.
 export function signUnsubscribe(orgId: string, contactId: string) {
-  const payload = `${orgId}.${contactId}`;
-  return `${payload}.${mac(payload, unsubscribeSigningKey())}`;
+  const versioned = unsubscribeTokenFormat() === "v2";
+  const contact = `${orgId}.${contactId}`;
+  const payload = versioned ? `${VERSION}.${contact}.${Date.now() + VALIDITY_MS}` : contact;
+  return `${payload}.${mac(payload, unsubscribeSigningKey(), versioned)}`;
 }
 export function verifyUnsubscribe(token: string): { orgId: string; contactId: string } | null {
   const parts = token.split(".");
-  if (parts.length !== 3) return null;
-  const [orgId, contactId, sig] = parts;
-  if (!UUID.test(orgId) || !UUID.test(contactId)) return null;
-  const payload = `${orgId}.${contactId}`;
+  const versioned = parts.length === 5 && parts[0] === VERSION;
+  if (!versioned && parts.length !== 3) return null;
+  const [orgId, contactId] = versioned ? parts.slice(1) : parts;
+  const sig = parts[parts.length - 1];
+  if (!UUID.test(orgId) || !UUID.test(contactId) || !SIGNATURE.test(sig)) return null;
+  const now = Date.now();
+  if (versioned) {
+    const expires = Number(parts[3]);
+    if (!Number.isSafeInteger(expires) || String(expires) !== parts[3] || now >= expires) return null;
+  }
+
+  const payload = token.slice(0, token.lastIndexOf("."));
   const given = Buffer.from(sig);
-  if (matchesMac(payload, given, unsubscribeSigningKey())) return { orgId, contactId };
+  if (matchesMac(payload, given, unsubscribeSigningKey(), versioned)) return { orgId, contactId };
 
   const previous = unsubscribeReadKey();
-  if (previous && Date.now() < previous.until && matchesMac(payload, given, previous.secret)) return { orgId, contactId };
+  if (previous && now < previous.until && matchesMac(payload, given, previous.secret, versioned)) return { orgId, contactId };
   return null;
 }
 
@@ -40,12 +55,17 @@ export function isUnsubscribeBaseUrl(baseUrl: string): boolean {
   }
 }
 
+export function unsubscribeUrls(baseUrl: string, orgId: string, contactId: string) {
+  if (!isUnsubscribeBaseUrl(baseUrl)) return { browser: "", oneClick: "" };
+  const base = baseUrl.replace(/\/$/, "");
+  const token = signUnsubscribe(orgId, contactId);
+  return { browser: `${base}/unsubscribe/${token}`, oneClick: `${base}/api/unsubscribe/${token}` };
+}
+
 export function unsubscribeUrl(baseUrl: string, orgId: string, contactId: string) {
-  if (!isUnsubscribeBaseUrl(baseUrl)) return "";
-  return `${baseUrl.replace(/\/$/, "")}/unsubscribe/${signUnsubscribe(orgId, contactId)}`;
+  return unsubscribeUrls(baseUrl, orgId, contactId).browser;
 }
 
 export function oneClickUnsubscribeUrl(baseUrl: string, orgId: string, contactId: string) {
-  if (!isUnsubscribeBaseUrl(baseUrl)) return "";
-  return `${baseUrl.replace(/\/$/, "")}/api/unsubscribe/${signUnsubscribe(orgId, contactId)}`;
+  return unsubscribeUrls(baseUrl, orgId, contactId).oneClick;
 }

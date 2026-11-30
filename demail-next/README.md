@@ -102,6 +102,7 @@ Also listed with comments in `.env.example`.
 | `UNSUBSCRIBE_SIGNING_SECRET` | no | Dedicated current key for unsubscribe links, at least 32 characters. Defaults to `UNSUBSCRIBE_SECRET` |
 | `UNSUBSCRIBE_SIGNING_SECRET_PREVIOUS` | no | Verify-only unsubscribe key, at least 32 characters. Requires a valid `UNSUBSCRIBE_SIGNING_READ_UNTIL` |
 | `UNSUBSCRIBE_SIGNING_READ_UNTIL` | no | Exclusive cutoff for the verify-only key, in ISO 8601 format with an explicit timezone |
+| `UNSUBSCRIBE_TOKEN_FORMAT` | no | Issuance mode, `legacy` by default. Enable `v2` only after all serving and rollback deployments support both formats |
 | `NEXT_PUBLIC_APP_URL` | yes | Public HTTP(S) base URL used in links inside mail. Use HTTPS for a hosted instance. Campaign sending requires an explicit production URL and refuses bases with credentials, query strings, or fragments |
 | `SEND_BATCH_SIZE` | no | Enrollments processed per tick, default 20 |
 | `INSTANCE_DAILY_SEND_CAP` | no | Mails per UTC day for the whole instance, default 100 (Resend senders only) |
@@ -503,6 +504,8 @@ test("a stranger cannot rename a workspace", async () => {
 - **Tenant isolation.** Every organization-owned table has `organization_id`, row level security and composite foreign keys, so a row cannot reference another workspace. Server Actions never take the workspace from form data. Agency staff reach client rows through `is_org_member` and `has_org_role`, which also accept a member of the client's agency, so no policy names agencies itself. Members can only rename a workspace; agency fields change only through security definer functions. Trigger functions run only as triggers and no signed-in or anonymous user can call them. The service role key is used only in `src/lib/supabase/admin.ts`.
 
 ## Rotating the unsubscribe signing key
+
+The browser confirmation and one-click endpoint accept legacy links and purpose-signed `v2` links. Legacy links keep their existing key rules. New `v2` links expire after 365 days. Under a verify-only key, they work until the earlier of the token expiry and the configured key cutoff. Switch issuance to `v2` only after staging both readers across the fleet and rollback deployments. Leave both readers in place when switching issuance back.
 
 Keep `UNSUBSCRIBE_SECRET` at its existing value. It also backs tracking, hosted forms, and website tracking. Rotate only the dedicated unsubscribe key:
 

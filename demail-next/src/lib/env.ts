@@ -30,10 +30,15 @@ export function serverEnv() {
 }
 
 const unsubscribeSecretSchema = z.string().min(32);
+const unsubscribeTokenFormatSchema = z.enum(["legacy", "v2"]).default("legacy");
 const unsubscribeReadKeySchema = z.object({
   secret: unsubscribeSecretSchema,
   until: z.iso.datetime({ offset: true }).transform(Date.parse),
 });
+
+export function unsubscribeTokenFormat() {
+  return unsubscribeTokenFormatSchema.parse(process.env.UNSUBSCRIBE_TOKEN_FORMAT || undefined);
+}
 
 export function unsubscribeSigningKey() {
   const shared = serverEnv().UNSUBSCRIBE_SECRET;

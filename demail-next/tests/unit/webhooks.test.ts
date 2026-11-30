@@ -1,6 +1,6 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { backoffSeconds, MAX_ATTEMPTS, signPayload, verifySignature } from "@/lib/webhooks/sign";
-import { assertPublicDestination, checkWebhookUrl } from "@/lib/webhooks/url";
+import { checkWebhookUrl, webhookLookup } from "@/lib/webhooks/url";
 import { openApiDocument } from "@/lib/api/openapi";
 
 // The cloud metadata address, built so the literal never appears in the source.
@@ -32,10 +32,29 @@ describe("destination checks", () => {
     }
     expect(checkWebhookUrl("https://hooks.example.com/demail").ok).toBe(true);
   });
-  test("send-time: a public name that resolves to a private address is refused", async () => {
-    await expect(assertPublicDestination("https://evil.example.com/h", async () => ["93.184.216.34", "10.0.0.1"])).rejects.toThrow(/non-public/);
-    await expect(assertPublicDestination("https://evil.example.com/h", async () => [LINK_LOCAL])).rejects.toThrow(/non-public/);
-    await expect(assertPublicDestination("https://ok.example.com/h", async () => ["93.184.216.34"])).resolves.toBeUndefined();
+  const host = "hooks.example.com";
+  test.each([
+    { result: "no addresses", addresses: [] },
+    { result: "mixed public and private addresses", addresses: ["93.184.216.34", "10.0.0.1"] },
+    { result: "link-local addresses", addresses: [LINK_LOCAL] },
+    { result: "nonnumeric addresses", addresses: ["not-an-ip"] },
+  ])("send-time refuses $result", async ({ addresses }) => {
+    const lookup = webhookLookup(host, async () => addresses);
+    const result = await new Promise((resolve) => lookup(host, { all: true }, (error) => resolve(error)));
+    expect(result).toMatchObject({ message: "The webhook URL must resolve to a public address." });
+  });
+  test("passes the validated addresses to socket lookup and respects the requested family", async () => {
+    const v4 = "93.184.216.34";
+    const v6 = "2606:2800:220:1:248:1893:25c8:1946";
+    const resolveHost = vi.fn(async () => [v6, v4]);
+    const lookup = webhookLookup(host, resolveHost);
+    const all = await new Promise((resolve) => lookup(host, { all: true }, (...result) => resolve(result)));
+    expect(all).toEqual([null, [{ address: v6, family: 6 }, { address: v4, family: 4 }]]);
+    const v4Only = await new Promise((resolve) => lookup(host, { family: 4 }, (...result) => resolve(result)));
+    expect(v4Only).toEqual([null, v4, 4]);
+    const other = await new Promise((resolve) => lookup("other.example.com", { all: true }, (error) => resolve(error)));
+    expect(other).toBeInstanceOf(Error);
+    expect(resolveHost.mock.calls).toEqual([[host], [host]]);
   });
 });
 

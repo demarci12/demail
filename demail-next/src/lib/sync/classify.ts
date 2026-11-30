@@ -1,3 +1,4 @@
+import { dsnReason, parseDsnReport } from "@/lib/deliverability/dsn-report";
 import { classifyDsnCause } from "@/lib/deliverability/dsn";
 import type { Inbound } from "./types";
 
@@ -29,8 +30,10 @@ export function classify(m: Inbound): InboundKind {
 // Use one set of plain-text report fields before the returned message.
 export function bounceEventDetail(text: string): string {
   const fallback = "Delivery failure";
-  let status = "";
-  let diagnostic = "";
+  const report: string[] = [];
+  let status = false;
+  let diagnostic = false;
+  let diagnosticContinuation = false;
   let reportEnded = false;
   let recipientSeen = false;
   for (const line of text.split("\n")) {
@@ -40,15 +43,22 @@ export function bounceEventDetail(text: string): string {
       if (recipientSeen || status || diagnostic) return fallback;
       recipientSeen = true;
     }
-    const nextStatus = /^status:[ \t]*([245]\.\d{1,3}\.\d{1,3})$/i.exec(field)?.[1];
-    const nextDiagnostic = /^diagnostic-code:[^;]*;[ \t]*(.+)$/i.exec(field)?.[1];
+    const nextStatus = /^status:[ \t]*[245]\.\d{1,3}\.\d{1,3}$/i.test(field);
+    const nextDiagnostic = /^diagnostic-code:[^;]*;[ \t]*.+$/i.test(field);
     if (nextStatus || nextDiagnostic) {
       if (reportEnded || (nextStatus && status) || (nextDiagnostic && diagnostic)) return fallback;
-      status ||= nextStatus ?? "";
-      diagnostic ||= nextDiagnostic ?? "";
+      report.push(field);
+      status ||= nextStatus;
+      diagnostic ||= nextDiagnostic;
+      diagnosticContinuation = nextDiagnostic;
+    } else if (diagnosticContinuation && field && /^[ \t]/u.test(line) && !/^[a-z][a-z0-9-]*:/i.test(field)) {
+      report.push(line);
     } else if ((status || diagnostic) && !/^[a-z][a-z0-9-]*:/i.test(field)) {
       reportEnded = true;
+      diagnosticContinuation = false;
+    } else {
+      diagnosticContinuation = false;
     }
   }
-  return classifyDsnCause(`${status} ${diagnostic}`) || fallback;
+  return classifyDsnCause(dsnReason(parseDsnReport(report.join("\n")))) || fallback;
 }

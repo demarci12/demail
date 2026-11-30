@@ -116,6 +116,10 @@ describe("bounce event detail", () => {
     expect(bounceEventDetail("Delivery failed.\r\nStatus: 5.2.2\r\nDiagnostic-Code: smtp; Mailbox full\r\n")).toBe("mailbox_full");
   });
 
+  test("uses a bounded folded diagnostic without an enhanced status field", () => {
+    expect(bounceEventDetail("Diagnostic-Code: smtp; rejected\n  Mailbox full")).toBe("mailbox_full");
+  });
+
   test("ignores diagnostic fields in the returned original message", () => {
     expect(bounceEventDetail("Status: 5.0.0\n-----Original Message-----\nDiagnostic-Code: smtp; User unknown")).toBe("Delivery failure");
   });
@@ -136,8 +140,5 @@ describe("bounce event detail", () => {
 
 // Go cases demail-next does not implement; see docs/port-map/TEST_GAPS.md.
 describe("gaps: bounce parsing and engagement", () => {
-  test.todo("TestParsePermanent: Permanent only from Status 5.x.x, Diagnostic-Code 5xx or Action failed without a 4.x.x status; a 4.x.x status overrides failed");
-  test.todo("TestWithFailedRecipientsReadsAStatuslessNotice: X-Failed-Recipients header gives permanent with recipient info@example.org");
-  test.todo("TestReasonIsBounded: the bounce diagnostic is cut at 500 characters");
   test.todo("Burst rule: a click from the same source on another link of the same message within the burst window makes the click a machine click");
 });

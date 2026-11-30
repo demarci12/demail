@@ -9,6 +9,7 @@ The old Go stack (about 662k Go lines and 302k dashboard lines) is the source of
 Decisions used everywhere: PORT (same rules), ADAPT (same idea, new shape), IMPROVE (port and fix a known flaw), SKIP (reason given). Marks: `[read]` the file was read, `[skimmed]` or `[digest]` it was only partly read.
 
 See the [build plan](BUILD_PLAN.md) for implementation order and release checks.
+See the [unsubscribe rollout](UNSUBSCRIBE_ROLLOUT.md) for compatibility requirements for time-limited links and short tickets.
 
 ## Maps (package level)
 

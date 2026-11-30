@@ -109,3 +109,9 @@ Tooling: `export PATH="$HOME/.local/npm-global/bin:$PATH"`; supabase CLI linked 
 - Webhook delivery now connects only to validated public addresses and keeps HTTPS verification for the configured hostname (`27cb0219c`). Setup Health flags inactive unsubscribe rotation settings (`ef44ed587`). Both changes passed independent review. Typecheck and lint passed, and Vitest reported 703 passed and 21 TODOs.
 - Integrated gap-008. The port ledger now covers 5,324 of 5,984 paths, with 660 gaps.
 - Deployed `27cb0219c` to Vercel production (`dpl_HWKbNd9pmmSNjAA4JxhT8jZNVxb5`). The production OpenAPI responds, and the webhook scheduler route requires authentication. The release needed no migration or scheduler change.
+
+## First TODO batch
+
+- Integrated the sender-name fallback for new OAuth mailboxes (`3bcefc0ba`), the 300 KiB outgoing rendered-body limit and tests for protected MIME headers (`885950325`), diagnostic-only delivery-status parsing (`2456ca61b`), and the unsubscribe base guard with its development compatibility fix (`0bc260a8c`).
+- The combined suite passed 755 tests with 14 TODOs, plus typecheck and lint. The batch needs no migration or scheduler change. The unsubscribe format rollout is documented in `demail-next/docs/port-map/UNSUBSCRIBE_ROLLOUT.md`.
+- Deployed `0bc260a8c` to Vercel production (`dpl_2MLGcUX5xNrwz74miac6KEtkLS1t`). Public OpenAPI responded, and the send scheduler rejected an unauthenticated request.

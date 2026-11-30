@@ -15,14 +15,10 @@ Two tiny bugs were fixed while porting, both in pure functions: `open` in `src/l
 | invalid_filter_tag | A user-chosen filter tag that fails the wording check is refused | warmup settings action | warmup-wording-library |
 | unsublink TestRoundTrip (expiry) | Token carries an expiry (365 days); expired gives an "expired" result | `src/lib/unsubscribe.ts` | tokens |
 | TestTicketsAreShortAndTellThemselvesApartFromSignedTokens | 22 character tickets, `IsTicket` false for a signed token | `src/lib/unsubscribe.ts` | tokens |
-| TestAnUnusableSignerMintsNothingAndNeverPanics | An empty base URL yields no link | `src/lib/unsubscribe.ts` | tokens |
 | Unsubscribe key purpose | Key derived with a purpose string, as the tracking token does | `src/lib/unsubscribe.ts` | tokens |
-| dsn TestParsePermanent, TestParseTransientNotPermanent, TestWithFailedRecipientsReadsAStatuslessNotice, TestReasonIsBounded | Permanent only from machine fields; X-Failed-Recipients; diagnostic capped at 500 | new `src/lib/deliverability/dsn.ts` | inbound-classify |
+| Delivery report provider metadata | Supply the parsed report with provider `X-Failed-Recipients` metadata and keep diagnostics bounded and private | `src/lib/sync` | dsn-report |
 | bounceclass TestAddressIsFine, TestNamesAddress | Only a confident recipient_invalid may suppress an address | `src/lib/deliverability/bounce-class.ts` | inbound-classify |
 | Click burst rule (event_tracking.go) | Clicks from one source on several links inside the burst window are machine clicks | `src/lib/tracking/record.ts` | inbound-classify |
 | displayname Kind bounds at remaining entry points | Apply the shared bounds and Unicode rules to any remaining name writes that need them | Name creation and update paths | display-name |
-| displayname FromEmail | Name from an email local part | `src/lib/input.ts` | display-name |
-| Custom headers overwriting From or To | Not a feature here yet; when added they must never overwrite From, To or Message-ID | `src/lib/mail/mime.ts` | mime |
-| MaxEmailBodySize vs MAX_BODY_SIZE | One body limit (300 KB), enforced before sending | send path | mime |
 
 The verifier's SMTP probe remains outside the current implementation. API rate limits, cursor pagination and idempotency have coverage in `tests/unit/api.test.ts`. Existing verification syntax and enrichment consensus are covered in `tests/unit/verify-syntax.test.ts` and `tests/unit/enrichment.test.ts`.

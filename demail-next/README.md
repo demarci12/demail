@@ -102,7 +102,7 @@ Also listed with comments in `.env.example`.
 | `UNSUBSCRIBE_SIGNING_SECRET` | no | Dedicated current key for unsubscribe links, at least 32 characters. Defaults to `UNSUBSCRIBE_SECRET` |
 | `UNSUBSCRIBE_SIGNING_SECRET_PREVIOUS` | no | Verify-only unsubscribe key, at least 32 characters. Requires a valid `UNSUBSCRIBE_SIGNING_READ_UNTIL` |
 | `UNSUBSCRIBE_SIGNING_READ_UNTIL` | no | Exclusive cutoff for the verify-only key, in ISO 8601 format with an explicit timezone |
-| `NEXT_PUBLIC_APP_URL` | yes | Public base URL without a trailing slash, used in links inside mail |
+| `NEXT_PUBLIC_APP_URL` | yes | Public HTTP(S) base URL used in links inside mail. Use HTTPS for a hosted instance. Campaign sending requires an explicit production URL and refuses bases with credentials, query strings, or fragments |
 | `SEND_BATCH_SIZE` | no | Enrollments processed per tick, default 20 |
 | `INSTANCE_DAILY_SEND_CAP` | no | Mails per UTC day for the whole instance, default 100 (Resend senders only) |
 | `MAILBOX_ENCRYPTION_KEY` | no | 32 bytes, base64 (`openssl rand -base64 32`). Seals Google and Microsoft tokens before they reach the database. Required to connect those mailboxes. Losing it means reconnecting them |
@@ -182,6 +182,8 @@ Connect any provider at Mailboxes, Connect SMTP and IMAP. Presets fill Zoho, Yah
 - **Afterwards.** The mailbox appears on the Mailboxes page, recorded as connected by the member who created the link. It uses the same sender-name rules as other OAuth mailboxes.
 
 ## How sending works
+
+The campaign scheduler checks the unsubscribe link base before claiming enrollments. A missing production URL or invalid configured base fails the send tick, and enrollments stay due until configuration is corrected. Local development defaults to `http://localhost:3000` when the setting is unset.
 
 Each tick claims due enrollments with `FOR UPDATE SKIP LOCKED` and a ten minute lease, then handles each one: it stops the enrollment if the contact is unsubscribed or suppressed, waits for the campaign send window, respects the mailbox daily limit, the minimum gap, the campaign daily limit and the instance cap, renders merge fields, and sends through the mailbox's provider. Resend mailboxes send with `Idempotency-Key` set to `<enrollment id>:<step position>`; Gmail mailboxes send through the Gmail API and Microsoft mailboxes through Microsoft Graph, and each sent message stores its provider message id, thread id and RFC Message-ID. Every message carries a visible unsubscribe link; Resend and Gmail also send `List-Unsubscribe` and one-click headers, while Microsoft Graph accepts only `x-` custom headers, so there the footer link and suppression are the mechanism. Gmail and Graph sends carry no idempotency key, so a network timeout after the provider accepted a message can send that message twice on retry; the daily cap and minimum gap limit this to one duplicate per failure.
 

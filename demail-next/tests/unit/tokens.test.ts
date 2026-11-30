@@ -60,6 +60,22 @@ describe("unsubscribe token", () => {
   test("one-click URL uses the API path with the same token", () => {
     expect(oneClickUnsubscribeUrl("https://a.example.com", ORG, CONTACT)).toBe(`https://a.example.com/api/unsubscribe/${signUnsubscribe(ORG, CONTACT)}`);
   });
+
+  test.each([
+    "", "/relative", "//example.test", "https:/example.test", "https:///example.test",
+    "ftp://example.test", "https://user:pass@example.test", "https://example.test?campaign=1",
+    "https://example.test/#section", "https://exa\nmple.test", "https://",
+  ])("returns no browser or one-click link for unusable base %j without signing", (base) => {
+    process.env.UNSUBSCRIBE_SECRET = "short";
+    expect(unsubscribeUrl(base, ORG, CONTACT)).toBe("");
+    expect(oneClickUnsubscribeUrl(base, ORG, CONTACT)).toBe("");
+  });
+
+  test("keeps a valid HTTP base with a port and path prefix", () => {
+    const token = signUnsubscribe(ORG, CONTACT);
+    expect(unsubscribeUrl("http://localhost:3000/demail/", ORG, CONTACT)).toBe(`http://localhost:3000/demail/unsubscribe/${token}`);
+    expect(oneClickUnsubscribeUrl("http://localhost:3000/demail/", ORG, CONTACT)).toBe(`http://localhost:3000/demail/api/unsubscribe/${token}`);
+  });
   test("a secret under 32 characters is refused", () => {
     process.env.UNSUBSCRIBE_SECRET = "short";
     expect(() => signUnsubscribe(ORG, CONTACT)).toThrow();
@@ -172,6 +188,5 @@ describe("own-reader marker", () => {
 describe("gaps: unsubscribe links", () => {
   test.todo("TestRoundTrip: the token carries an expiry; an expired token is rejected as expired (365 days)");
   test.todo("TestTicketsAreShortAndTellThemselvesApartFromSignedTokens: 22 character tickets, IsTicket false for a signed token");
-  test.todo("TestAnUnusableSignerMintsNothingAndNeverPanics: an empty base URL yields no link instead of a relative one");
   test.todo("the token key is derived with a purpose string (demail:unsubscribe-link:v1) so it cannot be replayed as another signed artifact");
 });

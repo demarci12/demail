@@ -29,10 +29,23 @@ export function verifyUnsubscribe(token: string): { orgId: string; contactId: st
   if (previous && Date.now() < previous.until && matchesMac(payload, given, previous.secret)) return { orgId, contactId };
   return null;
 }
+
+export function isUnsubscribeBaseUrl(baseUrl: string): boolean {
+  if (!/^https?:\/\/[^/]/i.test(baseUrl) || /[\s\p{Cc}\\?#]/u.test(baseUrl)) return false;
+  try {
+    const url = new URL(baseUrl);
+    return !!url.hostname && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
 export function unsubscribeUrl(baseUrl: string, orgId: string, contactId: string) {
+  if (!isUnsubscribeBaseUrl(baseUrl)) return "";
   return `${baseUrl.replace(/\/$/, "")}/unsubscribe/${signUnsubscribe(orgId, contactId)}`;
 }
 
 export function oneClickUnsubscribeUrl(baseUrl: string, orgId: string, contactId: string) {
+  if (!isUnsubscribeBaseUrl(baseUrl)) return "";
   return `${baseUrl.replace(/\/$/, "")}/api/unsubscribe/${signUnsubscribe(orgId, contactId)}`;
 }

@@ -6,7 +6,7 @@ import { contactData, escapeHtml, renderTemplate } from "@/lib/merge";
 import { randomUUID } from "node:crypto";
 import { linkifyPlain, pixelTag, rewriteLinks } from "@/lib/tracking/rewrite";
 import { clickUrl, openUrl } from "@/lib/tracking/token";
-import { oneClickUnsubscribeUrl, unsubscribeUrl } from "@/lib/unsubscribe";
+import { isUnsubscribeBaseUrl, oneClickUnsubscribeUrl, unsubscribeUrl } from "@/lib/unsubscribe";
 import { MailAuthError } from "@/lib/mail/credentials";
 import { sendThrough } from "@/lib/mail/send";
 import type { MailThread } from "@/lib/mail/types";
@@ -43,8 +43,9 @@ function htmlFromPlain(text: string, wrap: ((url: string) => string) | null) {
 }
 // One scheduler tick: claims a bounded batch of due enrollments and advances each by one step.
 export async function runSendTick(now = new Date()): Promise<TickResult> {
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? (process.env.NODE_ENV === "production" ? "" : publicEnv().NEXT_PUBLIC_APP_URL);
+  if (!isUnsubscribeBaseUrl(baseUrl)) throw new Error("Campaign sending requires a valid NEXT_PUBLIC_APP_URL for unsubscribe links");
   const env = serverEnv();
-  const baseUrl = publicEnv().NEXT_PUBLIC_APP_URL;
   const admin = createAdminClient();
   const result: TickResult = { claimed: 0, sent: 0, waited: 0, deferred: 0, stopped: 0, failed: 0, completed: 0, branched: 0 };
   let { data: claimed, error } = await admin.rpc("claim_send_batch", { batch: env.SEND_BATCH_SIZE });

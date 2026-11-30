@@ -85,6 +85,21 @@ describe("delivery status reports", () => {
     expect(parseDsnReport(body, subject, recipients).permanent).toBe(false);
   });
 
+  test("reads an inline remote reply on one line", () => {
+    const body = "SMTP error from remote mail server after RCPT TO: recipient; host mx.example.org: 552 5.2.2 Mailbox full";
+    expect(dsnReason(parseDsnReport(body, "Undeliverable", "user@example.org"))).toBe("552 5.2.2 Mailbox full");
+  });
+
+  test("continues after long malformed delimiter and remote-reply lines", () => {
+    const report = parseDsnReport(
+      `${"-".repeat(40_000)} malformed delimiter\n${"remote mail server ".repeat(2_500)} no reply\nSMTP error from remote server: 552 5.2.2 Mailbox full\n----- Original message -----\nMessage-ID: <id@example.org>`,
+      "Undeliverable",
+      "user@example.org",
+    );
+    expect(report.originalMessageId).toBe("id@example.org");
+    expect(dsnReason(report)).toBe("552 5.2.2 Mailbox full");
+  });
+
   test("collapses folded text and caps diagnostic and reason at 500 code points", () => {
     const body = `Status: 5.1.1\nDiagnostic-Code: smtp; 550 first\n\tsecond\x07 \u{1f642}${"🙂".repeat(900)}\nRemote-MTA: dns; example.org`;
     const report = parseDsnReport(body);

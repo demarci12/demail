@@ -1,7 +1,7 @@
 import { enhancedStatusIn } from "./dsn";
 
 const REASON_LIMIT = 500;
-const RETURNED_MESSAGE = /(?:-{2,}[ \t]*original message\b|original message headers\b|message\/rfc822\b)/i;
+const RETURNED_MESSAGE = /^[ \t]*(?:-{2,}[ \t]*original message\b|original message headers\b|message\/rfc822\b)/im;
 const TRANSIENT_NOTICE = /\b(?:delay|delayed|will retry|will be retried|temporar(?:y|ily)|still trying)\b/i;
 const FIELD_NAME = /^[a-z][a-z0-9-]*:/i;
 const REPLY_LINE = /^[ \t]*[45]\d{2}[ -]\S/u;
@@ -70,7 +70,13 @@ function quotedReply(notice: string): string {
   const lines = notice.split(/\r?\n/u);
   const start = lines.findIndex((line) => REPLY_LINE.test(line));
   if (start < 0) {
-    return boundReason(/remote (?:mail )?server[^\r\n]*?:[ \t]+([45]\d{2}[ -]\S[^\r\n]*)/iu.exec(notice)?.[1] ?? "");
+    for (const line of lines) {
+      const remote = line.search(/remote (?:mail )?server/iu);
+      if (remote < 0) continue;
+      const reply = /:[ \t]+([45]\d{2}[ -]\S.*)/u.exec(line.slice(remote));
+      if (reply) return boundReason(reply[1]);
+    }
+    return "";
   }
   const parts = [lines[start]];
   for (const line of lines.slice(start + 1)) {

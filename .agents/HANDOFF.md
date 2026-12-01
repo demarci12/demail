@@ -115,3 +115,8 @@ Tooling: `export PATH="$HOME/.local/npm-global/bin:$PATH"`; supabase CLI linked 
 - Integrated the sender-name fallback for new OAuth mailboxes (`3bcefc0ba`), the 300 KiB outgoing rendered-body limit and tests for protected MIME headers (`885950325`), diagnostic-only delivery-status parsing (`2456ca61b`), and the unsubscribe base guard with its development compatibility fix (`0bc260a8c`).
 - The combined suite passed 755 tests with 14 TODOs, plus typecheck and lint. The batch needs no migration or scheduler change. The unsubscribe format rollout is documented in `demail-next/docs/port-map/UNSUBSCRIBE_ROLLOUT.md`.
 - Deployed `0bc260a8c` to Vercel production (`dpl_2MLGcUX5xNrwz74miac6KEtkLS1t`). Public OpenAPI responded, and the send scheduler rejected an unauthenticated request.
+
+## Second TODO batch
+
+- Added dual-format unsubscribe readers and opt-in purpose-signed links with a 365-day expiry. Legacy issuance is the default. The sender checks its issuance setting before claiming work. Gmail, Microsoft and IMAP now supply bounded failed-recipient metadata for already matched bounce diagnostics.
+- Deployed `777a8e4d9` to Vercel production (`dpl_6zE9TxbqnfuHVetThU74XJy6AzJY`). Typecheck, lint and Vitest passed (773 passed, 12 TODOs). Live OpenAPI and send-scheduler authentication checks passed. No database or scheduler update was needed.

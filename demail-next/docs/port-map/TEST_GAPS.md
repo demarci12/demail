@@ -14,7 +14,7 @@ Two tiny bugs were fixed while porting, both in pure functions: `open` in `src/l
 | TestThreadJudgmentReject | Judge thresholds 0.60, 0.80, naturalness < 1, confidence < 0.70 | `src/lib/warmup/` judge (not built) | warmup-wording-library |
 | invalid_filter_tag | A user-chosen filter tag that fails the wording check is refused | warmup settings action | warmup-wording-library |
 | TestTicketsAreShortAndTellThemselvesApartFromSignedTokens | 22 character tickets, `IsTicket` false for a signed token | `src/lib/unsubscribe.ts` | tokens |
-| Delivery report provider metadata | Supply the parsed report with provider `X-Failed-Recipients` metadata and keep diagnostics bounded and private | `src/lib/sync` | dsn-report |
+| Delivery report provider MIME parts | Parse provider-native delivery-status MIME parts for recipient-aware diagnostics when adapters expose them | `src/lib/sync` | dsn-report |
 | bounceclass TestAddressIsFine, TestNamesAddress | Only a confident recipient_invalid may suppress an address | `src/lib/deliverability/bounce-class.ts` | inbound-classify |
 | Click burst rule (event_tracking.go) | Clicks from one source on several links inside the burst window are machine clicks | `src/lib/tracking/record.ts` | inbound-classify |
 | displayname Kind bounds at remaining entry points | Apply the shared bounds and Unicode rules to any remaining name writes that need them | Name creation and update paths | display-name |

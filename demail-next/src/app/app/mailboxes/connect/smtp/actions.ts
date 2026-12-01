@@ -18,8 +18,9 @@ export async function submitSmtp(_prev: SmtpFormState, f: FormData): Promise<Smt
   if (!mailEnv().MAILBOX_ENCRYPTION_KEY) return { error: "MAILBOX_ENCRYPTION_KEY is not set on this instance, so passwords cannot be stored." };
   const email = str(f, "email").trim().toLowerCase();
   if (!EMAIL_PATTERN.test(email)) return { error: "Enter a valid email address." };
-  const fromName = cleanText(f.get("from_name"), 100);
-  if (fromName && !hasSafeNameContent(fromName)) return { error: "That sender name is not allowed." };
+  const rawName = f.get("from_name") ?? "";
+  if (typeof rawName !== "string" || !hasSafeNameContent(rawName.normalize("NFC"))) return { error: "That sender name is not allowed." };
+  const fromName = cleanText(rawName, 100);
   const smtpUser = str(f, "smtp_username") || email;
   const smtpPass = str(f, "smtp_password");
   const useImap = f.get("imap_enabled") === "on";

@@ -13,7 +13,7 @@ import { newFilterTag } from "@/lib/warmup/tag";
 import { recordAudit } from "@/lib/audit";
 const schema = z.object({
   email: z.string().trim().toLowerCase().regex(EMAIL_PATTERN).max(320),
-  from_name: z.string().trim().max(200),
+  from_name: z.string(),
   daily_limit: z.coerce.number().int().min(1).max(5000),
   min_gap_seconds: z.coerce.number().int().min(0).max(86400),
   status: z.enum(["active", "paused", "disconnected"]),
@@ -30,7 +30,11 @@ export async function addMailbox(formData: FormData) {
     status: formData.get("status"),
   });
   if (!parsed.success) return fail("Check the email address, daily limit and minimum gap.");
-  const { error } = await supabase.from("mailboxes").insert({ ...parsed.data, organization_id: org.id });
+  const senderName = parsed.data.from_name.normalize("NFC");
+  if (!hasSafeNameContent(senderName) || senderName.trim().length > 200) {
+    return fail("Use a sender name of up to 200 characters without links, addresses or markup.");
+  }
+  const { error } = await supabase.from("mailboxes").insert({ ...parsed.data, from_name: senderName.trim(), organization_id: org.id });
   if (error) return fail(error.code === "23505" ? "That sender already exists." : "Could not add the sender.");
   await recordAudit({ orgId: org.id, actor: user.id, action: "mailbox.added", targetType: "mailbox", metadata: { email: parsed.data.email } });
   revalidatePath("/app/mailboxes");
@@ -143,8 +147,9 @@ const linkSchema = z.object({ days: intIn(1, 30, 7), max_uses: intIn(1, 50, 1) }
 export async function createConnectLink(_prev: ConnectLinkState, formData: FormData): Promise<ConnectLinkState> {
   const { supabase, org, canManage } = await getOrgContext();
   if (!canManage) return { error: "Only owners and admins can create connect links." };
-  const label = cleanText(formData.get("label"), 80);
-  if (label && !hasSafeNameContent(label)) return { error: "A label cannot contain links, addresses or markup." };
+  const rawLabel = formData.get("label") ?? "";
+  if (typeof rawLabel !== "string" || !hasSafeNameContent(rawLabel.normalize("NFC"))) return { error: "A label cannot contain links, addresses or markup." };
+  const label = cleanText(rawLabel, 80);
   const parsed = linkSchema.safeParse({ days: formData.get("days"), max_uses: formData.get("max_uses") });
   if (!parsed.success) return { error: "A link is valid for 1 to 30 days and connects 1 to 50 mailboxes." };
   const { data, error } = await supabase.rpc("create_connect_link", { p_org: org.id, p_label: label, p_days: parsed.data.days, p_max_uses: parsed.data.max_uses });

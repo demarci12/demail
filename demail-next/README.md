@@ -169,6 +169,8 @@ New OAuth mailboxes use the provider's display name when it passes the name chec
 
 ### SMTP and IMAP mailboxes
 
+Sender names for Resend identities and SMTP connections are optional, as are mailbox connect-link labels. Use plain text without links, addresses, markup or invisible control characters.
+
 Connect any provider at Mailboxes, Connect SMTP and IMAP. Presets fill Zoho, Yahoo, Fastmail and iCloud. Choose SSL/TLS or STARTTLS (plain text is not offered, certificates are always verified). Usernames and passwords are sealed with `MAILBOX_ENCRYPTION_KEY` like OAuth tokens; hosts and ports are stored readable in `mailbox_servers`. Saving signs in to both servers first and stores nothing if either refuses. Server addresses that are private, loopback, link-local or local names are refused, and the address is resolved again and pinned at every connection.
 
 - **Sending.** The send tick uses nodemailer with the same MIME, threading and unsubscribe headers as Gmail and Microsoft, and the same caps, ramp and health bands. A refused sign-in disconnects the mailbox.

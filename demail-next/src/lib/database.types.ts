@@ -2421,6 +2421,7 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      warmup_placement_signals: { Args: { p_org: string; p_now: string; p_mailbox_ids: string[] }; Returns: { mailbox_id: string; frozen_ms: number; latest_at: string | null }[] };
       accept_invitation: { Args: { token: string }; Returns: string };
       claim_due_enrollments: {
         Args: { batch: number };

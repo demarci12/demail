@@ -738,6 +738,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "dl.warmup": "Bemelegítés",
   "dl.warmupText": "A bemelegítés hétköznapi beszélgetéseket küld az Ön saját Google- és Microsoft-postafiókjai között. Az alábbi számok azt írják le, mi történt ezekkel a levelekkel. Nem ígérnek semmit a beérkező levelek közé kerülésről vagy a feladói hírnévről. A spam aránya legalább 10 ellenőrzött üzenetnél jelenik meg.",
   "dl.target": "Mai cél",
+  "dl.warmupHold": "Felfutás szünetel eddig: {date}",
   "dl.sentToday": "Ma elküldve",
   "dl.replies7": "Válaszok (7 nap)",
   "dl.spam7": "Spamba került (7 nap)",

@@ -4,7 +4,8 @@ import { Alert, Card, PageHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { localDayStart } from "@/lib/send/schedule";
-import { dailyTarget, type Band } from "@/lib/warmup/plan";
+import { dailyTarget, placementFreezeUntil, type Band } from "@/lib/warmup/plan";
+import { readPlacementSignals } from "@/lib/warmup/placement-signals";
 import { getT } from "@/lib/i18n/server";
 import { tLabel } from "@/lib/i18n";
 import { addDomain, checkDomainNow, removeDomain, resumeDnsblDomain, setDnsblAutoPause } from "./actions";
@@ -70,23 +71,25 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
   }
   const listedDomains = [...byDomain].filter(([, v]) => v.rows.some((r) => r.status === "listed"));
   const healthById = new Map((health ?? []).map((h) => [h.mailbox_id, h]));
-  const warmRows = (mailboxes ?? [])
-    .filter((m) => m.warmup_enabled)
-    .map((m) => {
-      const h = healthById.get(m.id);
-      const dayStart = localDayStart(now, m.timezone).getTime();
-      const mine = (warm ?? []).filter((w) => w.sender_mailbox_id === m.id);
-      const checked = mine.filter((w) => w.placement === "inbox" || w.placement === "spam" || w.placement === "other");
-      return {
-        id: m.id,
-        email: m.email,
-        target: dailyTarget(m.warmup_started_at, now, m.timezone, (h?.band ?? "healthy") as Band, h?.band_changed_at),
-        sent: mine.filter((w) => new Date(w.sent_at).getTime() >= dayStart).length,
-        replies: mine.filter((w) => w.turn > 1).length,
-        checked: checked.length,
-        spam: checked.filter((w) => w.placement === "spam").length,
-      };
-    });
+  const warming = (mailboxes ?? []).filter((m) => m.warmup_enabled);
+  const signals = await readPlacementSignals(supabase, org.id, warming.map((m) => m.id), now);
+  const warmRows = warming.map((m) => {
+    const h = healthById.get(m.id);
+    const placement = signals.get(m.id);
+    const dayStart = localDayStart(now, m.timezone).getTime();
+    const mine = (warm ?? []).filter((w) => w.sender_mailbox_id === m.id);
+    const checked = mine.filter((w) => w.placement === "inbox" || w.placement === "spam" || w.placement === "other");
+    return {
+      id: m.id,
+      email: m.email,
+      target: dailyTarget(m.warmup_started_at, now, m.timezone, (h?.band ?? "healthy") as Band, h?.band_changed_at, placement),
+      frozenUntil: placementFreezeUntil(placement, now),
+      sent: mine.filter((w) => new Date(w.sent_at).getTime() >= dayStart).length,
+      replies: mine.filter((w) => w.turn > 1).length,
+      checked: checked.length,
+      spam: checked.filter((w) => w.placement === "spam").length,
+    };
+  });
   const lastChange = new Map<string, string>();
   for (const e of events ?? []) if (!lastChange.has(e.mailbox_id)) lastChange.set(e.mailbox_id, e.created_at);
   return (
@@ -166,7 +169,10 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
             {warmRows.map((w) => (
               <tr key={w.id} className="border-b border-slate-100 last:border-0">
                 <td className="p-3">{w.email}</td>
-                <td className="p-3">{w.target}</td>
+                <td className="p-3">
+                  {w.target}
+                  {w.frozenUntil && <span className="block text-xs text-slate-500">{t("dl.warmupHold", { date: w.frozenUntil.toLocaleString() })}</span>}
+                </td>
                 <td className="p-3">{w.sent}</td>
                 <td className="p-3">{w.replies}</td>
                 <td className="p-3">{w.checked >= 10 ? t("dl.spamPct", { pct: Math.round((w.spam / w.checked) * 100), n: w.checked }) : t("dl.spamOf", { spam: w.spam, n: w.checked })}</td>

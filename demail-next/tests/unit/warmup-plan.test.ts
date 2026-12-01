@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { dailyTarget, inWorkday, intoWorkday, MIN_GAP_MS, WARMUP_START_SHARE } from "@/lib/warmup/plan";
+import { applyPlacementCut, dailyTarget, inWorkday, intoWorkday, MIN_GAP_MS, placementFreezeUntil, WARMUP_START_SHARE } from "@/lib/warmup/plan";
 
 const at = (s: string) => new Date(s);
 const START = "2026-03-02T08:00:00Z";
@@ -64,13 +64,25 @@ describe("warmup workday", () => {
   });
 });
 
-// Go warmupramp cases demail-next does not implement; see docs/port-map/TEST_GAPS.md.
+describe("placement adjustment", () => {
+  test("a healthy mailbox cuts its target for 48 hours while the hold lasts 72 hours", () => {
+    const latest_at = day(10).toISOString();
+    const recent = { latest_at, frozen_ms: 86_400_000 };
+    expect(dailyTarget(START, day(11), "UTC", "healthy", null, recent)).toBe(15);
+    expect(dailyTarget(START, day(11), "UTC", "watch", null, recent)).toBe(20);
+    expect(dailyTarget(START, day(11), "UTC", "throttled", null, recent)).toBe(10);
+    expect(dailyTarget(START, day(12), "UTC", "healthy", null, { ...recent, frozen_ms: 2 * 86_400_000 })).toBe(15);
+    expect(dailyTarget(START, day(12.5), "UTC", "healthy", null, { ...recent, frozen_ms: 2.5 * 86_400_000 })).toBe(20);
+    expect(placementFreezeUntil(recent, day(12.5))).toEqual(day(13));
+    expect(placementFreezeUntil(recent, day(13))).toBeNull();
+  });
+
+  test("rounds the cut to a whole message and retains a positive heartbeat", () => {
+    expect([0, 1, 2, 20].map(applyPlacementCut)).toEqual([0, 1, 2, 15]);
+  });
+});
+
 describe("gaps: warmup volume policy", () => {
-  test.todo("TestDays: a placement on day 5 freezes the ramp for 72 hours (day 6 reads 5, day 7.9 still 5)");
-  test.todo("TestDays: a day 5 placement read at day 15 gives 12 (three days behind)");
-  test.todo("TestDays: overlapping freezes count once (day 5 and 5.04, read at 20, gives 16); separated freezes each cost a window (2 and 10 gives 14)");
   test.todo("TestTargetClampsToBaseCeilingAndCampaignCap: a mailbox backing a live campaign is capped at 5 and a mailbox not warming gets 5");
-  test.todo("TestSoftAdjustCutsOnAnyPlacement: a healthy mailbox with a placement in the last 48 h is cut by 25%, Apply(20, 0.75) = 15, Apply(1, 0.75) = 1");
   test.todo("TestColdCeilingClimbsAndClamps: cold ceiling is 5 + min(confirmed human replies, clean days x 5), clamped to the mailbox cap (day 2 with 100 replies gives 15, day 90 with no replies gives 5, a cap of 12 binds)");
-  test.todo("TestApplyKeepsAHeartbeat: final volume is never below 1 when positive");
 });

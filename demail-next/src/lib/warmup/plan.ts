@@ -5,14 +5,31 @@ const WEEKDAYS = 0b0111110;
 const NOON = 12 * 60;
 const ONE = 13 * 60;
 export type Band = "healthy" | "watch" | "throttled" | "paused";
+export type PlacementSignal = { frozen_ms: number; latest_at: string | null };
 type Workday = { timezone: string; warmup_start: string; warmup_end: string };
-// Daily send target: 10, +1 a day, ceiling 40. Throttled halves it and holds the ramp where it was when the band changed.
-export function dailyTarget(startedAt: string | null, now: Date, timezone: string, band: Band, bandChangedAt?: string | null): number {
-  const ref = band === "throttled" && bandChangedAt ? new Date(Math.min(now.getTime(), new Date(bandChangedAt).getTime())) : now;
+const SOFT_SIGNAL_MS = 48 * 3_600_000;
+const HOLD_MS = 72 * 3_600_000;
+
+export function placementFreezeUntil(signal: PlacementSignal | undefined, now: Date): Date | null {
+  if (!signal?.latest_at) return null;
+  const until = new Date(Date.parse(signal.latest_at) + HOLD_MS);
+  return until > now ? until : null;
+}
+
+export function applyPlacementCut(target: number): number {
+  return target > 0 ? Math.max(1, Math.round(target * 0.75)) : target;
+}
+
+// Compute the daily target from the mailbox's local calendar and elapsed placement holds.
+export function dailyTarget(startedAt: string | null, now: Date, timezone: string, band: Band, bandChangedAt?: string | null, placement?: PlacementSignal): number {
+  const bandRef = band === "throttled" && bandChangedAt ? Math.min(now.getTime(), Date.parse(bandChangedAt)) : now.getTime();
+  const ref = new Date(bandRef - (placement?.frozen_ms ?? 0));
   const from = startedAt ? localDayStart(new Date(startedAt), timezone).getTime() : localDayStart(now, timezone).getTime();
   const days = Math.max(0, Math.round((localDayStart(ref, timezone).getTime() - from) / 86_400_000));
   const base = Math.min(40, 10 + days);
-  return band === "throttled" ? Math.max(1, Math.floor(base / 2)) : base;
+  if (band === "throttled") return Math.max(1, Math.floor(base / 2));
+  const latest = placement?.latest_at;
+  return band === "healthy" && latest && Date.parse(latest) >= now.getTime() - SOFT_SIGNAL_MS ? applyPlacementCut(base) : base;
 }
 function fmt(minutes: number) {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;

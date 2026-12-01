@@ -10,7 +10,8 @@ import type { MailThread, OutgoingMail } from "@/lib/mail/types";
 import { localDayStart } from "@/lib/send/schedule";
 import { findThread, pickThread, render } from "./library";
 import { findInRecipient, rescueFromSpam } from "./placement";
-import { MIN_GAP_MS, dailyTarget, inWorkday, intoWorkday, type Band } from "./plan";
+import { readPlacementSignals } from "./placement-signals";
+import { MIN_GAP_MS, WARMUP_START_SHARE, dailyTarget, inWorkday, intoWorkday, type Band } from "./plan";
 import { validateWarmupWording } from "./wording";
 type Admin = SupabaseClient<Database>;
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
@@ -66,7 +67,7 @@ async function bandOf(ctx: Ctx, id: string, orgId: string) {
 }
 const eligible = (m: Mailbox) => m.status === "active" && m.warmup_enabled && PROVIDERS.includes(m.provider);
 // Shared guards for 'start' and 'reply': enabled, band, workday, daily target and minimum gap. Null means go ahead.
-async function guard(ctx: Ctx, m: Mailbox, now: Date, kind: "start" | "reply"): Promise<Result | null> {
+async function guard(ctx: Ctx, m: Mailbox, now: Date, kind: "start" | "reply", startSlot?: number | null): Promise<Result | null> {
   if (!eligible(m)) return skip("Warmup is off for this mailbox");
   const { band, changedAt } = await bandOf(ctx, m.id, m.organization_id);
   if (band === "paused") return skip("Mailbox is paused by its health band");
@@ -74,13 +75,21 @@ async function guard(ctx: Ctx, m: Mailbox, now: Date, kind: "start" | "reply"): 
     const next = intoWorkday(now, m);
     return next ? { kind: "defer", at: after(next, rand(0, 10 * 60_000)) } : skip("No workday configured");
   }
-  const { count } = await ctx.admin
-    .from("warmup_messages")
-    .select("id", { count: "exact", head: true })
-    .eq("sender_mailbox_id", m.id)
-    .eq("organization_id", m.organization_id)
-    .gte("sent_at", localDayStart(now, m.timezone).toISOString());
-  if ((count ?? 0) >= dailyTarget(m.warmup_started_at, now, m.timezone, band, changedAt)) {
+  const [{ count }, signals] = await Promise.all([
+    ctx.admin
+      .from("warmup_messages")
+      .select("id", { count: "exact", head: true })
+      .eq("sender_mailbox_id", m.id)
+      .eq("organization_id", m.organization_id)
+      .gte("sent_at", localDayStart(now, m.timezone).toISOString()),
+    readPlacementSignals(ctx.admin, m.organization_id, [m.id], now),
+  ]);
+  const placement = signals.get(m.id);
+  const target = dailyTarget(m.warmup_started_at, now, m.timezone, band, changedAt, placement);
+  if (placement?.latest_at && startSlot != null && startSlot > Math.round(target * WARMUP_START_SHARE)) {
+    return skip("Daily warmup start share reached");
+  }
+  if ((count ?? 0) >= target) {
     if (kind === "start") return skip("Daily warmup target reached");
     const next = intoWorkday(after(localDayStart(now, m.timezone), 25 * 3_600_000), m);
     return next ? { kind: "defer", at: after(next, rand(0, 10 * 60_000)) } : skip("No workday configured");
@@ -116,7 +125,7 @@ async function doStart(ctx: Ctx, job: Job, now: Date): Promise<Result> {
   const { admin } = ctx;
   const mb = await mailboxOf(ctx, job.mailbox_id, job.organization_id);
   if (!mb) return skip("Mailbox no longer exists");
-  const blocked = await guard(ctx, mb, now, "start");
+  const blocked = await guard(ctx, mb, now, "start", job.slot);
   if (blocked) return blocked;
   const { data: others } = await admin
     .from("mailboxes")

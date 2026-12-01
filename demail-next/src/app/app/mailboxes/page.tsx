@@ -8,6 +8,7 @@ import { Field, Input, Select } from "@/components/ui/input";
 import { localDayStart } from "@/lib/send/schedule";
 import { rampLimit } from "@/lib/send/ramp";
 import { dailyTarget, type Band } from "@/lib/warmup/plan";
+import { readPlacementSignals } from "@/lib/warmup/placement-signals";
 import { addMailbox, deleteMailbox, revokeConnectLink, setMailboxStatus, setRamp, setWarmup, setWarmupFilterTag, setWarmupWindow } from "./actions";
 import { ConnectLinkForm } from "./connect-link-form";
 import { getT } from "@/lib/i18n/server";
@@ -26,7 +27,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
   const { data: mailboxes } = await supabase.from("mailboxes").select("*").eq("organization_id", org.id).order("email");
   const warmable = (mailboxes ?? []).filter((m) => m.provider !== "resend");
   const now = new Date();
-  const [{ data: health }, { data: recent }] = await Promise.all([
+  const [{ data: health }, { data: recent }, signals] = await Promise.all([
     supabase.from("mailbox_health").select("mailbox_id, band, band_changed_at").eq("organization_id", org.id),
     warmable.length === 0
       ? Promise.resolve({ data: [] as { sender_mailbox_id: string; sent_at: string }[] })
@@ -36,6 +37,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
           .eq("organization_id", org.id)
           .gte("sent_at", new Date(now.getTime() - 36 * 3_600_000).toISOString())
           .limit(2000),
+    readPlacementSignals(supabase, org.id, warmable.filter((m) => m.warmup_enabled).map((m) => m.id), now),
   ]);
   const healthById = new Map((health ?? []).map((h) => [h.mailbox_id, h]));
   const showLinks = canManage && (providers.google || providers.microsoft);
@@ -137,7 +139,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                       <span className={`rounded-full px-2 py-0.5 font-medium ${BAND_STYLE[band]}`}>{tLabel(t, "hb", band)}</span>
                       <span>{m.warmup_enabled ? t("mb.warmupOn") : t("mb.warmupOff")}</span>
                       {m.warmup_enabled && (
-                        <span>{t("mb.today", { sent: sentToday, target: dailyTarget(m.warmup_started_at, now, m.timezone, band, h?.band_changed_at) })}</span>
+                        <span>{t("mb.today", { sent: sentToday, target: dailyTarget(m.warmup_started_at, now, m.timezone, band, h?.band_changed_at, signals.get(m.id)) })}</span>
                       )}
                       {canManage && (
                         <>

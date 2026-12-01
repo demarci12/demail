@@ -737,6 +737,7 @@ export const en = {
   "dl.warmup": "Warmup",
   "dl.warmupText": "Warmup sends ordinary conversations between your own Google and Microsoft mailboxes. The figures below describe what happened to that mail. They promise nothing about inbox placement or sender reputation. Spam share needs at least 10 checked messages.",
   "dl.target": "Target today",
+  "dl.warmupHold": "Ramp held until {date}",
   "dl.sentToday": "Sent today",
   "dl.replies7": "Replies (7d)",
   "dl.spam7": "Landed in spam (7d)",

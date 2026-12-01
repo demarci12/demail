@@ -120,3 +120,10 @@ Tooling: `export PATH="$HOME/.local/npm-global/bin:$PATH"`; supabase CLI linked 
 
 - Added dual-format unsubscribe readers and opt-in purpose-signed links with a 365-day expiry. Legacy issuance is the default. The sender checks its issuance setting before claiming work. Gmail, Microsoft and IMAP now supply bounded failed-recipient metadata for already matched bounce diagnostics.
 - Deployed `777a8e4d9` to Vercel production (`dpl_6zE9TxbqnfuHVetThU74XJy6AzJY`). Typecheck, lint and Vitest passed (773 passed, 12 TODOs). Live OpenAPI and send-scheduler authentication checks passed. No database or scheduler update was needed.
+
+## Resume here after the session switch
+
+- Production is at `777a8e4d9`. Local `main` adds reviewed warmup placement pacing (`b4923ca97`) and migration `20260101004900_warmup_placement_ramp.sql`. The worker passed 766 tests, typecheck and lint on its branch. Run the combined checks on `main` before release. Migration 004900 has not been applied to production. Check production warmup table size and lock footprint before applying it.
+- Short unsubscribe tickets are committed on `codex/todo-unsubscribe-tickets` at `86a150e63`. Migration 005000 and the scheduler changes are local. The slice needs independent review before integration. Keep legacy issuance by default and follow the documented rollback floor before enabling tickets.
+- Click-burst database staging is committed on `codex/todo-click-burst` at `a9129efb2`. Migration 005100 is local, with no production writer or scheduler enabled. Review it before integration and follow `CLICK_BURST_ROLLOUT.md` to handle campaign branches and website attribution before activating classification.
+- Finish the remaining warmup and tracking cases from `demail-next/docs/port-map/TEST_GAPS.md` and the executable TODOs under `demail-next/tests/`. Keep at most three workers in separate worktrees and review each patch before integration. No worker was left running at the switch.

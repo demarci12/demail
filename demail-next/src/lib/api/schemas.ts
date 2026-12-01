@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { contactPersonName } from "@/lib/contact-name";
 import { campaignSettingsFields, campaignWindowError, orderedCampaignWindow } from "@/lib/campaign-settings";
 
 const text = (max: number) => z.string().trim().max(max);
@@ -6,8 +7,8 @@ const email = z.string().trim().toLowerCase().email().max(320);
 
 export const contactCreate = z.object({
   email,
-  first_name: text(100).nullish(),
-  last_name: text(100).nullish(),
+  first_name: contactPersonName,
+  last_name: contactPersonName,
   company: text(200).nullish(),
   phone: text(50).nullish(),
   custom_fields: z.record(z.string().max(60), z.union([z.string().max(1000), z.number(), z.boolean(), z.null()])).refine((o) => Object.keys(o).length <= 50, "at most 50 custom fields").optional(),

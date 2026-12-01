@@ -16,7 +16,7 @@ async function handle(request: NextRequest, ctx: { params: Promise<{ token: stri
   }
   if (target.protocol !== "http:" && target.protocol !== "https:") return new NextResponse(null, { status: 404 });
   const verdict = await recordHit(request, verified.messageId, "click", target.toString());
-  const location = verdict?.counted ? await addVisitMatch(verified.messageId, target) : target;
+  const location = verdict?.counted ? await addVisitMatch(verified.messageId, target, verdict.pendingClick) : target;
   return new NextResponse(null, { status: 302, headers: { Location: location.toString(), "Cache-Control": "no-store, max-age=0" } });
 }
 export const GET = handle;

@@ -23,7 +23,7 @@ test("stops before claiming campaign enrollments when the unsubscribe format is 
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://example.test");
   vi.stubEnv("UNSUBSCRIBE_TOKEN_FORMAT", "invalid-mode");
-  await expect(runSendTick()).rejects.toThrow("UNSUBSCRIBE_TOKEN_FORMAT must be legacy or v2");
+  await expect(runSendTick()).rejects.toThrow("UNSUBSCRIBE_TOKEN_FORMAT must be legacy, v2 or ticket");
   expect(createAdminClient).not.toHaveBeenCalled();
 });
 

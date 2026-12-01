@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getOrgContext } from "@/lib/org";
-import { FIELD_TYPES, MAPS_TO, cleanText, normalizeRedirectUrl, parseFields, type FieldType, type FormField, type MapsTo } from "@/lib/input";
+import { FIELD_TYPES, MAPS_TO, cleanText, normalizeRedirectUrl, parseFields, validateDisplayName, type FieldType, type FormField, type MapsTo } from "@/lib/input";
 const LIST = "/app/forms";
 const uuid = z.string().uuid();
 const FIELD_RULES =
@@ -16,7 +16,7 @@ function back(id: string, key: "error" | "msg", message: string): never {
 async function loadForm(id: string) {
   if (!uuid.safeParse(id).success) redirect(LIST);
   const ctx = await getOrgContext();
-  const { data: form } = await ctx.supabase.from("forms").select("id, fields").eq("id", id).eq("organization_id", ctx.org.id).maybeSingle();
+  const { data: form } = await ctx.supabase.from("forms").select("id, fields, title").eq("id", id).eq("organization_id", ctx.org.id).maybeSingle();
   if (!form) redirect(LIST);
   return { ...ctx, form };
 }
@@ -68,9 +68,10 @@ export async function createForm(formData: FormData) {
 }
 
 export async function saveForm(id: string, formData: FormData) {
-  const { supabase, org } = await loadForm(id);
+  const { supabase, org, form } = await loadForm(id);
   const name = cleanText(formData.get("name"), 100);
-  const title = cleanText(formData.get("title"), 200);
+  const rawTitle = formData.get("title");
+  const title = rawTitle === form.title ? form.title : validateDisplayName(rawTitle, "heading", true);
   const intro = cleanText(formData.get("intro"), 2000, true);
   const submit_label = cleanText(formData.get("submit_label"), 40);
   const success_message = cleanText(formData.get("success_message"), 500, true);
@@ -85,6 +86,7 @@ export async function saveForm(id: string, formData: FormData) {
   const rawRedirect = cleanText(formData.get("redirect_url"), 1000);
   const redirect_url = rawRedirect ? normalizeRedirectUrl(rawRedirect) : null;
   if (!name) return back(id, "error", "Give the form a name of 1 to 100 characters.");
+  if (title === null) return back(id, "error", "Use a plain-text title of up to 60 characters.");
   if (!submit_label) return back(id, "error", "The button text needs 1 to 40 characters.");
   if (!success_message) return back(id, "error", "The success message needs 1 to 500 characters.");
   if (!/^#[0-9a-f]{6}$/.test(accent_color)) return back(id, "error", "Pick an accent color like #0284c7.");

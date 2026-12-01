@@ -7,8 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { localDayStart } from "@/lib/send/schedule";
 import { rampLimit } from "@/lib/send/ramp";
+import { readColdCeilings } from "@/lib/send/cold-feedback";
 import { dailyTarget, type Band } from "@/lib/warmup/plan";
 import { readPlacementSignals } from "@/lib/warmup/placement-signals";
+import { readActiveCampaignMailboxes } from "@/lib/warmup/campaign-mailboxes";
+import { MAX_FILTER_TAG_LENGTH } from "@/lib/warmup/tag";
 import { addMailbox, deleteMailbox, revokeConnectLink, setMailboxStatus, setRamp, setWarmup, setWarmupFilterTag, setWarmupWindow } from "./actions";
 import { ConnectLinkForm } from "./connect-link-form";
 import { getT } from "@/lib/i18n/server";
@@ -25,9 +28,10 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
   const providers = oauthProviders();
   const { supabase, org, canManage } = await getOrgContext();
   const { data: mailboxes } = await supabase.from("mailboxes").select("*").eq("organization_id", org.id).order("email");
-  const warmable = (mailboxes ?? []).filter((m) => m.provider !== "resend");
+  const warmable = (mailboxes ?? []).filter((m) => m.provider === "google" || m.provider === "microsoft");
   const now = new Date();
-  const [{ data: health }, { data: recent }, signals] = await Promise.all([
+  const warmupIds = warmable.filter((m) => m.warmup_enabled).map((m) => m.id);
+  const [{ data: health }, { data: recent }, signals, campaignMailboxes, coldCeilings] = await Promise.all([
     supabase.from("mailbox_health").select("mailbox_id, band, band_changed_at").eq("organization_id", org.id),
     warmable.length === 0
       ? Promise.resolve({ data: [] as { sender_mailbox_id: string; sent_at: string }[] })
@@ -37,7 +41,9 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
           .eq("organization_id", org.id)
           .gte("sent_at", new Date(now.getTime() - 36 * 3_600_000).toISOString())
           .limit(2000),
-    readPlacementSignals(supabase, org.id, warmable.filter((m) => m.warmup_enabled).map((m) => m.id), now),
+    readPlacementSignals(supabase, org.id, warmupIds, now),
+    readActiveCampaignMailboxes(supabase, org.id, warmupIds),
+    readColdCeilings(supabase, org.id, warmable, now),
   ]);
   const healthById = new Map((health ?? []).map((h) => [h.mailbox_id, h]));
   const showLinks = canManage && (providers.google || providers.microsoft);
@@ -132,14 +138,14 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                   )}
                 </td>
               </tr>
-              {m.provider !== "resend" && (
+              {(m.provider === "google" || m.provider === "microsoft") && (
                 <tr className="border-b border-slate-100 last:border-0">
                   <td colSpan={7} className="flex flex-col gap-2 px-3 pb-3 text-xs text-slate-600">
                     <div className="flex flex-wrap items-center gap-3">
                       <span className={`rounded-full px-2 py-0.5 font-medium ${BAND_STYLE[band]}`}>{tLabel(t, "hb", band)}</span>
                       <span>{m.warmup_enabled ? t("mb.warmupOn") : t("mb.warmupOff")}</span>
                       {m.warmup_enabled && (
-                        <span>{t("mb.today", { sent: sentToday, target: dailyTarget(m.warmup_started_at, now, m.timezone, band, h?.band_changed_at, signals.get(m.id)) })}</span>
+                        <span>{t("mb.today", { sent: sentToday, target: dailyTarget(m.warmup_started_at, now, m.timezone, band, h?.band_changed_at, signals.get(m.id), campaignMailboxes.has(m.id)) })}</span>
                       )}
                       {canManage && (
                         <>
@@ -172,6 +178,14 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                         </Button>
                       </form>
                     )}
+                    {canManage && (
+                      <form action={setWarmupFilterTag.bind(null, m.id, true)} className="flex flex-wrap items-end gap-2">
+                        <Field label={t("mb.customTag")}>
+                          <Input name="warmup_filter_tag" defaultValue={m.warmup_filter_tag ?? ""} minLength={6} maxLength={MAX_FILTER_TAG_LENGTH} required />
+                        </Field>
+                        <Button type="submit" variant="secondary">{t("mb.saveTag")}</Button>
+                      </form>
+                    )}
                     {m.warmup_filter_tag_enabled && m.warmup_filter_tag && (
                       <div className="flex flex-col gap-1">
                         <div>
@@ -186,8 +200,9 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
               <tr className="border-b border-slate-100 last:border-0">
                 <td colSpan={7} className="flex flex-col gap-2 px-3 pb-3 text-xs text-slate-600">
                   <div>
-                    {m.ramp_enabled ? t("mb.rampOn", { now: rampLimit({ enabled: true, start: m.ramp_start, step: m.ramp_step, startedAt: m.ramp_started_at }, m.daily_limit, now), max: m.daily_limit }) : t("mb.rampOff")}
+                    {m.ramp_enabled ? t("mb.rampOn", { now: rampLimit({ enabled: true, start: m.ramp_start, step: m.ramp_step, startedAt: m.ramp_started_at }, coldCeilings.get(m.id) ?? m.daily_limit, now), max: m.daily_limit }) : t("mb.rampOff")}
                   </div>
+                  {coldCeilings.has(m.id) && <div>{t("mb.coldCeiling", { cap: coldCeilings.get(m.id)! })}</div>}
                   {canManage && (
                     <form action={setRamp.bind(null, m.id)} className="flex flex-wrap items-end gap-2">
                       <label className="flex items-center gap-1 pb-2">

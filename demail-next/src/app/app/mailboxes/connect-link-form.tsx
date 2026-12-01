@@ -12,7 +12,7 @@ export function ConnectLinkForm() {
     <form action={action} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end gap-2">
         <Field label={t("contacts.label")}>
-          <Input name="label" maxLength={80} placeholder={t("mb.clientName")} />
+          <Input name="label" placeholder={t("mb.clientName")} />
         </Field>
         <Field label={t("mb.validDays")}>
           <Input name="days" type="number" min={1} max={30} defaultValue={7} required />

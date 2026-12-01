@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { MailAuthError, getAccessToken } from "@/lib/mail/credentials";
 import { parseAddress } from "@/lib/mail/mime";
-import { SyncError, collectInboundHeaders, normalizeFailedRecipient, splitReferences, stripHtml, truncate, type Inbound, type SyncMailbox, type SyncResult } from "./types";
+import { MAX_DELIVERY_STATUS_BYTES, SyncError, collectInboundHeaders, normalizeFailedRecipient, splitReferences, stripHtml, truncate, type Inbound, type SyncMailbox, type SyncResult } from "./types";
 
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
 const TIMEOUT_MS = 20_000;
@@ -22,12 +22,18 @@ function findPart(part: Part | undefined, type: string): string | null {
   return null;
 }
 
-function parse(msg: Full): Inbound {
+export function parseGmailMessage(msg: Full): Inbound {
   const headers = collectInboundHeaders(msg.payload?.headers);
   const from = parseAddress(headers.get("from") ?? "");
   const plain = findPart(msg.payload, "text/plain");
   const html = plain === null ? findPart(msg.payload, "text/html") : null;
   const inReplyTo = splitReferences(headers.get("in-reply-to"))[0] ?? null;
+  const root = msg.payload;
+  const reports = root?.mimeType === "multipart/report" ? (root.parts ?? []).filter((part) => part.mimeType === "message/delivery-status")
+    : root?.mimeType === "message/delivery-status" ? [root] : [];
+  const encoded = reports.length === 1 ? reports[0].body?.data : undefined;
+  const decoded = encoded && encoded.length <= Math.ceil(MAX_DELIVERY_STATUS_BYTES / 3) * 4
+    ? Buffer.from(encoded, "base64url") : undefined;
   return {
     providerMessageId: msg.id,
     providerThreadId: msg.threadId ?? null,
@@ -41,6 +47,7 @@ function parse(msg: Full): Inbound {
     text: truncate(plain ?? (html ? stripHtml(html) : "")),
     sentAt: msg.internalDate ? new Date(Number(msg.internalDate)) : new Date(),
     contentType: msg.payload?.mimeType ?? "",
+    deliveryStatus: decoded && decoded.length <= MAX_DELIVERY_STATUS_BYTES ? decoded.toString("utf8") : undefined,
     headers: {
       autoSubmitted: headers.get("auto-submitted"),
       precedence: headers.get("precedence"),
@@ -78,7 +85,7 @@ export async function syncGmail(admin: SupabaseClient<Database>, mailbox: SyncMa
       const res = await get(`/messages/${encodeURIComponent(id)}?format=full`);
       if (res.status === 404) continue;
       if (!res.ok) throw new SyncError(`Gmail returned HTTP ${res.status}`);
-      out.push(parse((await res.json()) as Full));
+      out.push(parseGmailMessage((await res.json()) as Full));
     }
     return out;
   }

@@ -5,6 +5,13 @@ import type { Inbound } from "./types";
 export type InboundKind = "reply" | "auto_reply" | "bounce";
 
 export function classify(m: Inbound): InboundKind {
+  if (m.deliveryStatus) {
+    const report = parseDsnReport(m.deliveryStatus);
+    if (report.isBounce) {
+      if (report.permanent && (!report.action || report.action === "failed")) return "bounce";
+      if (report.action !== "failed") return "auto_reply";
+    }
+  }
   const local = m.fromEmail.split("@")[0]?.toLowerCase() ?? "";
   const type = m.contentType.toLowerCase();
   // Delay and warning notices are not failures, so they never suppress.

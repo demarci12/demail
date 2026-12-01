@@ -4,6 +4,8 @@ import { mailEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/database.types";
 import { MailAuthError } from "@/lib/mail/credentials";
+import { confirmsDsnRecipient, dsnReason, isPermanentRecipientFailure, readRecipientDeliveryStatus } from "@/lib/deliverability/dsn-report";
+import { classifyDsnCause } from "@/lib/deliverability/dsn";
 import { bounceEventDetail, classify } from "./classify";
 import { syncGmail } from "./gmail";
 import { syncGraph } from "./graph";
@@ -82,6 +84,10 @@ async function ingest(admin: Admin, mailbox: Mailbox, m: Inbound) {
       await admin.rpc("stop_enrollments_on_reply", { p_org: org, p_contact: match.contactId, p_campaign: match.campaignId ?? undefined });
     } else if (kind === "bounce") {
       const { data: contact } = await admin.from("contacts").select("email").eq("id", match.contactId).eq("organization_id", org).maybeSingle();
+      const report = contact && m.deliveryStatus ? readRecipientDeliveryStatus(m.deliveryStatus, contact.email) : undefined;
+      const detail = m.deliveryStatus
+        ? (report && classifyDsnCause(dsnReason(report))) || "Delivery failure"
+        : bounceEventDetail(m.text, { subject: m.subject, failedRecipient: m.headers.failedRecipient, contactEmail: contact?.email });
       const { error: eventError } = await admin.from("delivery_events").insert({
         organization_id: org,
         mailbox_id: mailbox.id,
@@ -89,25 +95,24 @@ async function ingest(admin: Admin, mailbox: Mailbox, m: Inbound) {
         campaign_id: match.campaignId,
         type: "bounce",
         source: "sync",
-        detail: bounceEventDetail(m.text, {
-          subject: m.subject,
-          failedRecipient: m.headers.failedRecipient,
-          contactEmail: contact?.email,
-        }),
+        detail,
       });
       if (eventError && eventError.code !== "23505") throw new SyncError("Could not record bounce event");
-      if (contact) {
+      const confirmed = m.deliveryStatus
+        ? report && isPermanentRecipientFailure(report) && (!m.headers.failedRecipient || m.headers.failedRecipient === contact?.email.toLowerCase())
+        : contact && confirmsDsnRecipient(m.text, m.subject, m.headers.failedRecipient, contact.email);
+      if (contact && confirmed) {
         const { error } = await admin
           .from("suppressed_recipients")
           .insert({ organization_id: org, email: contact.email, reason: "Delivery failure", source: "bounce", campaign_id: match.campaignId });
         if (error && error.code !== "23505") throw new SyncError("Could not suppress bounced address");
+        await admin
+          .from("campaign_contacts")
+          .update({ status: "stopped", next_send_at: null, stopped_reason: "bounced" })
+          .eq("organization_id", org)
+          .eq("contact_id", match.contactId)
+          .eq("status", "active");
       }
-      await admin
-        .from("campaign_contacts")
-        .update({ status: "stopped", next_send_at: null, stopped_reason: "bounced" })
-        .eq("organization_id", org)
-        .eq("contact_id", match.contactId)
-        .eq("status", "active");
     }
   }
   return kind;

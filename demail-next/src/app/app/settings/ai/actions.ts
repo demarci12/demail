@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { canSeal, sealFor } from "@/lib/crypto/secretbox";
 import { checkBaseUrl } from "@/lib/ai/shared";
 import { aiCall, aiErrorMessage } from "@/lib/ai/run";
+import { generateWarmupThread } from "@/lib/warmup/generate";
 import { recordAudit } from "@/lib/audit";
 const PATH = "/app/settings/ai";
 const fail = (message: string): never => redirect(`${PATH}?error=${encodeURIComponent(message)}`);
@@ -96,4 +97,17 @@ export async function testAi() {
   revalidatePath(PATH);
   if (message) return fail(message);
   return done("The AI provider answered.");
+}
+
+export async function addWarmupThread() {
+  const { org } = await manager();
+  if (process.env.WARMUP_GENERATED_CONTENT !== "true") return fail("Generated warmup content is off on this instance.");
+  let saved: boolean;
+  try {
+    saved = await generateWarmupThread(createAdminClient(), org.id);
+  } catch (error) {
+    return fail(aiErrorMessage(error));
+  }
+  if (!saved) return fail("No new thread was saved. The draft may have failed review or the content bank may be full.");
+  return done("Reviewed thread added to the workspace warmup bank.");
 }

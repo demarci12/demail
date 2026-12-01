@@ -18,7 +18,9 @@ function matchesMac(payload: string, given: Buffer, secret: string, versioned: b
 
 // Layouts are <org>.<contact>.<mac> and v2.<org>.<contact>.<expiryMs>.<mac>.
 export function signUnsubscribe(orgId: string, contactId: string) {
-  const versioned = unsubscribeTokenFormat() === "v2";
+  const format = unsubscribeTokenFormat();
+  if (format === "ticket") throw new Error("Unsubscribe tickets must be stored before use");
+  const versioned = format === "v2";
   const contact = `${orgId}.${contactId}`;
   const payload = versioned ? `${VERSION}.${contact}.${Date.now() + VALIDITY_MS}` : contact;
   return `${payload}.${mac(payload, unsubscribeSigningKey(), versioned)}`;
@@ -57,8 +59,11 @@ export function isUnsubscribeBaseUrl(baseUrl: string): boolean {
 
 export function unsubscribeUrls(baseUrl: string, orgId: string, contactId: string) {
   if (!isUnsubscribeBaseUrl(baseUrl)) return { browser: "", oneClick: "" };
+  return unsubscribeTokenUrls(baseUrl, signUnsubscribe(orgId, contactId));
+}
+
+export function unsubscribeTokenUrls(baseUrl: string, token: string) {
   const base = baseUrl.replace(/\/$/, "");
-  const token = signUnsubscribe(orgId, contactId);
   return { browser: `${base}/unsubscribe/${token}`, oneClick: `${base}/api/unsubscribe/${token}` };
 }
 

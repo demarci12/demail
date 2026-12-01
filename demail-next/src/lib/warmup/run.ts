@@ -8,9 +8,11 @@ import { MailAuthError } from "@/lib/mail/credentials";
 import { sendThrough } from "@/lib/mail/send";
 import type { MailThread, OutgoingMail } from "@/lib/mail/types";
 import { localDayStart } from "@/lib/send/schedule";
-import { findThread, pickThread, render } from "./library";
+import { findThread, library, pickThread, render, type LibraryThread } from "./library";
+import { findGeneratedThread, readContentBank } from "./content-bank";
 import { findInRecipient, rescueFromSpam } from "./placement";
 import { readPlacementSignals } from "./placement-signals";
+import { readActiveCampaignMailboxes } from "./campaign-mailboxes";
 import { MIN_GAP_MS, WARMUP_START_SHARE, dailyTarget, inWorkday, intoWorkday, type Band } from "./plan";
 import { validateWarmupWording } from "./wording";
 type Admin = SupabaseClient<Database>;
@@ -25,7 +27,7 @@ type Result =
   | { kind: "skip"; reason: string }
   | { kind: "retry"; message: string }
   | { kind: "fail"; message: string };
-type Ctx = { admin: Admin; mailboxes: Map<string, Mailbox | null>; bands: Map<string, { band: Band; changedAt: string | null }> };
+type Ctx = { admin: Admin; mailboxes: Map<string, Mailbox | null>; bands: Map<string, { band: Band; changedAt: string | null }>; bank: Map<string, LibraryThread[]> };
 const BUDGET_MS = 45_000;
 const MAX_ATTEMPTS = 3;
 const BACKOFF_MS = 10 * 60_000;
@@ -75,7 +77,7 @@ async function guard(ctx: Ctx, m: Mailbox, now: Date, kind: "start" | "reply", s
     const next = intoWorkday(now, m);
     return next ? { kind: "defer", at: after(next, rand(0, 10 * 60_000)) } : skip("No workday configured");
   }
-  const [{ count }, signals] = await Promise.all([
+  const [{ count }, signals, campaignMailboxes] = await Promise.all([
     ctx.admin
       .from("warmup_messages")
       .select("id", { count: "exact", head: true })
@@ -83,10 +85,12 @@ async function guard(ctx: Ctx, m: Mailbox, now: Date, kind: "start" | "reply", s
       .eq("organization_id", m.organization_id)
       .gte("sent_at", localDayStart(now, m.timezone).toISOString()),
     readPlacementSignals(ctx.admin, m.organization_id, [m.id], now),
+    readActiveCampaignMailboxes(ctx.admin, m.organization_id, [m.id]),
   ]);
   const placement = signals.get(m.id);
-  const target = dailyTarget(m.warmup_started_at, now, m.timezone, band, changedAt, placement);
-  if (placement?.latest_at && startSlot != null && startSlot > Math.round(target * WARMUP_START_SHARE)) {
+  const inCampaign = campaignMailboxes.has(m.id);
+  const target = dailyTarget(m.warmup_started_at, now, m.timezone, band, changedAt, placement, inCampaign);
+  if ((inCampaign || placement?.latest_at) && startSlot != null && startSlot > Math.round(target * WARMUP_START_SHARE)) {
     return skip("Daily warmup start share reached");
   }
   if ((count ?? 0) >= target) {
@@ -152,14 +156,23 @@ async function doStart(ctx: Ctx, job: Job, now: Date): Promise<Result> {
   const fresh = candidates.filter((c) => !avoid.has(c.id));
   const pool = fresh.length > 0 ? fresh : candidates;
   const partner = pool[Math.floor(Math.random() * pool.length)];
-  const pair = `${mb.id},${partner.id}`;
-  const { data: seen } = await admin
-    .from("warmup_threads")
-    .select("library_key, created_at")
-    .eq("organization_id", mb.organization_id)
-    .or(`initiator_mailbox_id.in.(${pair}),partner_mailbox_id.in.(${pair})`)
-    .order("created_at", { ascending: false })
-    .limit(500);
+  const orgId = mb.organization_id;
+  if (process.env.WARMUP_GENERATED_CONTENT === "true" && !ctx.bank.has(orgId)) {
+    ctx.bank.set(orgId, await readContentBank(admin, orgId).catch(() => []));
+  }
+  const generated = ctx.bank.get(orgId) ?? [];
+  const mailboxIds = [mb.id, partner.id];
+  const keys = [...library, ...generated].flatMap((thread) => [thread.key, ...(thread.previousKeys ?? [])]);
+  let { data: seen, error: historyError } = await admin.rpc("warmup_content_recency", {
+    p_org: orgId, p_mailbox_ids: mailboxIds, p_keys: keys,
+  });
+  if (historyError?.code === "PGRST202") {
+    const pair = mailboxIds.join(",");
+    ({ data: seen, error: historyError } = await admin.from("warmup_threads").select("library_key, created_at")
+      .eq("organization_id", orgId).or(`initiator_mailbox_id.in.(${pair}),partner_mailbox_id.in.(${pair})`)
+      .order("created_at", { ascending: false }).limit(500));
+  }
+  if (historyError) throw new Error("Could not read warmup content history");
   const seenRecently = new Set<string>();
   const seenEver = new Map<string, number>();
   for (const t of seen ?? []) {
@@ -167,12 +180,13 @@ async function doStart(ctx: Ctx, job: Job, now: Date): Promise<Result> {
     if (at > (seenEver.get(t.library_key) ?? 0)) seenEver.set(t.library_key, at);
     if (now.getTime() - at < SEEN_WINDOW_MS) seenRecently.add(t.library_key);
   }
-  const picked = pickThread({ seenRecently, seenEver });
+  const picked = pickThread({ seenRecently, seenEver, generated });
   if (!picked) return { kind: "fail", message: "The warmup library is empty" };
   const vars = { to_first: firstName(partner), from_first: firstName(mb) };
   const subject = render(picked.subject, vars);
-  const text = withTag(render(picked.turns[0], vars), partner);
-  if (!validateWarmupWording(subject).ok || !validateWarmupWording(text).ok) return { kind: "fail", message: "Content refused by the wording check" };
+  const body = render(picked.turns[0], vars);
+  if (!validateWarmupWording(subject).ok || !validateWarmupWording(body).ok) return { kind: "fail", message: "Content refused by the wording check" };
+  const text = withTag(body, partner);
   const mail: OutgoingMail = { from: senderAddress(mb), to: partner.email, subject, text, unsubscribeUrl: "", oneClickUrl: "", idempotencyKey: job.id, plain: true };
   const outcome = await sendThrough(admin, mb, mail);
   if (!outcome.ok) return outcomeToResult(outcome);
@@ -223,7 +237,7 @@ async function doReply(ctx: Ctx, job: Job, now: Date): Promise<Result> {
   const blocked = await guard(ctx, mb, now, "reply");
   if (blocked) return blocked;
   const partner = await mailboxOf(ctx, prev.sender_mailbox_id, job.organization_id);
-  const entry = findThread(thread.library_key);
+  const entry = findThread(thread.library_key) ?? await findGeneratedThread(admin, job.organization_id, thread.library_key);
   if (!partner || !eligible(partner) || !entry || prev.turn >= entry.turns.length || !prev.rfc_message_id) {
     await closeThread(ctx, thread);
     return skip("Thread cannot continue");
@@ -233,8 +247,9 @@ async function doReply(ctx: Ctx, job: Job, now: Date): Promise<Result> {
   const references = (earlier ?? []).map((m) => m.rfc_message_id).filter((v): v is string => !!v);
   const vars = { to_first: firstName(partner), from_first: firstName(mb) };
   const subject = `Re: ${prev.subject.replace(/^(re:\s*)+/i, "")}`;
-  const text = withTag(render(entry.turns[prev.turn], vars), partner);
-  if (!validateWarmupWording(subject).ok || !validateWarmupWording(text).ok) return { kind: "fail", message: "Content refused by the wording check" };
+  const body = render(entry.turns[prev.turn], vars);
+  if (!validateWarmupWording(subject).ok || !validateWarmupWording(body).ok) return { kind: "fail", message: "Content refused by the wording check" };
+  const text = withTag(body, partner);
   const threadRef: MailThread = { providerThreadId: prev.recipient_provider_thread_id ?? "", inReplyToRfcId: prev.rfc_message_id, references };
   const outcome = await sendThrough(admin, mb, {
     from: senderAddress(mb),
@@ -344,7 +359,7 @@ export async function runWarmupTick(now = new Date()): Promise<WarmupTickResult>
   const { data, error } = await admin.rpc("claim_due_warmup_jobs", { batch: mailEnv().WARMUP_BATCH_SIZE });
   if (error) throw new Error("Could not claim warmup jobs");
   const jobs = data ?? [];
-  const ctx: Ctx = { admin, mailboxes: new Map(), bands: new Map() };
+  const ctx: Ctx = { admin, mailboxes: new Map(), bands: new Map(), bank: new Map() };
   const out: WarmupTickResult = { claimed: jobs.length, started: 0, replied: 0, checked: 0, skipped: 0, failed: 0 };
   const began = Date.now();
   for (let i = 0; i < jobs.length; i++) {

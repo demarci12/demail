@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { linkifyPlain, pixelTag, rewriteLinks } from "@/lib/tracking/rewrite";
 import { clickUrl, openUrl } from "@/lib/tracking/token";
 import { isUnsubscribeBaseUrl, unsubscribeUrls } from "@/lib/unsubscribe";
+import { ticketUnsubscribeUrls } from "@/lib/unsubscribe-tickets";
 import { MailAuthError } from "@/lib/mail/credentials";
 import { sendThrough } from "@/lib/mail/send";
 import type { MailThread } from "@/lib/mail/types";
@@ -15,6 +16,7 @@ import { chooseVariant } from "./variants";
 import { branchTarget } from "./branch";
 import { contactCountry, isHoliday } from "./holidays";
 import { rampLimit } from "./ramp";
+import { readColdCeilings } from "./cold-feedback";
 import { chooseSender, type Esp } from "./esp";
 import { recipientEsp } from "./esp-lookup";
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
@@ -27,6 +29,7 @@ export type TickResult = { claimed: number; sent: number; waited: number; deferr
 const MAX_ATTEMPTS = 5;
 const RETRY_MS = 5 * 60_000;
 const DEFER_MS = 15 * 60_000;
+const BRANCH_DEFER_MS = 60_000;
 const POOL_DEFER_MS = 60 * 60_000;
 function plus(now: Date, ms: number) {
   return new Date(now.getTime() + ms).toISOString();
@@ -45,7 +48,7 @@ function htmlFromPlain(text: string, wrap: ((url: string) => string) | null) {
 export async function runSendTick(now = new Date()): Promise<TickResult> {
   const baseUrl = process.env.NODE_ENV === "production" ? process.env.NEXT_PUBLIC_APP_URL ?? "" : publicEnv().NEXT_PUBLIC_APP_URL;
   if (!isUnsubscribeBaseUrl(baseUrl)) throw new Error("Campaign sending requires a valid NEXT_PUBLIC_APP_URL for unsubscribe links");
-  unsubscribeTokenFormat();
+  const unsubscribeFormat = unsubscribeTokenFormat();
   const env = serverEnv();
   const admin = createAdminClient();
   const result: TickResult = { claimed: 0, sent: 0, waited: 0, deferred: 0, stopped: 0, failed: 0, completed: 0, branched: 0 };
@@ -61,6 +64,7 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
   let instanceLeft = env.INSTANCE_DAILY_SEND_CAP - (sentToday ?? 0);
   const campaigns = new Map<string, { campaign: Campaign; steps: Step[]; mailboxes: Mailbox[]; variants: Map<string, Variant[]> } | null>();
   const mailboxSent = new Map<string, number>();
+  const coldCeilings = new Map<string, number>();
   const mailboxLast = new Map<string, number>();
   const campaignSent = new Map<string, number>();
   const poolState = new Map<string, { agency: string; capLeft: number | null } | null>();
@@ -89,6 +93,10 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       ]);
       const ids = (links ?? []).map((l) => l.mailbox_id);
       const { data: boxes } = ids.length ? await admin.from("mailboxes").select("*").in("id", ids).eq("status", "active") : { data: [] as Mailbox[] };
+      const unchecked = (boxes ?? []).filter((mailbox) => !coldCeilings.has(mailbox.id));
+      for (const [mailboxId, ceiling] of await readColdCeilings(admin, campaign.organization_id, unchecked, now)) {
+        coldCeilings.set(mailboxId, ceiling);
+      }
       const stepIds = (steps ?? []).map((s) => s.id);
       const { data: variantRows } = stepIds.length
         ? await admin.from("campaign_step_variants").select("*").in("step_id", stepIds).eq("active", true).order("label")
@@ -262,9 +270,13 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
     // A condition is decided once and stored, so a retry takes the same path; nothing is sent.
     if (step.type === "branch") {
       const { data: outcome, error: decideError } = await admin.rpc("decide_branch", { p_enrollment: e.id, p_step: step.id });
-      if (decideError || typeof outcome !== "boolean") {
+      if (decideError) {
         console.error("decide_branch failed", { enrollment: e.id });
         await defer(e, plus(now, DEFER_MS));
+        continue;
+      }
+      if (typeof outcome !== "boolean") {
+        await defer(e, plus(now, BRANCH_DEFER_MS));
         continue;
       }
       const target = branchTarget(steps, step, outcome);
@@ -353,8 +365,7 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
         continue;
       }
       const throttled = band === "throttled";
-      // The lowest limit applies: the ramp, then the mailbox cap, then the health band.
-      const cap = rampLimit({ enabled: m.ramp_enabled, start: m.ramp_start, step: m.ramp_step, startedAt: m.ramp_started_at }, m.daily_limit, now);
+      const cap = rampLimit({ enabled: m.ramp_enabled, start: m.ramp_start, step: m.ramp_step, startedAt: m.ramp_started_at }, coldCeilings.get(m.id) ?? m.daily_limit, now);
       const limit = throttled ? Math.max(1, Math.floor(cap / 2)) : cap;
       const st = await mailboxState(m);
       const gapEnds = st.last + m.min_gap_seconds * (throttled ? 2 : 1) * 1000;
@@ -399,7 +410,16 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       await advance(e, steps, step, { attempts: 0 });
       continue;
     }
-    const { browser: link, oneClick } = unsubscribeUrls(baseUrl, e.organization_id, contact.id);
+    const links = unsubscribeFormat === "ticket"
+      ? await ticketUnsubscribeUrls(admin, baseUrl, env.UNSUBSCRIBE_SECRET, {
+        orgId: e.organization_id, contactId: contact.id, key, anchor: e.last_sent_at ?? e.created_at,
+      }, now)
+      : unsubscribeUrls(baseUrl, e.organization_id, contact.id);
+    if (!links) {
+      await defer(e, plus(now, DEFER_MS));
+      continue;
+    }
+    const { browser: link, oneClick } = links;
     const sigPlain = chosen.signature_plain ? `\n\n${chosen.signature_plain}` : "";
     const outText = `${text.text}${sigPlain}\n\n--\nTo stop receiving these emails: ${link}`;
     const footer = `<p style="font-size:12px;color:#64748b"><a href="${escapeHtml(link)}">Unsubscribe</a></p>`;

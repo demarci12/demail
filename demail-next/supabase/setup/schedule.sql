@@ -134,8 +134,10 @@ select cron.schedule(
   );
   $job$
 );
+select cron.unschedule('demail-finalize-clicks') where exists (select 1 from cron.job where jobname = 'demail-finalize-clicks');
+select cron.schedule('demail-finalize-clicks', '* * * * *', $job$ select public.finalize_tracking_clicks(500); $job$);
 select cron.unschedule('demail-purge') where exists (select 1 from cron.job where jobname = 'demail-purge');
-select cron.schedule('demail-purge', '17 3 * * *', $job$ select public.purge_old_events(); select public.purge_audit_events(); $job$);
+select cron.schedule('demail-purge', '17 3 * * *', $job$ select public.purge_old_events(); select public.purge_audit_events(); select public.purge_unsubscribe_tickets(); $job$);
 -- demail-forms: every minute, sends form notifications and double opt-in links and removes files of deleted submissions. Idempotent, so re-running this file is safe.
 select cron.unschedule('demail-forms') where exists (select 1 from cron.job where jobname = 'demail-forms');
 select cron.schedule(

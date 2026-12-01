@@ -1,6 +1,8 @@
+import { MAX_DELIVERY_STATUS_BYTES } from "@/lib/sync/types";
+
 // Minimal RFC 5322 / MIME reader for inbound mail: headers, address, subject, best text body. Pure.
 export type Headers = Map<string, string>;
-export type ParsedMessage = { headers: Headers; text: string | null; html: string | null };
+export type ParsedMessage = { headers: Headers; text: string | null; html: string | null; deliveryStatus?: string };
 
 export function decodeWords(value: string): string {
   return value
@@ -69,6 +71,8 @@ export function parseMessage(raw: Buffer): ParsedMessage {
   const { head, body } = splitHead(raw);
   const headers = parseHeaders(head);
   const found: { text: string | null; html: string | null } = { text: null, html: null };
+  const reports: string[] = [];
+  const reportRoot = /^multipart\/report(?:[ \t]*;|$)/i.test(headers.get("content-type") ?? "");
   let parts = 0;
   function walk(h: Headers, b: Buffer, depth: number) {
     if (depth > 6 || ++parts > 50) return;
@@ -78,11 +82,22 @@ export function parseMessage(raw: Buffer): ParsedMessage {
       const boundary = param(h.get("content-type") ?? "", "boundary");
       if (!boundary) return;
       const text = b.toString("latin1");
-      const chunks = text.split(`--${boundary}`).slice(1);
-      for (const chunk of chunks) {
-        if (chunk.startsWith("--")) break;
-        walk2(Buffer.from(chunk.replace(/^\r?\n/, ""), "latin1"), depth + 1);
+      const escaped = boundary.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const delimiter = new RegExp(`^--${escaped}(--)?[ \\t]*(?:\\r?\\n|$)`, "gm");
+      let previous: number | undefined;
+      let closed = false;
+      for (const match of text.matchAll(delimiter)) {
+        if (previous !== undefined) walk2(Buffer.from(text.slice(previous, match.index), "latin1"), depth + 1);
+        closed = !!match[1];
+        if (match[1] || parts >= 50) break;
+        previous = match.index + match[0].length;
       }
+      if (!closed && previous !== undefined && parts < 50) walk2(Buffer.from(text.slice(previous), "latin1"), depth + 1);
+      if (!closed && depth === 0) reports.length = 0;
+      return;
+    }
+    if (mime === "message/delivery-status" && (depth === 0 || (depth === 1 && reportRoot))) {
+      reports.push(b.length <= MAX_DELIVERY_STATUS_BYTES ? decodeBody(b, h.get("content-transfer-encoding"), "utf-8") : "");
       return;
     }
     if ((h.get("content-disposition") ?? "").toLowerCase().startsWith("attachment")) return;
@@ -95,5 +110,5 @@ export function parseMessage(raw: Buffer): ParsedMessage {
     walk(parseHeaders(s.head), s.body, depth);
   }
   walk(headers, body, 0);
-  return { headers, text: found.text, html: found.html };
+  return { headers, text: found.text, html: found.html, deliveryStatus: reports.length === 1 ? reports[0] || undefined : undefined };
 }

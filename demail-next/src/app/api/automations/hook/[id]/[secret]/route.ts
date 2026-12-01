@@ -3,11 +3,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cleanText, EMAIL_RE } from "@/lib/input";
+import { contactPersonName } from "@/lib/contact-name";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const body = z.object({ email: z.string().trim().max(320).regex(EMAIL_RE), first_name: z.string().max(100).optional(), last_name: z.string().max(100).optional(), company: z.string().max(200).optional() });
+const body = z.object({ email: z.string().trim().max(320).regex(EMAIL_RE), first_name: contactPersonName, last_name: contactPersonName, company: z.string().max(200).optional() });
 const sha = (s: string) => createHash("sha256").update(s).digest();
 
 // The URL carries the automation id and a secret; only the secret's SHA-256 is stored. Every failure answers the same 404.
@@ -40,7 +41,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   if (!contact) {
     const created = await db
       .from("contacts")
-      .insert({ organization_id: org, email, first_name: cleanText(parsed.data.first_name ?? "", 100) || null, last_name: cleanText(parsed.data.last_name ?? "", 100) || null, company: cleanText(parsed.data.company ?? "", 200) || null })
+      .insert({ organization_id: org, email, first_name: parsed.data.first_name || null, last_name: parsed.data.last_name || null, company: cleanText(parsed.data.company ?? "", 200) || null })
       .select("id")
       .single();
     if (created.error) return NextResponse.json({ error: "failed" }, { status: 500 });

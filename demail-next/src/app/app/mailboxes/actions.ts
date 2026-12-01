@@ -4,12 +4,12 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getOrgContext } from "@/lib/org";
 import { publicEnv } from "@/lib/env";
-import { cleanText, hasSafeNameContent } from "@/lib/input";
+import { hasSafeNameContent, validateDisplayName } from "@/lib/input";
 import { EMAIL_PATTERN } from "@/lib/csv";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { readRefreshToken } from "@/lib/mail/credentials";
 import { revokeGoogle } from "@/lib/mail/oauth";
-import { newFilterTag } from "@/lib/warmup/tag";
+import { newFilterTag, parseFilterTag } from "@/lib/warmup/tag";
 import { recordAudit } from "@/lib/audit";
 const schema = z.object({
   email: z.string().trim().toLowerCase().regex(EMAIL_PATTERN).max(320),
@@ -111,13 +111,17 @@ export async function setWarmupWindow(id: string, formData: FormData) {
   revalidatePath("/app/mailboxes");
 }
 // The tag is created the first time it is enabled and kept when it is disabled.
-export async function setWarmupFilterTag(id: string, enabled: boolean) {
+export async function setWarmupFilterTag(id: string, enabled: boolean, formData: FormData) {
   const { supabase, org, canManage } = await getOrgContext();
   if (!canManage) return fail("Only owners and admins can change warmup.");
-  const { data: m } = await supabase.from("mailboxes").select("warmup_filter_tag").eq("id", id).eq("organization_id", org.id).maybeSingle();
+  const { data: m } = await supabase.from("mailboxes").select("provider, warmup_filter_tag").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!m) return fail("Mailbox not found.");
-  const tag = m.warmup_filter_tag ?? (enabled ? newFilterTag() : null);
-  await supabase.from("mailboxes").update({ warmup_filter_tag_enabled: enabled, warmup_filter_tag: tag }).eq("id", id).eq("organization_id", org.id);
+  if (!WARMUP_PROVIDERS.includes(m.provider)) return fail("Filter tags require a Google or Microsoft mailbox.");
+  const choice = parseFilterTag(enabled ? formData.get("warmup_filter_tag") : null);
+  if (!choice.ok) return fail("Use 6 to 40 letters, digits, spaces, hyphens or underscores. The tag must not describe the mail as warmup or a test.");
+  const tag = enabled ? choice.tag || m.warmup_filter_tag || newFilterTag() : m.warmup_filter_tag;
+  const { error } = await supabase.from("mailboxes").update({ warmup_filter_tag_enabled: enabled, warmup_filter_tag: tag }).eq("id", id).eq("organization_id", org.id);
+  if (error) return fail("Could not save the filter tag.");
   revalidatePath("/app/mailboxes");
 }
 const rampSchema = z.object({ ramp_enabled: z.boolean(), ramp_start: z.coerce.number().int().min(1).max(5000), ramp_step: z.coerce.number().int().min(0).max(5000) });
@@ -147,9 +151,8 @@ const linkSchema = z.object({ days: intIn(1, 30, 7), max_uses: intIn(1, 50, 1) }
 export async function createConnectLink(_prev: ConnectLinkState, formData: FormData): Promise<ConnectLinkState> {
   const { supabase, org, canManage } = await getOrgContext();
   if (!canManage) return { error: "Only owners and admins can create connect links." };
-  const rawLabel = formData.get("label") ?? "";
-  if (typeof rawLabel !== "string" || !hasSafeNameContent(rawLabel.normalize("NFC"))) return { error: "A label cannot contain links, addresses or markup." };
-  const label = cleanText(rawLabel, 80);
+  const label = validateDisplayName(formData.get("label"), "workspace", true);
+  if (label === null) return { error: "Use a plain-text label of up to 64 characters." };
   const parsed = linkSchema.safeParse({ days: formData.get("days"), max_uses: formData.get("max_uses") });
   if (!parsed.success) return { error: "A link is valid for 1 to 30 days and connects 1 to 50 mailboxes." };
   const { data, error } = await supabase.rpc("create_connect_link", { p_org: org.id, p_label: label, p_days: parsed.data.days, p_max_uses: parsed.data.max_uses });

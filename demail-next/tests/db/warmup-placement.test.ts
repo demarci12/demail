@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { dailyTarget } from "@/lib/warmup/plan";
-import { asRole, createDb, createOrg, type Db } from "./harness";
+import { asRole, createDb, createOrg, expectDenied, type Db } from "./harness";
 
 const START = "2026-03-01T00:00:00Z";
 const DAY_MS = 86_400_000;
@@ -39,6 +39,102 @@ async function signals(org: string, ids: string[], now: Date) {
   );
   return rows.map((row) => ({ mailbox_id: row.mailbox_id, frozen_ms: Number(row.frozen_ms), latest_at: row.latest_at?.toISOString() ?? null }));
 }
+
+test("the reviewed content bank deduplicates per workspace and accepts service writes only", async () => {
+  const { orgId, ownerId } = await createOrg(db);
+  const { orgId: otherOrg } = await createOrg(db);
+  const store = (org: string, subjectKey: string, openingKey: string) => db.query<{ saved: boolean }>(
+    "select public.save_reviewed_warmup_thread($1, 'work-planning', 'Cards', array['How many cards?', 'Five.', 'Thanks.', 'Any time.'], $2, $3) as saved",
+    [org, subjectKey.repeat(64), openingKey.repeat(64)],
+  );
+  await asRole(db, "authenticated", ownerId, async () => {
+    await expectDenied(store(orgId, "a", "b"));
+    await expectDenied(db.query("select id from public.warmup_content_bank"));
+  });
+  await asRole(db, "service_role", null, async () => {
+    expect((await store(orgId, "a", "b")).rows).toEqual([{ saved: true }]);
+    expect((await store(orgId, "a", "c")).rows).toEqual([{ saved: false }]);
+    expect((await store(orgId, "c", "b")).rows).toEqual([{ saved: false }]);
+    expect((await store(otherOrg, "a", "b")).rows).toEqual([{ saved: true }]);
+  });
+});
+
+test("content recency keeps the newest use for either mailbox across more than 500 starts", async () => {
+  const { orgId, sender, recipient } = await seed([]);
+  await db.query(
+    `insert into public.warmup_threads (organization_id, library_key, initiator_mailbox_id, partner_mailbox_id, turns_total, created_at)
+     values ($1, 'older', $2, $3, 4, '2026-03-01'), ($1, 'older', $3, $2, 4, '2026-03-02')`,
+    [orgId, sender, recipient],
+  );
+  await db.query(
+    `insert into public.warmup_threads (organization_id, library_key, initiator_mailbox_id, partner_mailbox_id, turns_total, created_at)
+     select $1, 'newer', $2, $3, 4, '2026-03-03'::timestamptz from generate_series(1, 501)`,
+    [orgId, sender, recipient],
+  );
+  const { rows } = await asRole(db, "service_role", null, () => db.query<{ library_key: string; created_at: Date }>(
+    "select * from public.warmup_content_recency($1, $2, array['older', 'unused'])",
+    [orgId, `{${sender}}`],
+  ));
+  expect(rows).toEqual([{ library_key: "older", created_at: day(1) }]);
+});
+
+test("the SQL warmup planner caps only mailboxes linked to an active campaign", async () => {
+  const { orgId, ownerId, sender, recipient } = await seed([]);
+  const { rows: [campaign] } = await db.query<{ id: string }>(
+    "insert into public.campaigns (organization_id, name, status) values ($1, 'Active', 'active') returning id", [orgId],
+  );
+  await db.query(
+    "insert into public.campaign_mailboxes (organization_id, campaign_id, mailbox_id) values ($1, $2, $3)",
+    [orgId, campaign.id, sender],
+  );
+  const active = await asRole(db, "authenticated", ownerId, () => db.query(
+    "select * from public.warmup_campaign_mailboxes($1, $2)", [orgId, `{${sender},${recipient}}`],
+  ));
+  expect(active.rows).toEqual([{ mailbox_id: sender }]);
+  const now = day(5.5);
+  await db.query("select public.plan_warmup_jobs($1)", [now.toISOString()]);
+  const { rows } = await db.query<{ mailbox_id: string; jobs: number }>(
+    "select mailbox_id, count(*)::int as jobs from public.warmup_jobs where organization_id = $1 group by mailbox_id", [orgId],
+  );
+  expect(rows).toEqual(expect.arrayContaining([{ mailbox_id: sender, jobs: 3 }, { mailbox_id: recipient, jobs: 9 }]));
+});
+
+test("cold ramp feedback counts distinct campaign replies and excludes automated replies and bounces", async () => {
+  const { orgId, ownerId, sender } = await seed([4]);
+  const { rows: [campaign] } = await db.query<{ id: string }>(
+    "insert into public.campaigns (organization_id, name) values ($1, 'Cold') returning id", [orgId],
+  );
+  const { rows: [contact] } = await db.query<{ id: string }>(
+    "insert into public.contacts (organization_id, email) values ($1, 'contact@example.test') returning id", [orgId],
+  );
+  await db.query(
+    "insert into public.messages (organization_id, campaign_id, mailbox_id, contact_id, status, idempotency_key, sent_at) values ($1,$2,$3,$4,'sent',$3::uuid::text,$5)",
+    [orgId, campaign.id, sender, contact.id, day(1).toISOString()],
+  );
+  const { rows: [thread] } = await db.query<{ id: string }>(
+    "insert into public.threads (organization_id, campaign_id, mailbox_id, contact_id, provider_thread_id, last_message_at) values ($1,$2,$3,$4,'cold',$5) returning id",
+    [orgId, campaign.id, sender, contact.id, day(5).toISOString()],
+  );
+  const feedback = () => asRole(db, "authenticated", ownerId, () => db.query(
+    "select clean_days, confirmed_replies from public.cold_ramp_feedback($1, $2, $3)",
+    [orgId, `{${sender}}`, day(6).toISOString()],
+  ));
+  await db.query(
+    "insert into public.thread_messages (organization_id, thread_id, direction, kind, provider_message_id, sent_at) values ($1,$2,'in','auto_reply','auto',$3)",
+    [orgId, thread.id, day(5).toISOString()],
+  );
+  expect((await feedback()).rows).toEqual([{ clean_days: 3, confirmed_replies: 0 }]);
+  await db.query(
+    "insert into public.thread_messages (organization_id, thread_id, direction, kind, provider_message_id, sent_at) values ($1,$2,'in','reply','one',$3), ($1,$2,'in','reply','two',$3)",
+    [orgId, thread.id, day(5).toISOString()],
+  );
+  expect((await feedback()).rows).toEqual([{ clean_days: 3, confirmed_replies: 1 }]);
+  await db.query(
+    "insert into public.delivery_events (organization_id, campaign_id, mailbox_id, contact_id, type, source, occurred_at) values ($1,$2,$3,$4,'bounce','sync',$5)",
+    [orgId, campaign.id, sender, contact.id, day(3).toISOString()],
+  );
+  expect((await feedback()).rows).toEqual([{ clean_days: 2, confirmed_replies: 0 }]);
+});
 
 test.each([
   { placements: [5], now: 6, effectiveDay: 5, frozenDays: 1 },

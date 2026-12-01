@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { webhookEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { classifyDsnCause, confidentRecipientFailure, enhancedStatusIn } from "@/lib/deliverability/dsn";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,14 +33,14 @@ export async function POST(request: Request) {
   if (!id || !timestamp || !signature || !verify(secret, id, timestamp, signature, body)) {
     return NextResponse.json({ error: "invalid_signature" }, { status: 401 });
   }
-  let event: { type?: unknown; data?: { email_id?: unknown } };
+  let event: { type?: unknown; data?: { email_id?: unknown; to?: unknown; bounce?: { message?: unknown; type?: unknown } } };
   try {
     event = JSON.parse(body);
   } catch {
     return NextResponse.json({ error: "invalid_body" }, { status: 400 });
   }
-  const kind = event.type === "email.bounced" ? "bounce" : event.type === "email.complained" ? "complaint" : null;
-  const emailId = event.data?.email_id;
+  const kind = event?.type === "email.bounced" ? "bounce" : event?.type === "email.complained" ? "complaint" : null;
+  const emailId = event?.data?.email_id;
   if (!kind || typeof emailId !== "string") return NextResponse.json({ ok: true });
 
   const admin = createAdminClient();
@@ -50,6 +51,8 @@ export async function POST(request: Request) {
     .maybeSingle();
   if (!message) return NextResponse.json({ ok: true });
   const org = message.organization_id;
+  const rawReason = event.data?.bounce?.message;
+  const reason = typeof rawReason === "string" ? rawReason.slice(0, 1500) : "";
 
   const { error: eventError } = await admin.from("delivery_events").insert({
     organization_id: org,
@@ -59,7 +62,7 @@ export async function POST(request: Request) {
     campaign_id: message.campaign_id,
     type: kind,
     source: "resend",
-    detail: kind === "bounce" ? "Delivery failure" : "Marked as spam by the recipient",
+    detail: kind === "bounce" ? classifyDsnCause(reason) || "Delivery failure" : "Marked as spam by the recipient",
   });
   if (eventError && eventError.code !== "23505") {
     console.error("delivery event insert failed", eventError.code);
@@ -67,6 +70,18 @@ export async function POST(request: Request) {
   }
 
   const { data: contact } = await admin.from("contacts").select("email").eq("id", message.contact_id).eq("organization_id", org).maybeSingle();
+  if (kind === "bounce") {
+    const recipients = event.data?.to;
+    const matchesContact = contact && Array.isArray(recipients) && recipients.length === 1 &&
+      typeof recipients[0] === "string" && recipients[0].trim().toLowerCase() === contact.email.toLowerCase();
+    const type = event.data?.bounce?.type;
+    const permanent = typeof type === "string" && type.toLowerCase() === "permanent";
+    const hardReply = enhancedStatusIn(reason)?.class === 5 || /^\s*5\d{2}[ -]/.test(reason);
+    if (!matchesContact || !(permanent || hardReply) ||
+      (typeof type === "string" && /transient|temporary/i.test(type)) || !confidentRecipientFailure(reason)) {
+      return NextResponse.json({ ok: true });
+    }
+  }
   if (contact) {
     const { error } = await admin.from("suppressed_recipients").insert({
       organization_id: org,

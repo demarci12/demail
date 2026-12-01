@@ -5,14 +5,14 @@ import { Card } from "@/components/ui/card";
 import { BrandFooter, BrandLogo } from "@/components/public-brand";
 import { getPublicBranding } from "@/lib/branding";
 import { applyUnsubscribe } from "@/lib/unsubscribe-apply";
-import { verifyUnsubscribe } from "@/lib/unsubscribe";
+import { resolveUnsubscribeToken } from "@/lib/unsubscribe-tickets";
 import { getT } from "@/lib/i18n/server";
 import { LocaleSwitch } from "@/components/locale-switch";
 export const dynamic = "force-dynamic";
 type Params = Promise<{ token: string }>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { token } = await params;
-  const parsed = verifyUnsubscribe(token);
+  const parsed = await resolveUnsubscribeToken(token);
   const brand = parsed ? await getPublicBranding(parsed.orgId) : null;
   return brand ? { title: brand.brand_name, icons: brand.logo_url ? { icon: brand.logo_url } : undefined } : {};
 }
@@ -20,7 +20,7 @@ export default async function UnsubscribePage({ params, searchParams }: { params
   const { token } = await params;
   const { done } = await searchParams;
   const t = await getT();
-  const parsed = verifyUnsubscribe(token);
+  const parsed = await resolveUnsubscribeToken(token);
   const valid = parsed !== null;
   const brand = parsed ? await getPublicBranding(parsed.orgId) : null;
   async function confirm() {

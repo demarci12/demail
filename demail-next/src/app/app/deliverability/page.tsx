@@ -6,6 +6,7 @@ import { Field, Input, Select } from "@/components/ui/input";
 import { localDayStart } from "@/lib/send/schedule";
 import { dailyTarget, placementFreezeUntil, type Band } from "@/lib/warmup/plan";
 import { readPlacementSignals } from "@/lib/warmup/placement-signals";
+import { readActiveCampaignMailboxes } from "@/lib/warmup/campaign-mailboxes";
 import { getT } from "@/lib/i18n/server";
 import { tLabel } from "@/lib/i18n";
 import { addDomain, checkDomainNow, removeDomain, resumeDnsblDomain, setDnsblAutoPause } from "./actions";
@@ -72,7 +73,11 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
   const listedDomains = [...byDomain].filter(([, v]) => v.rows.some((r) => r.status === "listed"));
   const healthById = new Map((health ?? []).map((h) => [h.mailbox_id, h]));
   const warming = (mailboxes ?? []).filter((m) => m.warmup_enabled);
-  const signals = await readPlacementSignals(supabase, org.id, warming.map((m) => m.id), now);
+  const warmupIds = warming.map((m) => m.id);
+  const [signals, campaignMailboxes] = await Promise.all([
+    readPlacementSignals(supabase, org.id, warmupIds, now),
+    readActiveCampaignMailboxes(supabase, org.id, warmupIds),
+  ]);
   const warmRows = warming.map((m) => {
     const h = healthById.get(m.id);
     const placement = signals.get(m.id);
@@ -82,7 +87,7 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
     return {
       id: m.id,
       email: m.email,
-      target: dailyTarget(m.warmup_started_at, now, m.timezone, (h?.band ?? "healthy") as Band, h?.band_changed_at, placement),
+      target: dailyTarget(m.warmup_started_at, now, m.timezone, (h?.band ?? "healthy") as Band, h?.band_changed_at, placement, campaignMailboxes.has(m.id)),
       frozenUntil: placementFreezeUntil(placement, now),
       sent: mine.filter((w) => new Date(w.sent_at).getTime() >= dayStart).length,
       replies: mine.filter((w) => w.turn > 1).length,

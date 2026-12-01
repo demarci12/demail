@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { applyPlacementCut, dailyTarget, inWorkday, intoWorkday, MIN_GAP_MS, placementFreezeUntil, WARMUP_START_SHARE } from "@/lib/warmup/plan";
+import { coldCeiling } from "@/lib/send/ramp";
+import { applyPlacementCut, dailyTarget, inWorkday, intoWorkday, MIN_GAP_MS, placementFreezeUntil, warmupBaseTarget, WARMUP_START_SHARE } from "@/lib/warmup/plan";
 
 const at = (s: string) => new Date(s);
 const START = "2026-03-02T08:00:00Z";
@@ -83,6 +84,17 @@ describe("placement adjustment", () => {
 });
 
 describe("gaps: warmup volume policy", () => {
-  test.todo("TestTargetClampsToBaseCeilingAndCampaignCap: a mailbox backing a live campaign is capped at 5 and a mailbox not warming gets 5");
-  test.todo("TestColdCeilingClimbsAndClamps: cold ceiling is 5 + min(confirmed human replies, clean days x 5), clamped to the mailbox cap (day 2 with 100 replies gives 15, day 90 with no replies gives 5, a cap of 12 binds)");
+  test("TestTargetClampsToBaseCeilingAndCampaignCap", () => {
+    expect([0, 5, 500].map((days) => warmupBaseTarget(true, days, false))).toEqual([10, 15, 40]);
+    expect(warmupBaseTarget(false, 500, false)).toBe(5);
+    expect(dailyTarget(START, day(500), "UTC", "healthy", null, undefined, true)).toBe(5);
+    expect(dailyTarget(START, day(500), "UTC", "throttled", null, undefined, true)).toBe(2);
+  });
+  test("TestColdCeilingClimbsAndClamps", () => {
+    expect(coldCeiling(50, 0, 100)).toBe(5);
+    expect(coldCeiling(50, 2, 100)).toBe(15);
+    expect(coldCeiling(50, 90, 0)).toBe(5);
+    expect(coldCeiling(50, 90, 2)).toBe(7);
+    expect(coldCeiling(12, 90, 100)).toBe(12);
+  });
 });

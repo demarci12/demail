@@ -8,3 +8,7 @@ export function rampLimit(ramp: Ramp, cap: number, now: Date): number {
   const weeks = Math.max(0, Math.floor((now.getTime() - started) / WEEK_MS));
   return Math.max(1, Math.min(cap, ramp.start + ramp.step * weeks));
 }
+
+export function coldCeiling(cap: number, cleanDays: number, confirmedReplies: number): number {
+  return Math.min(cap, 5 + Math.min(Math.max(0, confirmedReplies), Math.max(0, cleanDays) * 5));
+}

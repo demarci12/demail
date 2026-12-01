@@ -1,8 +1,10 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { applyUnsubscribeTicket, isUnsubscribeTicket } from "@/lib/unsubscribe-tickets";
 import { verifyUnsubscribe } from "@/lib/unsubscribe";
 // Suppresses the contact's address, unsubscribes the contact and stops its active enrollments.
 export async function applyUnsubscribe(token: string): Promise<boolean> {
+  if (isUnsubscribeTicket(token)) return applyUnsubscribeTicket(token);
   const parsed = verifyUnsubscribe(token);
   if (!parsed) return false;
   const admin = createAdminClient();

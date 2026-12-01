@@ -1,4 +1,5 @@
-// Pure HubSpot mapping helpers; no imports so the check script can load this file directly.
+import { validateDisplayName } from "../input";
+
 export const HUBSPOT_PROPERTIES = ["email", "firstname", "lastname", "company", "phone", "hs_email_optout", "lastmodifieddate"];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export type ContactFields = { first_name: string | null; last_name: string | null; company: string | null; phone: string | null };
@@ -18,8 +19,8 @@ export function mapHubSpotContact(props: Record<string, string | null | undefine
   if (email.length > 320 || !EMAIL.test(email)) return null;
   return {
     email,
-    first_name: text(props.firstname),
-    last_name: text(props.lastname),
+    first_name: validateDisplayName(props.firstname, "person", true) || null,
+    last_name: validateDisplayName(props.lastname, "person", true) || null,
     company: text(props.company),
     phone: text(props.phone),
     optedOut: props.hs_email_optout === "true",

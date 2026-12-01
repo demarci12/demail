@@ -759,6 +759,12 @@ export type Database = {
         };
         Relationships: [];
       };
+      unsubscribe_tickets: {
+        Row: { digest: string; organization_id: string; contact_id: string; expires_at: string };
+        Insert: { digest: string; organization_id: string; contact_id: string; expires_at: string };
+        Update: { digest?: string; organization_id?: string; contact_id?: string; expires_at?: string };
+        Relationships: [];
+      };
       suppressed_recipients: {
         Row: {
           id: string;
@@ -1007,7 +1013,7 @@ export type Database = {
           type: 'open' | 'click';
           url: string | null;
           counted: boolean;
-          filter_reason: 'bot' | 'prefetch' | 'privacy_proxy' | 'too_early' | 'own_read' | null;
+          filter_reason: 'bot' | 'prefetch' | 'privacy_proxy' | 'too_early' | 'own_read' | 'burst' | null;
           user_agent: string | null;
           created_at: string;
         };
@@ -1021,7 +1027,7 @@ export type Database = {
           type: 'open' | 'click';
           url?: string | null;
           counted: boolean;
-          filter_reason?: 'bot' | 'prefetch' | 'privacy_proxy' | 'too_early' | 'own_read' | null;
+          filter_reason?: 'bot' | 'prefetch' | 'privacy_proxy' | 'too_early' | 'own_read' | 'burst' | null;
           user_agent?: string | null;
           created_at?: string;
         };
@@ -1035,7 +1041,7 @@ export type Database = {
           type?: 'open' | 'click';
           url?: string | null;
           counted?: boolean;
-          filter_reason?: 'bot' | 'prefetch' | 'privacy_proxy' | 'too_early' | 'own_read' | null;
+          filter_reason?: 'bot' | 'prefetch' | 'privacy_proxy' | 'too_early' | 'own_read' | 'burst' | null;
           user_agent?: string | null;
           created_at?: string;
         };
@@ -1081,6 +1087,12 @@ export type Database = {
           occurred_at?: string;
           created_at?: string;
         };
+        Relationships: [];
+      };
+      warmup_content_bank: {
+        Row: { id: string; organization_id: string; theme: string; subject: string; turns: string[]; subject_key: string; opening_key: string };
+        Insert: { id?: string; organization_id: string; theme: string; subject: string; turns: string[]; subject_key: string; opening_key: string };
+        Update: { id?: string; organization_id?: string; theme?: string; subject?: string; turns?: string[]; subject_key?: string; opening_key?: string };
         Relationships: [];
       };
       warmup_threads: {
@@ -2422,10 +2434,28 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       warmup_placement_signals: { Args: { p_org: string; p_now: string; p_mailbox_ids: string[] }; Returns: { mailbox_id: string; frozen_ms: number; latest_at: string | null }[] };
+      warmup_campaign_mailboxes: { Args: { p_org: string; p_mailbox_ids: string[] }; Returns: { mailbox_id: string }[] };
+      save_reviewed_warmup_thread: {
+        Args: { p_org: string; p_theme: string; p_subject: string; p_turns: string[]; p_subject_key: string; p_opening_key: string };
+        Returns: boolean;
+      };
+      warmup_content_recency: {
+        Args: { p_org: string; p_mailbox_ids: string[]; p_keys: string[] };
+        Returns: { library_key: string; created_at: string }[];
+      };
+      cold_ramp_feedback: { Args: { p_org: string; p_mailbox_ids: string[]; p_now: string }; Returns: { mailbox_id: string; clean_days: number; confirmed_replies: number }[] };
       accept_invitation: { Args: { token: string }; Returns: string };
       claim_due_enrollments: {
         Args: { batch: number };
         Returns: Database["public"]["Tables"]["campaign_contacts"]["Row"][];
+      };
+      ensure_unsubscribe_ticket: {
+        Args: { p_digest: string; p_org: string; p_contact: string; p_anchor: string };
+        Returns: boolean;
+      };
+      apply_unsubscribe_ticket: {
+        Args: { p_digest: string };
+        Returns: boolean;
       };
       claim_send_batch: {
         Args: { batch: number };
@@ -2459,6 +2489,15 @@ export type Database = {
         Args: { p_message: string; p_type: string; p_url: string | null; p_counted: boolean; p_reason: string | null; p_ua: string | null };
         Returns: boolean;
       };
+      queue_tracking_click: {
+        Args: { p_message: string; p_url: string; p_source_key: string; p_reason: string | null; p_ua: string | null };
+        Returns: string | null;
+      };
+      record_site_view_for_click: {
+        Args: { p_key: string; p_bucket: string; p_visitor: string; p_host: string; p_path: string; p_referrer: string | null; p_consented: boolean; p_message: string; p_click: string };
+        Returns: string;
+      };
+      finalize_tracking_clicks: { Args: { p_limit: number }; Returns: number };
       campaign_engagement: {
         Args: { p_campaign: string };
         Returns: { sent: number; opened: number; clicked: number; replied: number; bounced: number }[];

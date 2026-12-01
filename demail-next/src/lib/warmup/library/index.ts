@@ -61,17 +61,19 @@ export function findThread(key: string): LibraryThread | null {
 export function pickThread(opts: {
   seenRecently: Set<string>;
   seenEver: Map<string, number>;
+  generated?: readonly LibraryThread[];
 }): LibraryThread | null {
-  if (library.length === 0) return null;
+  const candidates = [...library, ...(opts.generated ?? [])];
+  if (candidates.length === 0) return null;
   const lastSeen = (t: LibraryThread) =>
     Math.max(0, ...keysOf(t).map((k) => opts.seenEver.get(k) ?? 0));
-  const fresh = library.filter(
+  const fresh = candidates.filter(
     (t) => !keysOf(t).some((k) => opts.seenRecently.has(k)),
   );
   if (fresh.length > 0) return fresh[randomInt(fresh.length)];
-  let best = library[0];
+  let best = candidates[0];
   let bestAt = lastSeen(best);
-  for (const t of library) {
+  for (const t of candidates) {
     const at = lastSeen(t);
     if (at < bestAt) {
       best = t;

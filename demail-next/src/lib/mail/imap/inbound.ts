@@ -7,7 +7,7 @@ import { decodeWords, parseMessage } from "./message";
 // SMTP send stored as provider_thread_id, which is how a reply finds its thread.
 export function toInbound(folder: string, uidValidity: number, f: Fetched): Inbound | null {
   if (!f.body || f.uid === null) return null;
-  const { headers: h, text, html } = parseMessage(f.body);
+  const { headers: h, text, html, deliveryStatus } = parseMessage(f.body);
   const from = parseAddress(decodeWords(h.get("from") ?? ""));
   const rfc = splitReferences(h.get("message-id"))[0] ?? null;
   const inReplyTo = splitReferences(h.get("in-reply-to"))[0] ?? null;
@@ -29,6 +29,7 @@ export function toInbound(folder: string, uidValidity: number, f: Fetched): Inbo
     text: truncate(text ?? (html ? stripHtml(html) : "")),
     sentAt,
     contentType: h.get("content-type") ?? "",
+    deliveryStatus,
     headers: {
       autoSubmitted: h.get("auto-submitted"),
       precedence: h.get("precedence"),

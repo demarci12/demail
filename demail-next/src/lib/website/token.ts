@@ -15,16 +15,25 @@ function hmac(payload: string) {
 export function signVisitMatch(messageId: string, now = Date.now()) {
   return `${messageId}.${now}.${hmac(`m:${messageId}:${now}`).toString("base64url")}`;
 }
-// Message id of a valid token issued within the last hour, else null.
-export function verifyVisitMatch(token: unknown, now = Date.now()): string | null {
+export function signStagedVisitMatch(messageId: string, clickId: string, now = Date.now()) {
+  return `v2.${messageId}.${clickId}.${now}.${hmac(`click:v2:${messageId}:${clickId}:${now}`).toString("base64url")}`;
+}
+
+export function verifyVisitMatch(token: unknown, now = Date.now()): { messageId: string; clickId?: string } | null {
   if (typeof token !== "string" || token.length > 200) return null;
   const parts = token.split(".");
-  if (parts.length !== 3 || !UUID.test(parts[0]) || !/^\d{1,16}$/.test(parts[1])) return null;
-  const expected = Buffer.from(hmac(`m:${parts[0]}:${parts[1]}`).toString("base64url"));
-  const got = Buffer.from(parts[2]);
+  const staged = parts.length === 5 && parts[0] === "v2";
+  if (!staged && parts.length !== 3) return null;
+  const messageId = staged ? parts[1] : parts[0];
+  const clickId = staged ? parts[2] : undefined;
+  const issued = staged ? parts[3] : parts[1];
+  if (!UUID.test(messageId) || (clickId !== undefined && !UUID.test(clickId)) || !/^\d{1,16}$/.test(issued)) return null;
+  const payload = staged ? `click:v2:${messageId}:${clickId}:${issued}` : `m:${messageId}:${issued}`;
+  const expected = Buffer.from(hmac(payload).toString("base64url"));
+  const got = Buffer.from(parts[parts.length - 1]);
   if (expected.length !== got.length || !timingSafeEqual(expected, got)) return null;
-  const age = now - Number(parts[1]);
-  return age >= -MAX_SKEW_MS && age <= MAX_AGE_MS ? parts[0] : null;
+  const age = now - Number(issued);
+  return age >= -MAX_SKEW_MS && age <= MAX_AGE_MS ? { messageId, clickId } : null;
 }
 // Keyed hash of tracker key, address prefix and UTC day, so no IP address is stored.
 export function siteBucket(trackerKey: string, ip: string | null, now = new Date()) {

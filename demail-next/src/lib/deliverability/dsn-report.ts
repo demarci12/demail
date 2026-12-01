@@ -1,4 +1,4 @@
-import { enhancedStatusIn } from "./dsn";
+import { addressIsFine, classifyDsnCause, confidentRecipientFailure, enhancedStatusIn } from "./dsn";
 
 const REASON_LIMIT = 500;
 const RETURNED_MESSAGE = /^[ \t]*(?:-{2,}[ \t]*original message\b|original message headers\b|message\/rfc822\b)/im;
@@ -66,6 +66,27 @@ function readGroup(group: string): DsnReport {
   };
 }
 
+export function readRecipientDeliveryStatus(part: string, email: string): DsnReport | undefined {
+  const expected = email.toLowerCase();
+  const matches = part.split(/\r?\n[ \t]*\r?\n/u).filter((group) =>
+    [...group.matchAll(/^[ \t]*(?:final|original)-recipient:[^;]*;[ \t]*(.+)$/gimu)]
+      .some((field) => recipientAddress(field[1])?.toLowerCase() === expected),
+  );
+  if (matches.length !== 1) return undefined;
+  const group = matches[0];
+  if (["final-recipient", "original-recipient", "status", "action", "diagnostic-code"]
+    .some((field) => (group.match(new RegExp(`^[ \\t]*${field}:`, "gim"))?.length ?? 0) > 1)) return undefined;
+  const report = readGroup(group);
+  return report.failedRecipient?.toLowerCase() === expected ? report : undefined;
+}
+
+export function isPermanentRecipientFailure(report: DsnReport): boolean {
+  const diagnostic = report.diagnostic ?? "";
+  return report.permanent && (report.action === undefined || report.action === "failed") &&
+    !TRANSIENT_NOTICE.test(diagnostic) && !/^4\d{2}[ -]/.test(diagnostic) &&
+    !addressIsFine(classifyDsnCause(diagnostic)) && confidentRecipientFailure(dsnReason(report));
+}
+
 function quotedReply(notice: string): string {
   const lines = notice.split(/\r?\n/u);
   const start = lines.findIndex((line) => REPLY_LINE.test(line));
@@ -108,6 +129,22 @@ export function parseDsnReport(body: string, subject = "", failedRecipients = ""
     report.originalMessageId = match[1];
   }
   return report;
+}
+
+// Require a single recipient's evidence before changing the contact's send eligibility.
+export function confirmsDsnRecipient(body: string, subject: string, failedRecipient: string | undefined, email: string): boolean {
+  const returnedAt = body.search(RETURNED_MESSAGE);
+  const notice = returnedAt < 0 ? body : body.slice(0, returnedAt);
+  if (TRANSIENT_NOTICE.test(subject)) return false;
+  const expected = email.toLowerCase();
+  if (failedRecipient && failedRecipient.toLowerCase() !== expected) return false;
+  const groups = notice.split(/\r?\n[ \t]*\r?\n/u);
+  const reports = groups.map(readGroup).filter((report) => report.isBounce || report.failedRecipient || report.diagnostic);
+  if (reports.length > 1 || (notice.match(/^[ \t]*final-recipient:/gimu)?.length ?? 0) > 1 ||
+    (notice.match(/^[ \t]*original-recipient:/gimu)?.length ?? 0) > 1) return false;
+  const report = reports[0] ?? parseDsnReport(notice, subject, failedRecipient);
+  const recipient = report.failedRecipient?.toLowerCase() ?? failedRecipient?.toLowerCase();
+  return recipient === expected && isPermanentRecipientFailure(report);
 }
 
 // The reason can contain private mail text. Keep it out of delivery history.

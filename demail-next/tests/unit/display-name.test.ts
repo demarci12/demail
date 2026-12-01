@@ -1,4 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { contactCreate, contactUpdate } from "@/lib/api/schemas";
+import { mapHubSpotContact } from "@/lib/crm/map";
 import { cleanText, displayName, hasSafeNameContent, isSafeCompany, isSafeName, nameFromEmail, validateDisplayName } from "@/lib/input";
 
 // Ported from internal/pkg/displayname: Link, Characters and NoLetter refusals.
@@ -30,6 +32,14 @@ describe("name rules (Go displayname)", () => {
 });
 
 describe("contextual Go displayname validation", () => {
+  test("contact writes validate names and allow existing names to be cleared", () => {
+    expect(contactCreate.parse({ email: "ada@example.com", first_name: " Zoe\u0308 " }).first_name).toBe("Zoë");
+    expect(contactUpdate.safeParse({ first_name: "\nAda" }).success).toBe(false);
+    expect(contactUpdate.safeParse({ first_name: "A".repeat(51) }).success).toBe(false);
+    expect(contactUpdate.parse({ last_name: null })).toEqual({ last_name: null });
+    expect(mapHubSpotContact({ email: "ada@example.com", firstname: "Ada", lastname: "example.com" }))
+      .toMatchObject({ first_name: "Ada", last_name: null });
+  });
   test("Link: a dotted IPv4 is refused", () => expect(isSafeName("192.168.1.1")).toBe(false));
   test("Link: a mailto, tel or javascript scheme followed by text is refused", () => {
     for (const v of ["mailto:bob", "tel:12345", "javascript:alert"]) expect(isSafeName(v)).toBe(false);

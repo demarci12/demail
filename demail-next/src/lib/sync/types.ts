@@ -18,6 +18,7 @@ export type Inbound = {
   text: string;
   sentAt: Date;
   contentType: string;
+  deliveryStatus?: string;
   headers: InboundHeaders;
 };
 export type SyncResult = { messages: Inbound[]; cursor: string };
@@ -25,6 +26,7 @@ export type SyncMailbox = { id: string; organization_id: string; created_at: str
 // Messages are safe to store and show in last_error: they never carry provider response bodies.
 export class SyncError extends Error {}
 export const MAX_BODY_BYTES = 100 * 1024;
+export const MAX_DELIVERY_STATUS_BYTES = 16 * 1024;
 export function truncate(text: string) {
   const buf = Buffer.from(text, "utf8");
   return buf.length <= MAX_BODY_BYTES ? text : buf.subarray(0, MAX_BODY_BYTES).toString("utf8");

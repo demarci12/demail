@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { WARMUP_LIBRARY_FLOOR, validateWarmupWording } from "@/lib/warmup/wording";
 import { findThread, library, pickThread, render } from "@/lib/warmup/library";
-import { newFilterTag } from "@/lib/warmup/tag";
+import { newFilterTag, parseFilterTag } from "@/lib/warmup/tag";
+import { judgmentRejection, reviewGeneratedBatch } from "@/lib/warmup/content-review";
 
 // Ported from the Go stack: ValidateWarmupWording, TestStaticLibraryReadsAsOrdinaryMail, warmup_filter_tag.
 describe("ValidateWarmupWording", () => {
@@ -110,9 +111,35 @@ describe("pickThread and findThread", () => {
   });
 });
 
-// Go cases that need code demail-next does not have yet; see docs/port-map/TEST_GAPS.md.
-describe("gaps: warmup content generation", () => {
-  test.todo("TestBatchRejectsRepeatedSubjectsAndOpenings: a generated thread repeating an earlier subject or opening is rejected");
-  test.todo("TestThreadJudgmentReject: judge thresholds 0.60, 0.80, naturalness < 1, confidence < 0.70 reject a thread");
-  test.todo("a chosen filter tag that fails ValidateWarmupWording is refused 400 invalid_filter_tag");
+describe("warmup content review and filter tags", () => {
+  test("TestBatchRejectsRepeatedSubjectsAndOpenings", async () => {
+    const sample = { theme: "work-planning", subject: "A card count", turns: ["How many cards?", "Five.", "Thanks.", "Any time."] };
+    const repeatedSubject = { ...sample, subject: "  A   CARD COUNT ", turns: ["Can you count the cards?", ...sample.turns.slice(1)] };
+    const repeatedOpening = { ...sample, subject: "Another subject" };
+    const judge = async () => ({ pitch: 0.2, template: 0.3, naturalness: 1, confidence: 0.9 });
+    expect(await reviewGeneratedBatch([sample, repeatedSubject, repeatedOpening], [], judge))
+      .toEqual({ accepted: [sample], lintRejected: 2, reviewRejected: 0 });
+    expect(await reviewGeneratedBatch([sample], [], async () => ({ ...await judge(), pitch: 0.60 })))
+      .toEqual({ accepted: [], lintRejected: 0, reviewRejected: 1 });
+    const [reviewed] = (await reviewGeneratedBatch([sample], library, judge)).accepted;
+    const generated = [{ ...reviewed, key: "ai:example" }];
+    const seenRecently = new Set(library.map((item) => item.key));
+    expect(pickThread({ seenRecently, seenEver: new Map(), generated })).toEqual(generated[0]);
+  });
+  test("TestThreadJudgmentReject", () => {
+    const clean = { pitch: 0.2, template: 0.3, naturalness: 1, confidence: 0.9 };
+    expect(judgmentRejection(clean)).toBeNull();
+    expect(judgmentRejection({ ...clean, pitch: 0.59, template: 0.79, confidence: 0.70 })).toBeNull();
+    expect(judgmentRejection({ ...clean, pitch: 0.60 })).toContain("pitch");
+    expect(judgmentRejection({ ...clean, template: 0.80 })).toContain("filler");
+    expect(judgmentRejection({ ...clean, naturalness: 0.5 })).toContain("unnatural");
+    expect(judgmentRejection({ ...clean, confidence: 0.69 })).toContain("unnatural");
+    expect(judgmentRejection({ ...clean, confidence: NaN })).toBe("invalid judgment");
+  });
+  test("a chosen filter tag that fails ValidateWarmupWording is invalid_filter_tag", () => {
+    expect(parseFilterTag("  mailbox\tcode  ")).toEqual({ ok: true, tag: "mailbox code" });
+    expect(parseFilterTag("warm-up notes")).toEqual({ ok: false, code: "invalid_filter_tag" });
+    expect(parseFilterTag("test message")).toEqual({ ok: false, code: "invalid_filter_tag" });
+    expect(parseFilterTag("not@example.com")).toEqual({ ok: false, code: "invalid_filter_tag" });
+  });
 });

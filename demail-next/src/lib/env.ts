@@ -30,7 +30,7 @@ export function serverEnv() {
 }
 
 const unsubscribeSecretSchema = z.string().min(32);
-const unsubscribeTokenFormatSchema = z.enum(["legacy", "v2"]).default("legacy");
+const unsubscribeTokenFormatSchema = z.enum(["legacy", "v2", "ticket"]).default("legacy");
 const unsubscribeReadKeySchema = z.object({
   secret: unsubscribeSecretSchema,
   until: z.iso.datetime({ offset: true }).transform(Date.parse),
@@ -38,7 +38,7 @@ const unsubscribeReadKeySchema = z.object({
 
 export function unsubscribeTokenFormat() {
   const parsed = unsubscribeTokenFormatSchema.safeParse(process.env.UNSUBSCRIBE_TOKEN_FORMAT || undefined);
-  if (!parsed.success) throw new Error("UNSUBSCRIBE_TOKEN_FORMAT must be legacy or v2");
+  if (!parsed.success) throw new Error("UNSUBSCRIBE_TOKEN_FORMAT must be legacy, v2 or ticket");
   return parsed.data;
 }
 

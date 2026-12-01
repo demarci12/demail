@@ -181,3 +181,11 @@ export function classifyDsnCause(text: string): DsnCause {
   if (cause === "" && has(weakBlockMarkers)) return "reputation_block";
   return cause;
 }
+
+export function confidentRecipientFailure(reason: string): boolean {
+  const status = enhancedStatusIn(reason);
+  if (/^\s*4\d{2}[ -]/.test(reason)) return false;
+  if (classifyDsnCause(reason) !== "recipient_invalid") return false;
+  return statusCause(status) === "recipient_invalid" ||
+    recipientMarkers.some((marker) => reason.toLowerCase().includes(marker));
+}

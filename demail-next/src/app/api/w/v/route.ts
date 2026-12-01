@@ -53,9 +53,10 @@ export async function POST(req: NextRequest) {
   const path = cleanPath(body.p);
   if (!key || !visitor || !path) return done();
   const referrer = typeof body.r === "string" ? normalizeHostname(body.r) : null;
-  const message = body.m === undefined || body.m === null ? null : verifyVisitMatch(body.m);
+  const match = verifyVisitMatch(body.m);
   try {
-    const { error } = await createAdminClient().rpc("record_site_view", {
+    const admin = createAdminClient();
+    const view = {
       p_key: key,
       p_bucket: siteBucket(key, clientIp(req)),
       p_visitor: visitor,
@@ -63,8 +64,10 @@ export async function POST(req: NextRequest) {
       p_path: path,
       p_referrer: referrer,
       p_consented: body.c === true,
-      p_message: message,
-    });
+    };
+    const { error } = match?.clickId
+      ? await admin.rpc("record_site_view_for_click", { ...view, p_message: match.messageId, p_click: match.clickId })
+      : await admin.rpc("record_site_view", { ...view, p_message: match?.messageId ?? null });
     if (error) console.error("site view not recorded");
   } catch {
     console.error("site view not recorded");

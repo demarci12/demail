@@ -5,7 +5,7 @@ import { DEFAULT_AI_BASE_URL, DEFAULT_AI_MODEL } from "@/lib/ai/shared";
 import { Alert, Card, PageHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
-import { removeAiKey, saveAiKey, saveAiSettings, testAi } from "./actions";
+import { addWarmupThread, removeAiKey, saveAiKey, saveAiSettings, testAi } from "./actions";
 import { getT } from "@/lib/i18n/server";
 export default async function AiSettingsPage({ searchParams }: { searchParams: Promise<{ error?: string; msg?: string }> }) {
   const { error, msg } = await searchParams;
@@ -102,6 +102,14 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
               </form>
             </div>
           </Card>
+          {enabled && process.env.WARMUP_GENERATED_CONTENT === "true" && (
+            <Card className="flex flex-col gap-3">
+              <p className="text-sm text-slate-600">{t("ai.warmupHint")}</p>
+              <form action={addWarmupThread}>
+                <Button type="submit" variant="secondary">{t("ai.warmupGenerate")}</Button>
+              </form>
+            </Card>
+          )}
         </>
       )}
     </div>

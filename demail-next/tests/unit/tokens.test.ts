@@ -259,8 +259,3 @@ describe("own-reader marker", () => {
     expect(await readerMarker(SECRET)).not.toBe(await readerMarker("t".repeat(40)));
   });
 });
-
-// Go unsublink behaviour demail-next does not have; see docs/port-map/TEST_GAPS.md.
-describe("gaps: unsubscribe links", () => {
-  test.todo("TestTicketsAreShortAndTellThemselvesApartFromSignedTokens: 22 character tickets, IsTicket false for a signed token");
-});

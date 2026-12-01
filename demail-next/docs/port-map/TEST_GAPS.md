@@ -1,22 +1,7 @@
 # Test gaps from the Go test port
 
-Go cases that the unit tests name but demail-next cannot pass yet. Each is an `it.todo` or `it.fails` in `tests/unit/`. Do not delete the test when you implement the feature: remove `.fails` or fill in the `.todo` body.
+The cases tracked in this test-port checklist now have executable coverage. Warmup generation uses batch deduplication and judgment thresholds before storing content. The worker selects reviewed content alongside the hand-written library and checks the latest use of each candidate against both mailboxes.
 
 Two tiny bugs were fixed while porting, both in pure functions: `open` in `src/lib/crypto/secretbox.ts` refused an empty sealed value (empty plaintext), and `classify` in `src/lib/sync/classify.ts` matched bounce subjects anywhere, so "Re: Undeliverable? thanks" from a person counted as a bounce (Go matches the subject prefix only).
-
-| Case (Go name) | Expected | Where to implement | Test file |
-|---|---|---|---|
-| TestDays, TestFrozenUntilCoversTheWholeFreeze | A placement freezes the warmup ramp for 72 h; day 5 placement read at day 6 gives 5, at day 15 gives 12; overlapping freezes count once, separate ones each cost a window | `src/lib/warmup/plan.ts` `dailyTarget` | warmup-plan |
-| TestTargetClampsToBaseCeilingAndCampaignCap | A mailbox backing a live campaign is capped at 5 per day; a mailbox not warming gets 5 | `src/lib/warmup/plan.ts` | warmup-plan |
-| TestSoftAdjustCutsOnAnyPlacement, TestApplyKeepsAHeartbeat | A healthy mailbox with a placement in the last 48 h is cut by 25% (round half up, never below 1) | `src/lib/warmup/plan.ts` | warmup-plan |
-| TestColdCeilingClimbsAndClamps | Cold ceiling is 5 + min(confirmed human replies, clean days x 5), clamped to the mailbox cap. `src/lib/send/ramp.ts` is a weekly time ramp instead | `src/lib/send/ramp.ts` | warmup-plan |
-| TestBatchRejectsRepeatedSubjectsAndOpenings | Generated warmup threads that repeat a subject or opening are rejected | `src/lib/warmup/` generation (not built) | warmup-wording-library |
-| TestThreadJudgmentReject | Judge thresholds 0.60, 0.80, naturalness < 1, confidence < 0.70 | `src/lib/warmup/` judge (not built) | warmup-wording-library |
-| invalid_filter_tag | A user-chosen filter tag that fails the wording check is refused | warmup settings action | warmup-wording-library |
-| TestTicketsAreShortAndTellThemselvesApartFromSignedTokens | 22 character tickets, `IsTicket` false for a signed token | `src/lib/unsubscribe.ts` | tokens |
-| Delivery report provider MIME parts | Parse provider-native delivery-status MIME parts for recipient-aware diagnostics when adapters expose them | `src/lib/sync` | dsn-report |
-| bounceclass TestAddressIsFine, TestNamesAddress | Only a confident recipient_invalid may suppress an address | `src/lib/deliverability/bounce-class.ts` | inbound-classify |
-| Click burst rule (event_tracking.go) | Clicks from one source on several links inside the burst window are machine clicks | `src/lib/tracking/record.ts` | inbound-classify |
-| displayname Kind bounds at remaining entry points | Apply the shared bounds and Unicode rules to any remaining name writes that need them | Name creation and update paths | display-name |
 
 The verifier's SMTP probe remains outside the current implementation. API rate limits, cursor pagination and idempotency have coverage in `tests/unit/api.test.ts`. Existing verification syntax and enrichment consensus are covered in `tests/unit/verify-syntax.test.ts` and `tests/unit/enrichment.test.ts`.

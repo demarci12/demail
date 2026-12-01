@@ -75,8 +75,9 @@ export function applyMapping(rows: Record<string, string>[], mapping: Record<str
   return rows.map((row) => {
     const out: ImportRow = {};
     for (const [header, target] of Object.entries(mapping)) {
-      const value = (row[header] ?? "").trim();
-      if (!value || target === "ignore") continue;
+      const raw = row[header] ?? "";
+      if (!raw.trim() || target === "ignore") continue;
+      const value = target === "first_name" || target === "last_name" ? raw : raw.trim();
       if (target === "custom") (out.custom ??= {})[header] = value;
       else out[target] = value;
     }

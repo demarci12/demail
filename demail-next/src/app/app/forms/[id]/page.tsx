@@ -112,7 +112,7 @@ export default async function FormPage({ params, searchParams }: { params: Promi
             <Input name="name" required maxLength={100} defaultValue={form.name} />
           </Field>
           <Field label={t("fm.titleLabel")}>
-            <Input name="title" maxLength={200} defaultValue={form.title} />
+            <Input name="title" defaultValue={form.title} />
           </Field>
           <Field label={t("fm.introLabel")}>
             <textarea name="intro" rows={3} maxLength={2000} defaultValue={form.intro} className={textarea} />

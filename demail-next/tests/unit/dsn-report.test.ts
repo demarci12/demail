@@ -1,7 +1,44 @@
 import { describe, expect, test } from "vitest";
-import { dsnReason, parseDsnReport } from "@/lib/deliverability/dsn-report";
+import { confirmsDsnRecipient, dsnReason, isPermanentRecipientFailure, parseDsnReport, readRecipientDeliveryStatus } from "@/lib/deliverability/dsn-report";
+import { parseMessage } from "@/lib/mail/imap/message";
+import { parseGmailMessage } from "@/lib/sync/gmail";
 
 describe("delivery status reports", () => {
+  test("IMAP and Gmail expose the MIME report separately from the visible body", () => {
+    const report = "Reporting-MTA: dns; example.com\r\n\r\nFinal-Recipient: rfc822; full@example.com\r\nAction: failed\r\nStatus: 5.2.2\r\n\r\nFinal-Recipient: rfc822; invalid@example.com\r\nAction: failed\r\nStatus: 5.1.1";
+    const visible = "Delivery incomplete --report";
+    const raw = ["Content-Type: multipart/report; boundary=report", "", "--report", "Content-Type: text/plain", "", visible,
+      "--report", "Content-Type: message/delivery-status", "", report, "--report--", ""].join("\r\n");
+    const imap = parseMessage(Buffer.from(raw));
+    const gmail = parseGmailMessage({ id: "report", payload: { mimeType: "multipart/report", parts: [
+      { mimeType: "text/plain", body: { data: Buffer.from(visible).toString("base64url") } },
+      { mimeType: "message/delivery-status", body: { data: Buffer.from(report).toString("base64url") } },
+    ] } });
+    expect(imap.text?.trim()).toBe(visible);
+    expect(gmail.text).toBe(visible);
+    for (const part of [imap.deliveryStatus, gmail.deliveryStatus]) {
+      expect(part?.trim()).toBe(report);
+      expect(isPermanentRecipientFailure(readRecipientDeliveryStatus(part!, "invalid@example.com")!)).toBe(true);
+      expect(isPermanentRecipientFailure(readRecipientDeliveryStatus(part!, "full@example.com")!)).toBe(false);
+      expect(readRecipientDeliveryStatus(part!, "unrelated@example.com")).toBeUndefined();
+    }
+  });
+  test("suppression requires a permanent recipient-specific failure", () => {
+    const email = "nobody@example.com";
+    const report = (status: string, diagnostic: string) =>
+      `Final-Recipient: rfc822; ${email}\nAction: failed\nStatus: ${status}\nDiagnostic-Code: smtp; ${diagnostic}`;
+    const invalid = report("5.1.1", "550 5.1.1 user unknown");
+    const confirms = (body: string, header?: string) => confirmsDsnRecipient(body, "Delivery failure", header, email);
+    expect(confirms(invalid)).toBe(true);
+    expect(confirms(invalid, "other@example.com")).toBe(false);
+    expect(confirms(invalid + "\n\nFinal-Recipient: rfc822; other@example.com\nStatus: 5.1.1")).toBe(false);
+    expect(confirms(report("5.2.2", "552 mailbox full"))).toBe(false);
+    expect(confirms(report("5.1.1", "550 sender address rejected"))).toBe(false);
+    expect(confirms(report("5.0.0", "550 mailbox unavailable"))).toBe(false);
+    expect(confirms(report("4.1.1", "450 user unknown"))).toBe(false);
+    expect(confirms("550 5.1.1 user unknown")).toBe(false);
+    expect(confirms("550 5.1.1 user unknown", email)).toBe(true);
+  });
   test("reads machine fields and the returned message id", () => {
     const body = [
       "Delivery failed.",

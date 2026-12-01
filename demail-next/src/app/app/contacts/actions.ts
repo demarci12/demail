@@ -6,12 +6,14 @@ import { getOrgContext } from "@/lib/org";
 import { EMAIL_PATTERN, importEmail, mergeDuplicateContacts } from "@/lib/csv";
 import type { Json } from "@/lib/database.types";
 import { verifyTargets } from "@/lib/verify/run";
+import { contactPersonName } from "@/lib/contact-name";
+import { validateDisplayName } from "@/lib/input";
 
 const text = z.string().trim().max(200).optional().transform((v) => v || null);
 const contactSchema = z.object({
   email: z.string().trim().toLowerCase().regex(EMAIL_PATTERN).max(320),
-  first_name: text,
-  last_name: text,
+  first_name: contactPersonName.transform((name) => name || null),
+  last_name: contactPersonName.transform((name) => name || null),
   company: text,
   phone: text,
 });
@@ -29,7 +31,7 @@ function fields(formData: FormData) {
 export async function createContact(formData: FormData) {
   const { supabase, org } = await getOrgContext();
   const parsed = fields(formData);
-  if (!parsed.success) redirect("/app/contacts/new?error=" + encodeURIComponent("Enter a valid email address."));
+  if (!parsed.success) redirect("/app/contacts/new?error=" + encodeURIComponent("Check the email address and use plain-text names of up to 50 characters."));
   const { data, error } = await supabase.from("contacts").insert({ ...parsed.data, organization_id: org.id }).select("id").single();
   if (error || !data) redirect("/app/contacts/new?error=" + encodeURIComponent(error?.code === "23505" ? "That email already exists." : "Could not create the contact."));
   revalidatePath("/app/contacts");
@@ -39,7 +41,7 @@ export async function createContact(formData: FormData) {
 export async function updateContact(id: string, formData: FormData) {
   const { supabase, org } = await getOrgContext();
   const parsed = fields(formData);
-  if (!parsed.success) redirect(`/app/contacts/${id}?error=` + encodeURIComponent("Enter a valid email address."));
+  if (!parsed.success) redirect(`/app/contacts/${id}?error=` + encodeURIComponent("Check the email address and use plain-text names of up to 50 characters."));
   const { error } = await supabase.from("contacts").update(parsed.data).eq("id", id).eq("organization_id", org.id);
   if (error) redirect(`/app/contacts/${id}?error=` + encodeURIComponent(error.code === "23505" ? "That email already exists." : "Could not save the contact."));
   revalidatePath("/app/contacts");
@@ -99,7 +101,11 @@ export async function importContacts(rows: unknown): Promise<ImportResult> {
   const parsed = importSchema.safeParse(rows);
   if (!parsed.success) return { ...result, error: "The file could not be read. Check the column mapping." };
 
-  const merged = mergeDuplicateContacts(parsed.data);
+  const merged = mergeDuplicateContacts(parsed.data.map((row) => ({
+    ...row,
+    first_name: validateDisplayName(row.first_name, "person", true) || undefined,
+    last_name: validateDisplayName(row.last_name, "person", true) || undefined,
+  })));
   result.skipped = merged.skipped;
   const byEmail = new Map<string, (typeof parsed.data)[number]>();
   for (const row of merged.rows) {

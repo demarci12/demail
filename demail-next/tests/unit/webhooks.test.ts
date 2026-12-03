@@ -66,6 +66,7 @@ describe("openapi", () => {
     expect(doc.openapi).toBe("3.1.0");
     expect(Object.keys(schema.properties)).toContain("email");
     expect(schema.required).toContain("email");
-    expect(Object.keys(doc.paths)).toHaveLength(10);
+    expect(doc.paths["/api/v1/mailboxes/readiness"].get["x-scope"]).toBe("mailboxes:read");
+    expect(Object.keys(doc.paths)).toHaveLength(11);
   });
 });

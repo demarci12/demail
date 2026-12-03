@@ -1,4 +1,6 @@
 "use server";
+
+import { stepFields } from "@/lib/campaign-step-fields";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -13,7 +15,7 @@ import { parseStepDraft } from "@/lib/ai/shared";
 import { cleanPath, cleanText, isSafeCompany } from "@/lib/input";
 import type { Database } from "@/lib/database.types";
 import { RULE_INTENTS, RULE_TRIGGERS } from "@/lib/send/rules";
-import { BRANCH_ACTIONS, BRANCH_CONDITIONS, graphProblems, type BranchAction, type BranchCondition } from "@/lib/send/branch";
+import { BRANCH_ACTIONS, BRANCH_CONDITIONS, campaignLaunchProblems, graphProblems, type BranchAction, type BranchCondition } from "@/lib/send/branch";
 import { recordAudit } from "@/lib/audit";
 import { campaignSettings } from "@/lib/campaign-settings";
 const uuid = z.string().uuid();
@@ -78,9 +80,7 @@ export async function launchCampaign(id: string) {
     supabase.from("campaign_mailboxes").select("mailbox_id", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id),
     supabase.from("campaign_steps").select("*").eq("campaign_id", id).eq("organization_id", org.id).order("position"),
   ]);
-  if (!emailSteps) back(id, "error", "Add at least one email step before launching.");
-  if (!senders) back(id, "error", "Select at least one sender before launching.");
-  const problems = graphProblems(allSteps ?? []);
+  const problems = campaignLaunchProblems(allSteps ?? [], emailSteps ?? 0, senders ?? 0);
   if (problems.length) back(id, "error", problems[0]);
   await supabase.from("campaigns").update({ status: "active" }).eq("id", id).eq("organization_id", org.id);
   await recordAudit({ orgId: org.id, actor: user.id, action: "campaign.launched", targetType: "campaign", targetId: id });
@@ -94,30 +94,6 @@ export async function pauseCampaign(id: string) {
   revalidatePath(`/app/campaigns/${id}`);
   back(id, "msg", "Campaign paused.");
 }
-const stepSchema = z.object({
-  name: z.string().trim().max(200).optional().transform((v) => v || null),
-  subject: z.string().trim().max(500).optional(),
-  body_plain: z.string().max(20000).optional(),
-  amount: z.coerce.number().int().min(1).max(365).optional(),
-  unit: z.enum(["minutes", "hours", "days"]).optional(),
-});
-const UNIT_SECONDS = { minutes: 60, hours: 3600, days: 86400 } as const;
-function stepFields(type: "email" | "wait", formData: FormData) {
-  const p = stepSchema.safeParse({
-    name: formData.get("name") ?? undefined,
-    subject: formData.get("subject") ?? undefined,
-    body_plain: formData.get("body_plain") ?? undefined,
-    amount: formData.get("amount") ?? undefined,
-    unit: formData.get("unit") ?? undefined,
-  });
-  if (!p.success) return null;
-  if (type === "email") {
-    if (!p.data.subject?.trim() || !p.data.body_plain?.trim()) return null;
-    return { type, name: p.data.name, subject: p.data.subject, body_plain: p.data.body_plain, wait_seconds: null };
-  }
-  if (!p.data.amount || !p.data.unit) return null;
-  return { type, name: p.data.name, subject: null, body_plain: null, wait_seconds: p.data.amount * UNIT_SECONDS[p.data.unit] };
-}
 // Positions shift under in-flight enrollments, so steps only change while the campaign is not sending.
 async function stepsEditable(id: string) {
   const ctx = await editableCampaign(id);
@@ -127,8 +103,20 @@ async function stepsEditable(id: string) {
 type OrgSupabase = Awaited<ReturnType<typeof getOrgContext>>["supabase"];
 type StepInsert = Omit<Database["public"]["Tables"]["campaign_steps"]["Insert"], "campaign_id" | "organization_id" | "position">;
 async function insertStep(supabase: OrgSupabase, orgId: string, id: string, fields: StepInsert) {
-  const { data: last } = await supabase.from("campaign_steps").select("position").eq("campaign_id", id).eq("organization_id", orgId).order("position", { ascending: false }).limit(1).maybeSingle();
-  const { error } = await supabase.from("campaign_steps").insert({ ...fields, campaign_id: id, organization_id: orgId, position: (last?.position ?? -1) + 1 });
+  const { error } = await supabase.rpc("append_campaign_step", {
+    p_org: orgId,
+    p_campaign: id,
+    p_type: fields.type,
+    p_name: fields.name ?? null,
+    p_subject: fields.subject ?? null,
+    p_body_plain: fields.body_plain ?? null,
+    p_wait_seconds: fields.wait_seconds ?? null,
+    p_branch_condition: fields.branch_condition,
+    p_branch_tracker_id: fields.branch_tracker_id,
+    p_branch_path: fields.branch_path,
+    p_yes_action: fields.yes_action,
+    p_no_action: fields.no_action,
+  });
   return error;
 }
 export async function addStep(id: string, type: "email" | "wait", formData: FormData) {

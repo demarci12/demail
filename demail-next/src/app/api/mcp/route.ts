@@ -1,0 +1,380 @@
+import { z } from "zod";
+import { api, ok } from "@/lib/api/handler";
+import { transition } from "@/lib/api/campaign-state";
+import { createContact, getContact, listContacts, updateContact } from "@/lib/api/contacts";
+import { stepSchema } from "@/lib/campaign-step-fields";
+import { appendCampaignStep, createCampaignDraft, getCampaign, inspectCampaignLaunch, listCampaignEnrollments, listCampaigns, listCampaignSenders, listCampaignSteps, updateCampaignSettings } from "@/lib/api/campaigns";
+import { hasScope, type Scope } from "@/lib/api/keys";
+import { campaignCreate, campaignUpdate, contactCreate, contactUpdate, labelCreate, suppressionCreate } from "@/lib/api/schemas";
+import { ApiError } from "@/lib/api/errors";
+import { changeContactLabel, createLabel, listLabels } from "@/lib/api/labels";
+import { listSuppression, suppressRecipient } from "@/lib/api/suppression";
+import { listMailboxes } from "@/lib/api/mailboxes";
+import { DEFAULT_LIMIT, MAX_LIMIT } from "@/lib/api/pagination";
+import { readMailboxReadiness } from "@/lib/api/mailbox-readiness";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const versions = ["2025-11-25", "2025-06-18", "2025-03-26"];
+const envelope = z.object({
+  jsonrpc: z.literal("2.0"),
+  id: z.union([z.string(), z.number().int()]).optional(),
+  method: z.string(),
+  params: z.record(z.string(), z.unknown()).optional(),
+});
+const readinessArgs = z.strictObject({});
+const listArgs = z.strictObject({
+  limit: z.number().int().min(1).max(MAX_LIMIT).optional(),
+  cursor: z.string().min(1).max(200).optional(),
+});
+const contactListArgs = listArgs.extend({ email: z.string().max(320).optional() });
+const idArgs = z.strictObject({ id: z.uuid() });
+const idempotencyKey = z.string().regex(/^[!-~]{1,128}$/);
+const draftArgs = z.strictObject({
+  idempotency_key: idempotencyKey,
+  campaign: campaignCreate,
+});
+const pauseCampaignArgs = idArgs.extend({ idempotency_key: idempotencyKey });
+const updateCampaignArgs = pauseCampaignArgs.extend({ settings: campaignUpdate });
+const createContactArgs = z.strictObject({ idempotency_key: idempotencyKey, contact: contactCreate });
+const suppressRecipientArgs = z.strictObject({ idempotency_key: idempotencyKey, recipient: suppressionCreate });
+const createLabelArgs = z.strictObject({ idempotency_key: idempotencyKey, label: labelCreate });
+const assignLabelArgs = z.strictObject({ idempotency_key: idempotencyKey, contact_id: z.uuid(), label_id: z.uuid() });
+const updateContactArgs = idArgs.extend({ idempotency_key: idempotencyKey, contact: contactUpdate });
+const listStepArgs = idArgs.extend({
+  limit: z.number().int().min(1).max(25).optional(),
+  after_position: z.number().int().nonnegative().max(2147483647).optional(),
+});
+const enrollmentArgs = listArgs.extend({ id: z.uuid() });
+const senderArgs = idArgs.extend({ limit: z.number().int().min(1).max(MAX_LIMIT).optional(), after_mailbox_id: z.uuid().optional() });
+const appendStepArgs = idArgs.extend({ idempotency_key: idempotencyKey, type: z.enum(["email", "wait"]), step: stepSchema });
+const call = z.discriminatedUnion("name", [
+  z.object({ name: z.literal("mailbox_readiness"), arguments: readinessArgs.optional() }),
+  z.object({ name: z.literal("list_mailboxes"), arguments: listArgs.optional() }),
+  z.object({ name: z.literal("list_campaigns"), arguments: listArgs.optional() }),
+  z.object({ name: z.literal("get_campaign"), arguments: idArgs }),
+  z.object({ name: z.literal("inspect_campaign_launch"), arguments: idArgs }),
+  z.object({ name: z.literal("list_campaign_steps"), arguments: listStepArgs }),
+  z.object({ name: z.literal("append_campaign_step"), arguments: appendStepArgs }),
+  z.object({ name: z.literal("list_campaign_enrollments"), arguments: enrollmentArgs }),
+  z.object({ name: z.literal("list_campaign_senders"), arguments: senderArgs }),
+  z.object({ name: z.literal("create_campaign_draft"), arguments: draftArgs }),
+  z.object({ name: z.literal("update_campaign_settings"), arguments: updateCampaignArgs }),
+  z.object({ name: z.literal("pause_campaign"), arguments: pauseCampaignArgs }),
+  z.object({ name: z.literal("list_contacts"), arguments: contactListArgs.optional() }),
+  z.object({ name: z.literal("get_contact"), arguments: idArgs }),
+  z.object({ name: z.literal("create_contact"), arguments: createContactArgs }),
+  z.object({ name: z.literal("update_contact"), arguments: updateContactArgs }),
+  z.object({ name: z.literal("list_suppression"), arguments: listArgs.optional() }),
+  z.object({ name: z.literal("suppress_recipient"), arguments: suppressRecipientArgs }),
+  z.object({ name: z.literal("list_labels"), arguments: listArgs.optional() }),
+  z.object({ name: z.literal("create_label"), arguments: createLabelArgs }),
+  z.object({ name: z.literal("assign_contact_label"), arguments: assignLabelArgs }),
+  z.object({ name: z.literal("remove_contact_label"), arguments: assignLabelArgs }),
+]);
+const toolScopes: Record<z.infer<typeof call>["name"], Scope> = {
+  mailbox_readiness: "mailboxes:read",
+  list_mailboxes: "mailboxes:read",
+  list_campaigns: "campaigns:read",
+  get_campaign: "campaigns:read",
+  inspect_campaign_launch: "campaigns:read",
+  list_campaign_steps: "campaigns:read",
+  append_campaign_step: "campaigns:write",
+  list_campaign_enrollments: "campaigns:read",
+  list_campaign_senders: "campaigns:read",
+  create_campaign_draft: "campaigns:write",
+  update_campaign_settings: "campaigns:write",
+  pause_campaign: "campaigns:write",
+  list_contacts: "contacts:read",
+  get_contact: "contacts:read",
+  create_contact: "contacts:write",
+  update_contact: "contacts:write",
+  list_suppression: "suppression:read",
+  suppress_recipient: "suppression:write",
+  list_labels: "labels:read",
+  create_label: "labels:write",
+  assign_contact_label: "contacts:write",
+  remove_contact_label: "contacts:write",
+};
+const tools = [
+  {
+    name: "mailbox_readiness",
+    description: "Check stored mailbox configuration and get the next setup action for this workspace.",
+    inputSchema: z.toJSONSchema(readinessArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "list_mailboxes",
+    description: "List configured mailboxes and their stored status. Pass pagination.next_cursor unchanged to continue.",
+    inputSchema: z.toJSONSchema(listArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "list_campaigns",
+    description: "List workspace campaigns and their stored status. Pass pagination.next_cursor unchanged to continue.",
+    inputSchema: z.toJSONSchema(listArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "get_campaign",
+    description: "Read a campaign and its stored settings by its workspace campaign ID.",
+    inputSchema: z.toJSONSchema(idArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "list_contacts",
+    description: "List workspace contacts, optionally filtering to one exact email address. Pass pagination.next_cursor unchanged to continue.",
+    inputSchema: z.toJSONSchema(contactListArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "get_contact",
+    description: "Read a workspace contact by ID, including its stored subscription flag.",
+    inputSchema: z.toJSONSchema(idArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "list_suppression",
+    description: "List stored recipient suppressions, including campaign scope and expiration. Pass pagination.next_cursor unchanged to continue.",
+    inputSchema: z.toJSONSchema(listArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "list_labels",
+    description: "List existing contact labels in the workspace. Pass pagination.next_cursor unchanged to continue.",
+    inputSchema: z.toJSONSchema(listArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "create_campaign_draft",
+    description: "Save campaign settings as a draft. Reuse the same idempotency key and campaign settings for a retry.",
+    inputSchema: z.toJSONSchema(draftArgs, { io: "input" }),
+    annotations: { readOnlyHint: false },
+  },
+  {
+    name: "update_campaign_settings",
+    description: "Save campaign settings without changing campaign status. Reuse the same idempotency key and settings for a retry.",
+    inputSchema: z.toJSONSchema(updateCampaignArgs, { io: "input" }),
+    annotations: { readOnlyHint: false },
+  },
+  {
+    name: "pause_campaign",
+    description: "Pause an active campaign by ID. Reuse the same idempotency key and campaign ID for a retry.",
+    inputSchema: z.toJSONSchema(pauseCampaignArgs),
+    annotations: { readOnlyHint: false },
+  },
+  {
+    name: "create_contact",
+    description: "Save one contact in the workspace. An existing email returns a conflict. Reuse the same idempotency key and contact for a retry.",
+    inputSchema: z.toJSONSchema(createContactArgs, { io: "input" }),
+    annotations: { readOnlyHint: false },
+  },
+  {
+    name: "suppress_recipient",
+    description: "Add an email address to the workspace suppression list. Reuse the same idempotency key and recipient for a retry.",
+    inputSchema: z.toJSONSchema(suppressRecipientArgs, { io: "input" }),
+    annotations: { readOnlyHint: false },
+  },
+  {
+    name: "create_label",
+    description: "Create a contact label in the workspace.",
+    inputSchema: z.toJSONSchema(createLabelArgs, { io: "input" }),
+    annotations: { readOnlyHint: false },
+  },
+  {
+    name: "assign_contact_label",
+    description: "Assign an existing workspace label to a contact. An existing assignment is accepted.",
+    inputSchema: z.toJSONSchema(assignLabelArgs),
+    annotations: { readOnlyHint: false, idempotentHint: true },
+  },
+  {
+    name: "update_contact",
+    description: "Update allowed fields on an existing workspace contact.",
+    inputSchema: z.toJSONSchema(updateContactArgs, { io: "input" }),
+    annotations: { readOnlyHint: false },
+  },
+  {
+    name: "remove_contact_label",
+    description: "Remove a workspace label from a contact without deleting either record.",
+    inputSchema: z.toJSONSchema(assignLabelArgs),
+    annotations: { readOnlyHint: false, idempotentHint: true },
+  },
+  {
+    name: "inspect_campaign_launch",
+    description: "Check for an email step, an active assigned sender, valid sequence branches, and an active enrollment before launch.",
+    inputSchema: z.toJSONSchema(idArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "list_campaign_steps",
+    description: "Read a campaign sequence in position order, including email copy, waits, and branch targets. Continue with next_after_position when present.",
+    inputSchema: z.toJSONSchema(listStepArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "list_campaign_enrollments",
+    description: "List contacts enrolled in a workspace campaign with their stored status and send timing.",
+    inputSchema: z.toJSONSchema(enrollmentArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "list_campaign_senders",
+    description: "List mailbox IDs assigned to a campaign and their stored status. Continue with next_after_mailbox_id when present.",
+    inputSchema: z.toJSONSchema(senderArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "append_campaign_step",
+    description: "Append an email or wait step to a campaign that is not active.",
+    inputSchema: z.toJSONSchema(appendStepArgs, { io: "input" }),
+    annotations: { readOnlyHint: false },
+  },
+] as const;
+
+function rpcError(id: string | number | null, code: number, message: string, status = 200) {
+  return ok({ jsonrpc: "2.0", id, error: { code, message } }, status);
+}
+
+const handle = api(null, async ({ body, db, scopes, runWrite, requestId }) => {
+  const parsed = envelope.safeParse(body);
+  if (!parsed.success) return rpcError(null, -32600, "Invalid Request", 400);
+  const { id, method, params } = parsed.data;
+  if (id === undefined) {
+    return method.startsWith("notifications/")
+      ? { status: 202 }
+      : rpcError(null, -32600, "Invalid Request", 400);
+  }
+  const reply = (result: unknown) => ok({ jsonrpc: "2.0", id, result });
+
+  switch (method) {
+    case "initialize": {
+      const requested = params?.protocolVersion;
+      if (typeof requested !== "string") return rpcError(id, -32602, "Invalid params");
+      return reply({
+        protocolVersion: versions.includes(requested) ? requested : versions[0],
+        capabilities: { tools: {} },
+        serverInfo: { name: "demail", version: "0.1.0" },
+        instructions: "Use tools/list to see operations allowed by your workspace key. Check mailbox_readiness before setup and inspect_campaign_launch before asking a member to launch. For retries, reuse the same idempotency key and arguments.",
+      });
+    }
+    case "ping":
+      return reply({});
+    case "tools/list":
+      return reply({ tools: tools.filter((item) => hasScope(scopes, toolScopes[item.name])) });
+    case "tools/call": {
+      const request = call.safeParse(params);
+      if (!request.success) return rpcError(id, -32602, "Unknown tool or invalid arguments");
+      const toolRequest = request.data;
+      if (!hasScope(scopes, toolScopes[toolRequest.name])) return rpcError(id, -32000, "Tool permission denied");
+      try {
+        let result;
+        if (toolRequest.name === "mailbox_readiness") {
+          result = await readMailboxReadiness(db);
+        } else if (toolRequest.name === "inspect_campaign_launch") {
+          result = await inspectCampaignLaunch(db, toolRequest.arguments.id);
+        } else if (toolRequest.name === "list_campaign_steps") {
+          const { id, limit = 10, after_position } = toolRequest.arguments;
+          result = await listCampaignSteps(db, id, limit, after_position);
+        } else if (toolRequest.name === "list_campaign_enrollments") {
+          const { id, limit = DEFAULT_LIMIT, cursor } = toolRequest.arguments;
+          result = await listCampaignEnrollments(db, id, limit, cursor);
+        } else if (toolRequest.name === "list_campaign_senders") {
+          const { id, limit = DEFAULT_LIMIT, after_mailbox_id } = toolRequest.arguments;
+          result = await listCampaignSenders(db, id, limit, after_mailbox_id);
+        } else if (toolRequest.name === "append_campaign_step") {
+          const { id, idempotency_key, type, step } = toolRequest.arguments;
+          const write = await runWrite("campaigns:write", idempotency_key, toolRequest.name, { id, type, step },
+            async () => ok(await appendCampaignStep(db, id, type, step), 201));
+          result = write.body;
+        } else if (toolRequest.name === "get_campaign") {
+          result = await getCampaign(db, toolRequest.arguments.id);
+        } else if (toolRequest.name === "create_campaign_draft") {
+          const { idempotency_key, campaign } = toolRequest.arguments;
+          const write = await runWrite("campaigns:write", idempotency_key, toolRequest.name, campaign,
+            async () => ok(await createCampaignDraft(db, campaign), 201));
+          result = write.body;
+        } else if (toolRequest.name === "update_campaign_settings") {
+          const { id, idempotency_key, settings } = toolRequest.arguments;
+          const write = await runWrite("campaigns:write", idempotency_key, toolRequest.name, { id, settings },
+            async () => ok(await updateCampaignSettings(db, id, settings)));
+          result = write.body;
+        } else if (toolRequest.name === "pause_campaign") {
+          const { id, idempotency_key } = toolRequest.arguments;
+          const write = await runWrite("campaigns:write", idempotency_key, toolRequest.name, { id },
+            () => transition(db, id, "active", "paused"));
+          result = write.body;
+        } else if (toolRequest.name === "get_contact") {
+          result = await getContact(db, toolRequest.arguments.id);
+        } else if (toolRequest.name === "create_contact") {
+          const { idempotency_key, contact } = toolRequest.arguments;
+          const write = await runWrite("contacts:write", idempotency_key, toolRequest.name, contact,
+            async () => ok(await createContact(db, contact), 201));
+          result = write.body;
+        } else if (toolRequest.name === "suppress_recipient") {
+          const { idempotency_key, recipient } = toolRequest.arguments;
+          const write = await runWrite("suppression:write", idempotency_key, toolRequest.name, recipient,
+            async () => ok(await suppressRecipient(db, recipient), 201));
+          result = write.body;
+        } else if (toolRequest.name === "create_label") {
+          const { idempotency_key, label } = toolRequest.arguments;
+          const write = await runWrite("labels:write", idempotency_key, toolRequest.name, label,
+            async () => ok(await createLabel(db, label), 201));
+          result = write.body;
+        } else if (toolRequest.name === "update_contact") {
+          const { id, idempotency_key, contact } = toolRequest.arguments;
+          const write = await runWrite("contacts:write", idempotency_key, toolRequest.name, { id, contact },
+            async () => ok(await updateContact(db, id, contact)));
+          result = write.body;
+        } else if (toolRequest.name === "assign_contact_label" || toolRequest.name === "remove_contact_label") {
+          const { idempotency_key, contact_id, label_id } = toolRequest.arguments;
+          const assignment = { contact_id, label_id };
+          const write = await runWrite("contacts:write", idempotency_key, toolRequest.name, assignment, async () => {
+            await changeContactLabel(db, contact_id, label_id, toolRequest.name === "assign_contact_label");
+            return ok(assignment);
+          });
+          result = write.body;
+        } else if (toolRequest.name === "list_contacts") {
+          const args = toolRequest.arguments;
+          result = await listContacts(db, args?.limit ?? DEFAULT_LIMIT, args?.cursor, args?.email);
+        } else {
+          const list = {
+            list_mailboxes: listMailboxes,
+            list_campaigns: listCampaigns,
+            list_suppression: listSuppression,
+            list_labels: listLabels,
+          }[toolRequest.name];
+          result = await list(db, toolRequest.arguments?.limit ?? DEFAULT_LIMIT, toolRequest.arguments?.cursor);
+        }
+        return reply({ content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result });
+      } catch (error) {
+        if (error instanceof ApiError) {
+          return reply({ content: [{ type: "text", text: error.message }], isError: true });
+        }
+        console.error("MCP tool failed", { requestId, tool: toolRequest.name, error: error instanceof Error ? error.name : "unknown" });
+        return rpcError(id, -32603, "Internal error");
+      }
+    }
+    default:
+      return rpcError(id, -32601, "Method not found");
+  }
+}, { rpcPost: true });
+
+function transportError(request: Request) {
+  const origin = request.headers.get("origin");
+  if (origin !== null && origin !== new URL(request.url).origin) return new Response(null, { status: 403 });
+  const version = request.headers.get("mcp-protocol-version");
+  if (version !== null && !versions.includes(version)) return new Response(null, { status: 400 });
+}
+
+export async function POST(request: Request, route: Parameters<typeof handle>[1]) {
+  const refused = transportError(request);
+  if (refused) return refused;
+  const type = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  if (type !== "application/json") return new Response(null, { status: 415 });
+  return handle(request, route);
+}
+
+export function GET(request: Request) {
+  return transportError(request) ?? new Response(null, { status: 405, headers: { Allow: "POST" } });
+}

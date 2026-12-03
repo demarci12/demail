@@ -59,3 +59,11 @@ export function graphProblems(steps: GraphStep[]): string[] {
   });
   return problems;
 }
+
+export function campaignLaunchProblems(steps: GraphStep[], emailSteps: number, senders: number) {
+  return [
+    ...(!emailSteps ? ["Add at least one email step before launching."] : []),
+    ...(!senders ? ["Select at least one sender before launching."] : []),
+    ...graphProblems(steps),
+  ];
+}

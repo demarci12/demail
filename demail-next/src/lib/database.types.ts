@@ -2433,6 +2433,23 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      append_campaign_step: {
+        Args: {
+          p_org: string;
+          p_campaign: string;
+          p_type: Database["public"]["Enums"]["step_type"];
+          p_name: string | null;
+          p_subject: string | null;
+          p_body_plain: string | null;
+          p_wait_seconds: number | null;
+          p_branch_condition?: string | null;
+          p_branch_tracker_id?: string | null;
+          p_branch_path?: string | null;
+          p_yes_action?: string | null;
+          p_no_action?: string | null;
+        };
+        Returns: Database["public"]["Tables"]["campaign_steps"]["Row"];
+      };
       warmup_placement_signals: { Args: { p_org: string; p_now: string; p_mailbox_ids: string[] }; Returns: { mailbox_id: string; frozen_ms: number; latest_at: string | null }[] };
       warmup_campaign_mailboxes: { Args: { p_org: string; p_mailbox_ids: string[] }; Returns: { mailbox_id: string }[] };
       save_reviewed_warmup_thread: {

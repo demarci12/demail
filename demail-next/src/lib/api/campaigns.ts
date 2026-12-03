@@ -1,0 +1,124 @@
+import { ApiError } from "./errors";
+import { parseStepFields } from "@/lib/campaign-step-fields";
+import { campaignLaunchProblems, type GraphStep } from "@/lib/send/branch";
+import { dbFail, notFound, parseBody } from "./handler";
+import { afterCursorFilter, decodeCursor, isUuid, pageOf } from "./pagination";
+import { campaignMetadataWriteFail } from "./campaign-state";
+import { CAMPAIGN_COLUMNS, CAMPAIGN_METADATA_COLUMNS, campaignCreate, campaignUpdate } from "./schemas";
+import type { ScopedDb } from "./scope";
+
+export async function listCampaigns(db: ScopedDb, limit: number, cursor?: string) {
+  let query = db.select("campaigns", CAMPAIGN_COLUMNS).order("created_at").order("id").limit(limit + 1);
+  if (cursor) query = query.or(afterCursorFilter(decodeCursor(cursor)));
+  const { data, error } = await query;
+  if (error) dbFail(error);
+  return pageOf((data ?? []) as unknown as { created_at: string; id: string }[], limit);
+}
+
+export async function getCampaign(db: ScopedDb, id: string) {
+  if (!isUuid(id)) return notFound("Campaign");
+  const { data, error } = await db.select("campaigns", CAMPAIGN_METADATA_COLUMNS).eq("id", id).maybeSingle();
+  if (error) dbFail(error);
+  if (!data) return notFound("Campaign");
+  return { data };
+}
+
+export async function createCampaignDraft(db: ScopedDb, input: unknown) {
+  const metadata = parseBody(campaignCreate, input);
+  const { data, error } = await db.insert("campaigns", metadata).select(CAMPAIGN_METADATA_COLUMNS).single();
+  if (error) campaignMetadataWriteFail(error);
+  return { data };
+}
+
+export async function updateCampaignSettings(db: ScopedDb, id: string, input: unknown) {
+  if (!isUuid(id)) return notFound("Campaign");
+  const metadata = parseBody(campaignUpdate, input);
+  const { data, error } = await db.update("campaigns", metadata).eq("id", id).select(CAMPAIGN_METADATA_COLUMNS).maybeSingle();
+  if (error) campaignMetadataWriteFail(error);
+  if (!data) return notFound("Campaign");
+  return { data };
+}
+
+export async function inspectCampaignLaunch(db: ScopedDb, id: string) {
+  await getCampaign(db, id);
+  const [steps, senders, activeSenders, enrollments, activeEnrollments] = await Promise.all([
+    db.select("campaign_steps", "id, position, type, branch_condition, yes_action, yes_step_id, no_action, no_step_id", { count: "exact" }).eq("campaign_id", id).order("position"),
+    db.select("campaign_mailboxes", "mailbox_id", { count: "exact" }).eq("campaign_id", id).limit(1),
+    db.select("campaign_mailboxes", "mailbox_id, mailboxes!inner(status)", { count: "exact" })
+      .eq("campaign_id", id).eq("mailboxes.status", "active").limit(1),
+    db.select("campaign_contacts", "id", { count: "exact" }).eq("campaign_id", id).limit(1),
+    db.select("campaign_contacts", "id", { count: "exact" }).eq("campaign_id", id).eq("status", "active").limit(1),
+  ]);
+  const error = steps.error ?? senders.error ?? activeSenders.error ?? enrollments.error ?? activeEnrollments.error;
+  if (error) dbFail(error);
+  const graph = (steps.data ?? []) as unknown as GraphStep[];
+  if (steps.count !== graph.length || senders.count === null || activeSenders.count === null ||
+      enrollments.count === null || activeEnrollments.count === null) {
+    return { campaign_id: id, status: "incomplete", problems: ["The full campaign configuration could not be inspected."] };
+  }
+  const problems = campaignLaunchProblems(graph, graph.filter((step) => step.type === "email").length, senders.count);
+  if (senders.count > 0 && activeSenders.count === 0) problems.push("Activate at least one assigned sender before sending.");
+  if (enrollments.count === 0) problems.push("Enroll at least one contact before sending.");
+  else if (activeEnrollments.count === 0) problems.push("No enrolled contact is active.");
+  return {
+    campaign_id: id,
+    status: problems.length ? "blocked" : "checks_passed",
+    problems,
+    assigned_senders: senders.count,
+    active_assigned_senders: activeSenders.count,
+    enrolled_contacts: enrollments.count,
+    active_enrollments: activeEnrollments.count,
+  };
+}
+
+export async function listCampaignSteps(db: ScopedDb, id: string, limit: number, afterPosition?: number) {
+  await getCampaign(db, id);
+  let query = db.select("campaign_steps",
+    "id, position, type, name, subject, body_plain, wait_seconds, branch_condition, yes_action, yes_step_id, no_action, no_step_id")
+    .eq("campaign_id", id).order("position").limit(limit + 1);
+  if (afterPosition !== undefined) query = query.gt("position", afterPosition);
+  const { data, error } = await query;
+  if (error) dbFail(error);
+  const rows = (data ?? []) as unknown as { position: number }[];
+  const more = rows.length > limit;
+  const page = rows.slice(0, limit);
+  return { data: page, next_after_position: more ? page[page.length - 1].position : null };
+}
+
+export async function listCampaignEnrollments(db: ScopedDb, id: string, limit: number, cursor?: string) {
+  await getCampaign(db, id);
+  let query = db.select("campaign_contacts", "id, contact_id, status, current_step, next_send_at, last_sent_at, created_at")
+    .eq("campaign_id", id).order("created_at").order("id").limit(limit + 1);
+  if (cursor) query = query.or(afterCursorFilter(decodeCursor(cursor)));
+  const { data, error } = await query;
+  if (error) dbFail(error);
+  return pageOf((data ?? []) as unknown as { created_at: string; id: string }[], limit);
+}
+
+export async function listCampaignSenders(db: ScopedDb, id: string, limit: number, afterMailboxId?: string) {
+  await getCampaign(db, id);
+  let query = db.select("campaign_mailboxes", "mailbox_id, mailboxes!inner(status)")
+    .eq("campaign_id", id).order("mailbox_id").limit(limit + 1);
+  if (afterMailboxId) query = query.gt("mailbox_id", afterMailboxId);
+  const { data, error } = await query;
+  if (error) dbFail(error);
+  const rows = (data ?? []) as unknown as { mailbox_id: string; mailboxes: { status: string } }[];
+  const page = rows.slice(0, limit);
+  return {
+    data: page.map(({ mailbox_id, mailboxes }) => ({ mailbox_id, status: mailboxes.status })),
+    next_after_mailbox_id: rows.length > limit ? page[page.length - 1].mailbox_id : null,
+  };
+}
+
+export async function appendCampaignStep(db: ScopedDb, id: string, type: "email" | "wait", input: unknown) {
+  const fields = parseStepFields(type, input);
+  if (!fields) throw new ApiError(400, "invalid_request", "Provide a subject and body for email, or an amount and unit for a wait.");
+  const { data, error } = await db.appendCampaignStep({
+    p_campaign: id, p_type: type, p_name: fields.name, p_subject: fields.subject,
+    p_body_plain: fields.body_plain, p_wait_seconds: fields.wait_seconds,
+  });
+  if (error?.code === "PT404") return notFound("Campaign");
+  if (error?.code === "PT409") throw new ApiError(409, "conflict", "Pause the campaign before changing steps.");
+  if (error) dbFail(error);
+  return { data };
+}

@@ -65,6 +65,7 @@ export function openApiDocument(serverUrl: string) {
         post: { summary: "Suppress an address", "x-scope": "suppression:write", parameters: [idem], requestBody: body(suppressionCreate), responses: { "201": { description: "Created" }, ...errors("400", "401", "403", "409", "422", "429") } },
       },
       "/api/v1/mailboxes": { get: list("List mailboxes (read only)", "mailboxes:read") },
+      "/api/v1/mailboxes/readiness": { get: { summary: "Check mailbox configuration readiness", "x-scope": "mailboxes:read", responses: { "200": { description: "Mailbox state and recommended next action, based on stored status." }, ...errors("401", "403", "429", "500") } } },
     },
     components: {
       securitySchemes: { bearer: { type: "http", scheme: "bearer", description: `Scopes: ${SCOPES.join(", ")}. A write scope includes the read of the same resource.` } },

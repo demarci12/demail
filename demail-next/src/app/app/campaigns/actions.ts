@@ -64,12 +64,8 @@ export async function updateCampaign(id: string, formData: FormData) {
 export async function saveSenders(id: string, formData: FormData) {
   const { supabase, org } = await editableCampaign(id);
   const ids = formData.getAll("mailbox").map(String).filter((v) => uuid.safeParse(v).success);
-  await supabase.from("campaign_mailboxes").delete().eq("campaign_id", id).eq("organization_id", org.id);
-  if (ids.length) {
-    // Composite foreign keys reject a mailbox from another organization.
-    const { error } = await supabase.from("campaign_mailboxes").insert(ids.map((mailbox_id) => ({ campaign_id: id, mailbox_id, organization_id: org.id })));
-    if (error) back(id, "error", "Could not save the senders.");
-  }
+  const { error } = await supabase.rpc("replace_campaign_senders", { p_org: org.id, p_campaign: id, p_mailbox_ids: ids });
+  if (error) back(id, "error", "Could not save the senders.");
   revalidatePath(`/app/campaigns/${id}`);
   back(id, "msg", "Senders saved.");
 }

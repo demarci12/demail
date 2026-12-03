@@ -3,7 +3,7 @@ import { api, ok } from "@/lib/api/handler";
 import { transition } from "@/lib/api/campaign-state";
 import { createContact, getContact, listContacts, updateContact } from "@/lib/api/contacts";
 import { stepSchema } from "@/lib/campaign-step-fields";
-import { appendCampaignStep, createCampaignDraft, enrollCampaignDraft, getCampaign, inspectCampaignLaunch, listCampaignEnrollments, listCampaigns, listCampaignSenders, listCampaignSteps, updateCampaignSettings } from "@/lib/api/campaigns";
+import { appendCampaignStep, createCampaignDraft, enrollCampaignDraft, getCampaign, inspectCampaignLaunch, listCampaignEnrollments, listCampaigns, listCampaignSenders, listCampaignSteps, replaceCampaignSenders, updateCampaignSettings } from "@/lib/api/campaigns";
 import { hasScope, type Scope } from "@/lib/api/keys";
 import { campaignCreate, campaignUpdate, contactCreate, contactUpdate, labelCreate, suppressionCreate } from "@/lib/api/schemas";
 import { ApiError } from "@/lib/api/errors";
@@ -48,6 +48,7 @@ const listStepArgs = idArgs.extend({
 });
 const enrollContactsArgs = idArgs.extend({ idempotency_key: idempotencyKey, contact_ids: z.array(z.uuid()).min(1).max(1000) });
 const enrollmentArgs = listArgs.extend({ id: z.uuid() });
+const replaceSendersArgs = idArgs.extend({ idempotency_key: idempotencyKey, mailbox_ids: z.array(z.uuid()).max(1000) });
 const senderArgs = idArgs.extend({ limit: z.number().int().min(1).max(MAX_LIMIT).optional(), after_mailbox_id: z.uuid().optional() });
 const appendStepArgs = idArgs.extend({ idempotency_key: idempotencyKey, type: z.enum(["email", "wait"]), step: stepSchema });
 const call = z.discriminatedUnion("name", [
@@ -60,6 +61,7 @@ const call = z.discriminatedUnion("name", [
   z.object({ name: z.literal("append_campaign_step"), arguments: appendStepArgs }),
   z.object({ name: z.literal("enroll_campaign_contacts"), arguments: enrollContactsArgs }),
   z.object({ name: z.literal("list_campaign_enrollments"), arguments: enrollmentArgs }),
+  z.object({ name: z.literal("replace_campaign_senders"), arguments: replaceSendersArgs }),
   z.object({ name: z.literal("list_campaign_senders"), arguments: senderArgs }),
   z.object({ name: z.literal("create_campaign_draft"), arguments: draftArgs }),
   z.object({ name: z.literal("update_campaign_settings"), arguments: updateCampaignArgs }),
@@ -85,6 +87,7 @@ const toolScopes: Record<z.infer<typeof call>["name"], Scope> = {
   append_campaign_step: "campaigns:write",
   enroll_campaign_contacts: "campaigns:write",
   list_campaign_enrollments: "campaigns:read",
+  replace_campaign_senders: "campaigns:write",
   list_campaign_senders: "campaigns:read",
   create_campaign_draft: "campaigns:write",
   update_campaign_settings: "campaigns:write",
@@ -228,6 +231,12 @@ const tools = [
     annotations: { readOnlyHint: true },
   },
   {
+    name: "replace_campaign_senders",
+    description: "Replace all assigned senders for a draft or paused campaign with the supplied workspace mailbox IDs. An empty list clears assignments.",
+    inputSchema: z.toJSONSchema(replaceSendersArgs, { io: "input" }),
+    annotations: { readOnlyHint: false, destructiveHint: true },
+  },
+  {
     name: "list_campaign_senders",
     description: "List mailbox IDs assigned to a campaign and their stored status. Continue with next_after_mailbox_id when present.",
     inputSchema: z.toJSONSchema(senderArgs),
@@ -294,6 +303,12 @@ const handle = api(null, async ({ body, db, scopes, runWrite, requestId }) => {
         } else if (toolRequest.name === "list_campaign_enrollments") {
           const { id, limit = DEFAULT_LIMIT, cursor } = toolRequest.arguments;
           result = await listCampaignEnrollments(db, id, limit, cursor);
+        } else if (toolRequest.name === "replace_campaign_senders") {
+          const { id, idempotency_key, mailbox_ids } = toolRequest.arguments;
+          const mailboxIds = [...new Set(mailbox_ids.map((mailboxId) => mailboxId.toLowerCase()))].sort();
+          const write = await runWrite("campaigns:write", idempotency_key, toolRequest.name, { id, mailboxIds },
+            async () => ok(await replaceCampaignSenders(db, id, mailboxIds)));
+          result = write.body;
         } else if (toolRequest.name === "list_campaign_senders") {
           const { id, limit = DEFAULT_LIMIT, after_mailbox_id } = toolRequest.arguments;
           result = await listCampaignSenders(db, id, limit, after_mailbox_id);

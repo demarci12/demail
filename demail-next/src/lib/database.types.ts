@@ -2433,6 +2433,10 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      replace_campaign_senders: {
+        Args: { p_org: string; p_campaign: string; p_mailbox_ids: string[]; p_require_draft?: boolean };
+        Returns: number;
+      };
       append_campaign_step: {
         Args: {
           p_org: string;

@@ -130,3 +130,11 @@ export async function enrollCampaignDraft(db: ScopedDb, id: string, contactIds: 
   if (error) dbFail(error);
   return { data: { enrolled: data as number, requested: contactIds.length } };
 }
+
+export async function replaceCampaignSenders(db: ScopedDb, id: string, mailboxIds: string[]) {
+  const { data, error } = await db.replaceCampaignSenders(id, mailboxIds);
+  if (error?.code === "PT404") throw new ApiError(404, "not_found", "Campaign or mailbox not found.");
+  if (error?.code === "PT409") throw new ApiError(409, "conflict", "Only draft or paused campaigns can change senders through MCP.");
+  if (error) dbFail(error);
+  return { data: { assigned: data as number } };
+}

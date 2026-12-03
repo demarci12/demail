@@ -13,6 +13,8 @@ export function scopedDb(client: SupabaseClient, orgId: string) {
     return rest;
   };
   return {
+    replaceCampaignSenders: (campaignId: string, mailboxIds: string[]) =>
+      client.rpc("replace_campaign_senders", { p_org: orgId, p_campaign: campaignId, p_mailbox_ids: mailboxIds, p_require_draft: true }),
     enrollCampaignDraft: (campaignId: string, contactIds: string[]) =>
       client.rpc("enroll_campaign_draft", { p_org: orgId, p_campaign: campaignId, p_contact_ids: contactIds }),
     appendCampaignStep: (fields: Omit<Database["public"]["Functions"]["append_campaign_step"]["Args"], "p_org">) => client.rpc("append_campaign_step", { ...fields, p_org: orgId }),

@@ -586,6 +586,8 @@ Use a remote MCP client that supports Streamable HTTP and custom authorization h
 
 Tool discovery reflects the key's scopes. Draft and contact writes need the corresponding write scopes and the key creator must still be able to write. Use a fresh idempotency key for each new action and repeat the same key and arguments when retrying it. Draft creation and settings updates preserve the campaign's sending state.
 
+Use `enroll_campaign_contacts` with `campaigns:write` to enroll up to 1,000 contact IDs in a draft or paused campaign. The result gives the number of unique IDs requested and the number newly enrolled. Unsubscribed, suppressed, invalid, foreign and previously enrolled contacts are skipped. Use `list_campaign_enrollments` to verify the result.
+
 ## Public API and webhooks
 
 Owners and admins create keys at `/app/settings/api`. A key looks like `dml_<8 chars>_<secret>`. The secret is shown once and only its SHA-256 is stored; no signed-in user can select it. Each key has scopes (`contacts:read|write`, `labels:*`, `campaigns:*`, `suppression:*`, `mailboxes:read`; a write scope includes the read) and belongs to one workspace. Send it as `Authorization: Bearer <key>`.

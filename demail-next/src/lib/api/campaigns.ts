@@ -122,3 +122,11 @@ export async function appendCampaignStep(db: ScopedDb, id: string, type: "email"
   if (error) dbFail(error);
   return { data };
 }
+
+export async function enrollCampaignDraft(db: ScopedDb, id: string, contactIds: string[]) {
+  const { data, error } = await db.enrollCampaignDraft(id, contactIds);
+  if (error?.code === "PT404") return notFound("Campaign");
+  if (error?.code === "PT409") throw new ApiError(409, "conflict", "Only draft or paused campaigns can enroll contacts.");
+  if (error) dbFail(error);
+  return { data: { enrolled: data as number, requested: contactIds.length } };
+}

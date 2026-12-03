@@ -3,7 +3,7 @@ import { api, ok } from "@/lib/api/handler";
 import { transition } from "@/lib/api/campaign-state";
 import { createContact, getContact, listContacts, updateContact } from "@/lib/api/contacts";
 import { stepSchema } from "@/lib/campaign-step-fields";
-import { appendCampaignStep, createCampaignDraft, getCampaign, inspectCampaignLaunch, listCampaignEnrollments, listCampaigns, listCampaignSenders, listCampaignSteps, updateCampaignSettings } from "@/lib/api/campaigns";
+import { appendCampaignStep, createCampaignDraft, enrollCampaignDraft, getCampaign, inspectCampaignLaunch, listCampaignEnrollments, listCampaigns, listCampaignSenders, listCampaignSteps, updateCampaignSettings } from "@/lib/api/campaigns";
 import { hasScope, type Scope } from "@/lib/api/keys";
 import { campaignCreate, campaignUpdate, contactCreate, contactUpdate, labelCreate, suppressionCreate } from "@/lib/api/schemas";
 import { ApiError } from "@/lib/api/errors";
@@ -46,6 +46,7 @@ const listStepArgs = idArgs.extend({
   limit: z.number().int().min(1).max(25).optional(),
   after_position: z.number().int().nonnegative().max(2147483647).optional(),
 });
+const enrollContactsArgs = idArgs.extend({ idempotency_key: idempotencyKey, contact_ids: z.array(z.uuid()).min(1).max(1000) });
 const enrollmentArgs = listArgs.extend({ id: z.uuid() });
 const senderArgs = idArgs.extend({ limit: z.number().int().min(1).max(MAX_LIMIT).optional(), after_mailbox_id: z.uuid().optional() });
 const appendStepArgs = idArgs.extend({ idempotency_key: idempotencyKey, type: z.enum(["email", "wait"]), step: stepSchema });
@@ -57,6 +58,7 @@ const call = z.discriminatedUnion("name", [
   z.object({ name: z.literal("inspect_campaign_launch"), arguments: idArgs }),
   z.object({ name: z.literal("list_campaign_steps"), arguments: listStepArgs }),
   z.object({ name: z.literal("append_campaign_step"), arguments: appendStepArgs }),
+  z.object({ name: z.literal("enroll_campaign_contacts"), arguments: enrollContactsArgs }),
   z.object({ name: z.literal("list_campaign_enrollments"), arguments: enrollmentArgs }),
   z.object({ name: z.literal("list_campaign_senders"), arguments: senderArgs }),
   z.object({ name: z.literal("create_campaign_draft"), arguments: draftArgs }),
@@ -81,6 +83,7 @@ const toolScopes: Record<z.infer<typeof call>["name"], Scope> = {
   inspect_campaign_launch: "campaigns:read",
   list_campaign_steps: "campaigns:read",
   append_campaign_step: "campaigns:write",
+  enroll_campaign_contacts: "campaigns:write",
   list_campaign_enrollments: "campaigns:read",
   list_campaign_senders: "campaigns:read",
   create_campaign_draft: "campaigns:write",
@@ -213,6 +216,12 @@ const tools = [
     annotations: { readOnlyHint: true },
   },
   {
+    name: "enroll_campaign_contacts",
+    description: "Enroll up to 1000 workspace contact IDs into a draft or paused campaign. Returns the new enrollment count and skips contacts that are ineligible or already enrolled.",
+    inputSchema: z.toJSONSchema(enrollContactsArgs, { io: "input" }),
+    annotations: { readOnlyHint: false },
+  },
+  {
     name: "list_campaign_enrollments",
     description: "List contacts enrolled in a workspace campaign with their stored status and send timing.",
     inputSchema: z.toJSONSchema(enrollmentArgs),
@@ -276,6 +285,12 @@ const handle = api(null, async ({ body, db, scopes, runWrite, requestId }) => {
         } else if (toolRequest.name === "list_campaign_steps") {
           const { id, limit = 10, after_position } = toolRequest.arguments;
           result = await listCampaignSteps(db, id, limit, after_position);
+        } else if (toolRequest.name === "enroll_campaign_contacts") {
+          const { id, idempotency_key, contact_ids } = toolRequest.arguments;
+          const contactIds = [...new Set(contact_ids.map((contactId) => contactId.toLowerCase()))].sort();
+          const write = await runWrite("campaigns:write", idempotency_key, toolRequest.name, { id, contactIds },
+            async () => ok(await enrollCampaignDraft(db, id, contactIds)));
+          result = write.body;
         } else if (toolRequest.name === "list_campaign_enrollments") {
           const { id, limit = DEFAULT_LIMIT, cursor } = toolRequest.arguments;
           result = await listCampaignEnrollments(db, id, limit, cursor);

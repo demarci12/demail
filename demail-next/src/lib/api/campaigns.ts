@@ -1,11 +1,20 @@
+import { CAMPAIGN_SEND_REVIEW_DELAY_MS, UNKNOWN_CAMPAIGN_SEND } from "@/lib/send/recovery";
 import { ApiError } from "./errors";
 import { parseStepFields } from "@/lib/campaign-step-fields";
-import { campaignLaunchProblems, type GraphStep } from "@/lib/send/branch";
+import { readCampaignStructure } from "./campaign-readiness";
 import { dbFail, notFound, parseBody } from "./handler";
 import { afterCursorFilter, decodeCursor, isUuid, pageOf } from "./pagination";
 import { campaignMetadataWriteFail } from "./campaign-state";
 import { CAMPAIGN_COLUMNS, CAMPAIGN_METADATA_COLUMNS, campaignCreate, campaignUpdate } from "./schemas";
 import type { ScopedDb } from "./scope";
+
+export async function getCampaignOutcomes(db: ScopedDb, id: string, from: string, until: string) {
+  const { data, error } = await db.campaignOutcomes(id, from, until);
+  if (error?.code === "PT400") throw new ApiError(400, "invalid_request", "Choose a UTC reporting window of 1 to 366 days.");
+  if (error) dbFail(error);
+  if (!data?.[0]) return notFound("Campaign");
+  return { data: data[0], window: { from_inclusive: from, until_exclusive: until, timezone: "UTC" } };
+}
 
 export async function listCampaigns(db: ScopedDb, limit: number, cursor?: string) {
   let query = db.select("campaigns", CAMPAIGN_COLUMNS).order("created_at").order("id").limit(limit + 1);
@@ -41,31 +50,25 @@ export async function updateCampaignSettings(db: ScopedDb, id: string, input: un
 
 export async function inspectCampaignLaunch(db: ScopedDb, id: string) {
   await getCampaign(db, id);
-  const [steps, senders, activeSenders, enrollments, activeEnrollments] = await Promise.all([
-    db.select("campaign_steps", "id, position, type, branch_condition, yes_action, yes_step_id, no_action, no_step_id", { count: "exact" }).eq("campaign_id", id).order("position"),
-    db.select("campaign_mailboxes", "mailbox_id", { count: "exact" }).eq("campaign_id", id).limit(1),
-    db.select("campaign_mailboxes", "mailbox_id, mailboxes!inner(status)", { count: "exact" })
-      .eq("campaign_id", id).eq("mailboxes.status", "active").limit(1),
+  const [structure, enrollments, activeEnrollments] = await Promise.all([
+    readCampaignStructure(db, id),
     db.select("campaign_contacts", "id", { count: "exact" }).eq("campaign_id", id).limit(1),
     db.select("campaign_contacts", "id", { count: "exact" }).eq("campaign_id", id).eq("status", "active").limit(1),
   ]);
-  const error = steps.error ?? senders.error ?? activeSenders.error ?? enrollments.error ?? activeEnrollments.error;
+  const error = enrollments.error ?? activeEnrollments.error;
   if (error) dbFail(error);
-  const graph = (steps.data ?? []) as unknown as GraphStep[];
-  if (steps.count !== graph.length || senders.count === null || activeSenders.count === null ||
-      enrollments.count === null || activeEnrollments.count === null) {
+  if (!structure || enrollments.count === null || activeEnrollments.count === null) {
     return { campaign_id: id, status: "incomplete", problems: ["The full campaign configuration could not be inspected."] };
   }
-  const problems = campaignLaunchProblems(graph, graph.filter((step) => step.type === "email").length, senders.count);
-  if (senders.count > 0 && activeSenders.count === 0) problems.push("Activate at least one assigned sender before sending.");
+  const { problems } = structure;
   if (enrollments.count === 0) problems.push("Enroll at least one contact before sending.");
   else if (activeEnrollments.count === 0) problems.push("No enrolled contact is active.");
   return {
     campaign_id: id,
     status: problems.length ? "blocked" : "checks_passed",
     problems,
-    assigned_senders: senders.count,
-    active_assigned_senders: activeSenders.count,
+    assigned_senders: structure.assigned_senders,
+    active_assigned_senders: structure.active_assigned_senders,
     enrolled_contacts: enrollments.count,
     active_enrollments: activeEnrollments.count,
   };
@@ -89,6 +92,19 @@ export async function listCampaignEnrollments(db: ScopedDb, id: string, limit: n
   await getCampaign(db, id);
   let query = db.select("campaign_contacts", "id, contact_id, status, current_step, next_send_at, last_sent_at, created_at")
     .eq("campaign_id", id).order("created_at").order("id").limit(limit + 1);
+  if (cursor) query = query.or(afterCursorFilter(decodeCursor(cursor)));
+  const { data, error } = await query;
+  if (error) dbFail(error);
+  return pageOf((data ?? []) as unknown as { created_at: string; id: string }[], limit);
+}
+
+export async function listCampaignSendsNeedingReview(db: ScopedDb, id: string, limit: number, cursor?: string) {
+  await getCampaign(db, id);
+  const reviewBefore = new Date(Date.now() - CAMPAIGN_SEND_REVIEW_DELAY_MS).toISOString();
+  let query = db.select("messages", "id, contact_id, step_id, mailbox_id, rfc_message_id, created_at")
+    .eq("campaign_id", id)
+    .or('and(status.eq.queued,created_at.lte.' + reviewBefore + '),and(status.eq.failed,error.eq."' + UNKNOWN_CAMPAIGN_SEND + '")')
+    .order("created_at").order("id").limit(limit + 1);
   if (cursor) query = query.or(afterCursorFilter(decodeCursor(cursor)));
   const { data, error } = await query;
   if (error) dbFail(error);

@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { oauthProviders, publicEnv } from "@/lib/env";
 import { open } from "@/lib/crypto/secretbox";
 import { OAUTH_COOKIE, exchangeCode, fetchProfile, isProvider } from "@/lib/mail/oauth";
-import { storeConnectedMailbox } from "@/lib/mail/connect";
+import { ConnectLinkUnavailable, storeConnectedMailbox } from "@/lib/mail/connect";
 type Pending = { state: string; verifier: string; provider: string; org: string; user?: string; link?: string; token?: string };
 type LinkError = "expired" | "denied" | "used" | "refresh" | "failed";
 const TOKEN_RE = /^[0-9a-f]{64}$/;
@@ -51,7 +51,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
     return fail("Could not connect the mailbox. Check the provider settings and try again.");
   }
 }
-// A client holding a connect link has no session; the link itself is checked and one use is taken before the mailbox is stored.
+// A public link use commits with the mailbox after the creator role is checked again.
 async function linkFlow(req: NextRequest, provider: string, pending: Pending, linkId: string, token: string) {
   const back = (error: LinkError) => redirectTo(`/connect/${token}?error=${error}`);
   if (!isProvider(provider) || !oauthProviders()[provider]) return back("failed");
@@ -67,17 +67,16 @@ async function linkFlow(req: NextRequest, provider: string, pending: Pending, li
     const tokens = await exchangeCode(provider, code, pending.verifier);
     if (!tokens.refresh_token) return back("refresh");
     const profile = await fetchProfile(provider, tokens.access_token);
-    const { data: consumed, error: consumeError } = await admin.rpc("consume_connect_link", { p_id: link.id });
-    if (consumeError || consumed !== true) return back("used");
     await storeConnectedMailbox(admin, {
       orgId: link.organization_id,
       provider,
       tokens: { ...tokens, refresh_token: tokens.refresh_token },
       profile,
       createdBy: link.created_by,
+      linkId: link.id,
     });
     return redirectTo(`/connect/${token}?done=1`);
-  } catch {
-    return back("failed");
+  } catch (error) {
+    return back(error instanceof ConnectLinkUnavailable ? "used" : "failed");
   }
 }

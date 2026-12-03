@@ -30,7 +30,7 @@ export function classifySmtpError(err: { code?: string; responseCode?: number })
   if (rc && rc >= 500 && rc < 600) {
     return { ok: false, retryable: false, message: rc === 550 || rc === 553 || rc === 551 ? "The mail server rejected the recipient or sender" : "The mail server refused the message" };
   }
-  if (rc && rc >= 400 && rc < 500) return { ok: false, retryable: true, message: "The mail server asked us to try again later", retryAfterMs: 15 * 60_000 };
+  if (rc && rc >= 400 && rc < 500) return { ok: false, retryable: true, rejected: true, message: "The mail server asked us to try again later", retryAfterMs: 15 * 60_000 };
   if (err.code === "ETLS" || err.code === "ESOCKET") return { ok: false, retryable: true, message: "Could not make a secure connection to the SMTP server" };
   return { ok: false, retryable: true, message: "Could not reach the SMTP server" };
 }

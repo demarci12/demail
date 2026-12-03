@@ -1,0 +1,28 @@
+# First-sale release run
+
+Use an isolated Vercel deployment, a dedicated Supabase environment, and inboxes that the pilot operator controls. Record the deployment SHA, Supabase project reference, UTC reporting window, timestamps, and resulting counts. Use test API keys with only the required workspace scopes. Keep credentials, bearer tokens, and message bodies out of the evidence.
+
+## Prepare and deploy
+
+1. Confirm the Vercel project uses `demail-next` as its root. Verify that the deployment and Supabase project are the intended environment. Compare the entire migration ledger to the candidate tree. Check migrations 005600 through 006800 in particular, since they cover the new MCP, onboarding, recovery, reporting, and send admission paths.
+2. Pause campaign dispatch, allow existing worker calls to drain, and review outstanding send reservations before switching worker versions. Apply the pending migrations in order. Leave compatible migrations installed on an application rollback.
+3. Deploy the candidate to the isolated environment. Verify the served SHA, sign-in redirect and scheduler heartbeats. Keep the staging scheduler targeted at the staging URL. Use the existing deployment and scheduler instructions in [Setup and upgrade](../../README.md#setup).
+4. Sign in as the pilot workspace owner or administrator and connect one Google, Microsoft, or SMTP mailbox. Save the verified connection method and test delivery outcome. Add an independent workspace and read-only key for isolation checks.
+
+## Set up the campaign through MCP
+
+1. Initialize `/api/mcp` and confirm tool discovery reflects the key's scopes. Use `mailbox_readiness` before and after the provider handoff. Confirm the workspace ID matches the workspace selected in the dashboard.
+2. Import a small CSV containing controlled recipients, a duplicate, and an invalid row. Suppress one controlled address using a normal product entry point. Check the import counts and verify that the suppressed address cannot be enrolled or sent.
+3. Create a campaign draft, append an email, a wait, and a follow-up, assign the connected mailbox, and enroll only the controlled contacts. Use `inspect_campaign_launch`, then compare the same campaign in the dashboard. Verify sequence and sender order using the listing tools.
+4. Retry a completed write with the original idempotency key and payload. Verify it returns the same result. Send two overlapping requests with the same unused key and verify only one mutation runs. Confirm an independent workspace and a read-only key cannot mutate the pilot campaign.
+
+## Send, interrupt, and recover
+
+1. Have the authorized user launch the campaign in the dashboard. Observe provider delivery and record the time, recorded send count, and the next step. Check that the campaign stays within its send window, minimum gap, and configured budget.
+2. Reply from one inbox, unsubscribe from another using the message link, and use a controlled hard-bounce fixture for a third. Verify that each applicable enrollment stops, that automatic replies behave as configured, and that replaying the sync fetch does not double-count the bounce.
+3. In the isolated environment, interrupt a send between provider submission and result persistence. Confirm there is one reservation, a retry cannot dispatch the same step again, and the enrollment appears in `list_campaign_sends_needing_review`. Pause the campaign. Obtain provider confirmation before recording a resolution with the documented send-review endpoint. Confirm the audit entry and verify that already-stopped enrollments stay stopped.
+4. Run `get_campaign_outcomes` for the same UTC window and reconcile recorded sends, unique human replies, and bounce events against observed provider and inbox events. Compare the current unsubscribed-audience snapshot separately. Export the controlled contacts and verify their workspace and expected fields.
+
+## Release decision
+
+Proceed when each step has recorded evidence, database and scheduler checks are green, and the customer has a verified mailbox, agreed price and scope, and support contact. Invoice and provision the pilot only with the agreed customer terms. Use the [release checklist](RELEASE_QUALITY.md) for known open cases and [development plan](FIRST_SALE_DEV_PLAN.md) for the corresponding Warmbly source paths.

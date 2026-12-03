@@ -41,7 +41,7 @@ function base64Lines(value: string) {
 
 // Builds a multipart/alternative RFC 5322 message and returns it with its Message-ID.
 export function buildMime(mail: OutgoingMail, domain: string, includeUnsubscribeHeaders = true) {
-  const messageId = `<${randomUUID()}@${clean(domain)}>`;
+  const messageId = mail.messageId ? clean(mail.messageId) : `<${randomUUID()}@${clean(domain)}>`;
   const boundary = `demail_${randomBytes(12).toString("hex")}`;
   const headers = [
     `From: ${formatAddress(mail.from)}`,

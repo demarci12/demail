@@ -33,7 +33,9 @@ async function ingest(admin: Admin, mailbox: Mailbox, m: Inbound) {
   if (!match) return null;
   const org = mailbox.organization_id;
   if (match.thread) {
-    const { data: dupe } = await admin.from("thread_messages").select("id").eq("thread_id", match.thread.id).eq("provider_message_id", m.providerMessageId).maybeSingle();
+    const { data: dupe, error } = await admin.from("thread_messages").select("id")
+      .eq("organization_id", org).eq("thread_id", match.thread.id).eq("provider_message_id", m.providerMessageId).maybeSingle();
+    if (error) throw new SyncError("Could not check for a duplicate message");
     if (dupe) return null;
   }
   const providerThreadId = m.providerThreadId ?? m.providerMessageId;
@@ -60,11 +62,7 @@ async function ingest(admin: Admin, mailbox: Mailbox, m: Inbound) {
     .single();
   if (threadError || !thread) throw new SyncError("Could not store thread");
   const kind = classify(m);
-  const { error: insertError } = await admin.from("thread_messages").insert({
-    organization_id: org,
-    thread_id: thread.id,
-    direction: "in",
-    kind,
+  const message = {
     provider_message_id: m.providerMessageId,
     rfc_message_id: m.rfcMessageId,
     in_reply_to: m.inReplyTo,
@@ -74,47 +72,36 @@ async function ingest(admin: Admin, mailbox: Mailbox, m: Inbound) {
     subject: m.subject,
     body_text: m.text,
     sent_at: sentAt,
+  };
+  if (kind === "bounce") {
+    const { data: contact, error: contactError } = match.contactId
+      ? await admin.from("contacts").select("email").eq("id", match.contactId).eq("organization_id", org).maybeSingle()
+      : { data: null, error: null };
+    if (contactError) throw new SyncError("Could not check the bounced address");
+    const report = contact && m.deliveryStatus ? readRecipientDeliveryStatus(m.deliveryStatus, contact.email) : undefined;
+    const detail = m.deliveryStatus
+      ? (report && classifyDsnCause(dsnReason(report))) || "Delivery failure"
+      : bounceEventDetail(m.text, { subject: m.subject, failedRecipient: m.headers.failedRecipient, contactEmail: contact?.email });
+    const confirmed = m.deliveryStatus
+      ? report && isPermanentRecipientFailure(report) && (!m.headers.failedRecipient || m.headers.failedRecipient === contact?.email.toLowerCase())
+      : contact && confirmsDsnRecipient(m.text, m.subject, m.headers.failedRecipient, contact.email);
+    const { data: stored, error } = await admin.rpc("commit_inbound_bounce", {
+      p_org: org, p_thread: thread.id, p_message: message, p_detail: detail,
+      p_confirmed_email: contact && confirmed ? contact.email : null,
+    });
+    if (error) throw new SyncError("Could not commit the bounce");
+    return stored ? kind : null;
+  }
+
+  const { error: insertError } = await admin.from("thread_messages").insert({
+    ...message,
+    organization_id: org,
+    thread_id: thread.id,
+    direction: "in",
+    kind,
   });
-  if (insertError) {
-    if (insertError.code === "23505") return null;
-    throw new SyncError("Could not store message");
-  }
-  if (match.contactId) {
-    if (kind === "reply") {
-      await admin.rpc("stop_enrollments_on_reply", { p_org: org, p_contact: match.contactId, p_campaign: match.campaignId ?? undefined });
-    } else if (kind === "bounce") {
-      const { data: contact } = await admin.from("contacts").select("email").eq("id", match.contactId).eq("organization_id", org).maybeSingle();
-      const report = contact && m.deliveryStatus ? readRecipientDeliveryStatus(m.deliveryStatus, contact.email) : undefined;
-      const detail = m.deliveryStatus
-        ? (report && classifyDsnCause(dsnReason(report))) || "Delivery failure"
-        : bounceEventDetail(m.text, { subject: m.subject, failedRecipient: m.headers.failedRecipient, contactEmail: contact?.email });
-      const { error: eventError } = await admin.from("delivery_events").insert({
-        organization_id: org,
-        mailbox_id: mailbox.id,
-        contact_id: match.contactId,
-        campaign_id: match.campaignId,
-        type: "bounce",
-        source: "sync",
-        detail,
-      });
-      if (eventError && eventError.code !== "23505") throw new SyncError("Could not record bounce event");
-      const confirmed = m.deliveryStatus
-        ? report && isPermanentRecipientFailure(report) && (!m.headers.failedRecipient || m.headers.failedRecipient === contact?.email.toLowerCase())
-        : contact && confirmsDsnRecipient(m.text, m.subject, m.headers.failedRecipient, contact.email);
-      if (contact && confirmed) {
-        const { error } = await admin
-          .from("suppressed_recipients")
-          .insert({ organization_id: org, email: contact.email, reason: "Delivery failure", source: "bounce", campaign_id: match.campaignId });
-        if (error && error.code !== "23505") throw new SyncError("Could not suppress bounced address");
-        await admin
-          .from("campaign_contacts")
-          .update({ status: "stopped", next_send_at: null, stopped_reason: "bounced" })
-          .eq("organization_id", org)
-          .eq("contact_id", match.contactId)
-          .eq("status", "active");
-      }
-    }
-  }
+  if (insertError?.code === "23505") return null;
+  if (insertError) throw new SyncError("Could not store message");
   return kind;
 }
 
@@ -143,18 +130,14 @@ export async function runSyncTick(opts: { organizationId?: string; viaPoller?: b
       const sync = mailbox.provider === "google" ? syncGmail : mailbox.provider === "smtp" ? syncImap : syncGraph;
       const out = await sync(admin, mailbox, state.cursor, env.SYNC_MESSAGES_PER_MAILBOX);
       for (const m of out.messages) {
-        // One bad message must not stall the mailbox, so it is skipped and logged.
-        const kind = await ingest(admin, mailbox, m).catch(() => {
-          console.error("message ingest failed", { mailbox: mailbox.id });
-          return null;
-        });
+        const kind = await ingest(admin, mailbox, m);
         if (!kind) continue;
         result.stored++;
         if (kind === "reply") result.replies++;
         if (kind === "bounce") result.bounces++;
       }
       const now = new Date();
-      await admin
+      const { error: cursorError } = await admin
         .from("mailbox_sync_state")
         .update({
           cursor: out.cursor,
@@ -164,6 +147,7 @@ export async function runSyncTick(opts: { organizationId?: string; viaPoller?: b
         })
         .eq("mailbox_id", state.mailbox_id)
         .eq("organization_id", state.organization_id);
+      if (cursorError) throw new SyncError("Could not save mailbox sync progress");
       await admin.from("mailboxes").update({ last_synced_at: now.toISOString(), last_error: null }).eq("id", mailbox.id).eq("organization_id", mailbox.organization_id);
       result.synced++;
     } catch (e) {

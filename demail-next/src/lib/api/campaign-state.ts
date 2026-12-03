@@ -15,6 +15,7 @@ export function campaignMetadataWriteFail(error: { code?: string }): never {
 export async function transition(db: ScopedDb, id: string, from: "active" | "paused", to: "active" | "paused") {
   if (!isUuid(id)) throw new ApiError(404, "not_found", "Campaign not found.");
   const { data, error } = await db.update("campaigns", { status: to }).eq("id", id).eq("status", from).select(CAMPAIGN_COLUMNS).maybeSingle();
+  if (error?.code === "PT409") throw new ApiError(409, "conflict", error.message);
   if (error) dbFail(error);
   if (data) return ok({ data });
   const { data: current } = await db.select("campaigns", "status").eq("id", id).maybeSingle();

@@ -14,7 +14,7 @@ export type OutgoingMail = {
 };
 export type SendOutcome =
   | { ok: true; id: string }
-  | { ok: false; retryable: boolean; message: string };
+  | { ok: false; retryable: boolean; message: string; rejected?: boolean };
 let client: Resend | null = null;
 // Campaign mail carries List-Unsubscribe and the RFC 8058 one-click header.
 export async function sendMail(mail: OutgoingMail): Promise<SendOutcome> {
@@ -38,7 +38,7 @@ export async function sendMail(mail: OutgoingMail): Promise<SendOutcome> {
     if (error || !data) {
       const code = error?.statusCode ?? null;
       const retryable = code === null || code === 429 || code >= 500 || error?.name === "concurrent_idempotent_requests";
-      return { ok: false, retryable, message: error?.message ?? "Resend returned no id" };
+      return { ok: false, retryable, rejected: code === 429 && error?.name !== "concurrent_idempotent_requests", message: error?.message ?? "Resend returned no id" };
     }
     return { ok: true, id: data.id };
   } catch (e) {

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MAX_LIMIT } from "./pagination";
 import { SCOPES } from "./keys";
-import { campaignCreate, campaignUpdate, contactCreate, contactUpdate, labelCreate, suppressionCreate } from "./schemas";
+import { campaignCreate, campaignSendResolution, campaignUpdate, contactCreate, contactUpdate, labelCreate, suppressionCreate } from "./schemas";
 
 // Request bodies come straight from the zod schemas the routes validate with, so the document cannot drift from the code.
 const body = (schema: z.ZodType) => {
@@ -59,13 +59,22 @@ export function openApiDocument(serverUrl: string) {
         patch: { summary: "Update campaign settings", "x-scope": "campaigns:write", parameters: [idParam, idem], requestBody: body(campaignUpdate), responses: { "200": { description: "The updated campaign" }, ...errors("400", "401", "403", "404", "409", "422", "429") } },
       },
       "/api/v1/campaigns/{id}/pause": { post: { summary: "Pause an active campaign", "x-scope": "campaigns:write", parameters: [idParam, idem], responses: { "200": { description: "The campaign" }, ...errors("401", "403", "404", "409", "429") } } },
+      "/api/v1/campaigns/{id}/send-review/{messageId}": {
+        post: {
+          summary: "Record an operator-confirmed outcome for a paused campaign send",
+          "x-scope": "campaigns:write",
+          parameters: [idParam, { ...idParam, name: "messageId" }, idem],
+          requestBody: body(campaignSendResolution),
+          responses: { "200": { description: "Recorded outcome" }, ...errors("400", "401", "403", "404", "409", "429") },
+        },
+      },
       "/api/v1/campaigns/{id}/resume": { post: { summary: "Resume a paused campaign", "x-scope": "campaigns:write", parameters: [idParam, idem], responses: { "200": { description: "The campaign" }, ...errors("401", "403", "404", "409", "429") } } },
       "/api/v1/suppression": {
         get: list("List suppressed addresses", "suppression:read"),
         post: { summary: "Suppress an address", "x-scope": "suppression:write", parameters: [idem], requestBody: body(suppressionCreate), responses: { "201": { description: "Created" }, ...errors("400", "401", "403", "409", "422", "429") } },
       },
       "/api/v1/mailboxes": { get: list("List mailboxes (read only)", "mailboxes:read") },
-      "/api/v1/mailboxes/readiness": { get: { summary: "Check mailbox configuration readiness", "x-scope": "mailboxes:read", responses: { "200": { description: "Mailbox state and recommended next action, based on stored status." }, ...errors("401", "403", "429", "500") } } },
+      "/api/v1/mailboxes/readiness": { get: { summary: "Check mailbox configuration readiness", "x-scope": "mailboxes:read", responses: { "200": { description: "Stored mailbox state, configured connection methods and the workspace-specific setup handoff." }, ...errors("401", "403", "429", "500") } } },
     },
     components: {
       securitySchemes: { bearer: { type: "http", scheme: "bearer", description: `Scopes: ${SCOPES.join(", ")}. A write scope includes the read of the same resource.` } },

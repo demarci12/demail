@@ -1,10 +1,12 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { ApiError } from "./errors";
 
 export type IdemRecord = { request_hash: string; status: number; body: unknown };
 export type IdemStore = {
-  get(keyId: string, idemKey: string): Promise<IdemRecord | null>;
-  put(keyId: string, idemKey: string, rec: IdemRecord): Promise<void>;
+  get(keyId: string, idemKey: string): Promise<(IdemRecord & { claim_token: string | null }) | null>;
+  claim(keyId: string, idemKey: string, hash: string, token: string): Promise<boolean>;
+  complete(keyId: string, idemKey: string, token: string, rec: IdemRecord): Promise<void>;
+  release(keyId: string, idemKey: string, token: string): Promise<void>;
 };
 export type ApiResult = { status: number; body?: unknown };
 
@@ -23,7 +25,12 @@ export function parseIdempotencyKey(raw: string | null): string | null {
   return raw;
 }
 
-// Same key and same request replays the stored answer; the same key with a different request is refused. Server errors are not stored, so they can be retried.
+export const pendingIdempotency = {
+  status: 409,
+  body: { error: { code: "conflict", message: "This operation is processing or its outcome needs verification." } },
+};
+
+// Persist the claim before an operation can have side effects.
 export async function withIdempotency(
   store: IdemStore,
   keyId: string,
@@ -33,12 +40,26 @@ export async function withIdempotency(
   previousHash?: string,
 ): Promise<ApiResult & { replayed: boolean }> {
   if (!idemKey) return { ...(await run()), replayed: false };
-  const prior = await store.get(keyId, idemKey);
-  if (prior) {
-    if (prior.request_hash !== hash && prior.request_hash !== previousHash) throw new ApiError(422, "idempotency_key_reused", "This Idempotency-Key was already used with a different request.");
+  const token = randomUUID();
+  if (!await store.claim(keyId, idemKey, hash, token)) {
+    const prior = await store.get(keyId, idemKey);
+    if (!prior) throw new ApiError(409, "conflict", "This operation is changing state. Retry with the same key.");
+    if (prior.request_hash !== hash && prior.request_hash !== previousHash) {
+      throw new ApiError(422, "idempotency_key_reused", "This Idempotency-Key was already used with a different request.");
+    }
+    if (prior.claim_token) throw new ApiError(409, "conflict", pendingIdempotency.body.error.message);
     return { status: prior.status, body: prior.body ?? undefined, replayed: true };
   }
-  const result = await run();
-  if (result.status < 500) await store.put(keyId, idemKey, { request_hash: hash, status: result.status, body: result.body ?? null });
+
+  let result: ApiResult;
+  try {
+    result = await run();
+  } catch (error) {
+    if (error instanceof ApiError && error.status < 500) await store.release(keyId, idemKey, token);
+    throw error;
+  }
+  if (result.status < 500) {
+    await store.complete(keyId, idemKey, token, { request_hash: hash, status: result.status, body: result.body ?? null });
+  }
   return { ...result, replayed: false };
 }

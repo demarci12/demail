@@ -15,7 +15,7 @@ import { parseStepDraft } from "@/lib/ai/shared";
 import { cleanPath, cleanText, isSafeCompany } from "@/lib/input";
 import type { Database } from "@/lib/database.types";
 import { RULE_INTENTS, RULE_TRIGGERS } from "@/lib/send/rules";
-import { BRANCH_ACTIONS, BRANCH_CONDITIONS, campaignLaunchProblems, graphProblems, type BranchAction, type BranchCondition } from "@/lib/send/branch";
+import { BRANCH_ACTIONS, BRANCH_CONDITIONS, graphProblems, type BranchAction, type BranchCondition } from "@/lib/send/branch";
 import { recordAudit } from "@/lib/audit";
 import { campaignSettings } from "@/lib/campaign-settings";
 const uuid = z.string().uuid();
@@ -70,22 +70,22 @@ export async function saveSenders(id: string, formData: FormData) {
   back(id, "msg", "Senders saved.");
 }
 export async function launchCampaign(id: string) {
-  const { supabase, org, user } = await editableCampaign(id);
-  const [{ count: emailSteps }, { count: senders }, { data: allSteps }] = await Promise.all([
-    supabase.from("campaign_steps").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id).eq("type", "email"),
-    supabase.from("campaign_mailboxes").select("mailbox_id", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id),
-    supabase.from("campaign_steps").select("*").eq("campaign_id", id).eq("organization_id", org.id).order("position"),
-  ]);
-  const problems = campaignLaunchProblems(allSteps ?? [], emailSteps ?? 0, senders ?? 0);
-  if (problems.length) back(id, "error", problems[0]);
-  await supabase.from("campaigns").update({ status: "active" }).eq("id", id).eq("organization_id", org.id);
+  const { supabase, org, user, campaign } = await editableCampaign(id);
+  if (campaign.status === "active") back(id, "msg", "Campaign is already active.");
+  const { data: started, error } = await supabase.from("campaigns").update({ status: "active" })
+    .eq("id", id).eq("organization_id", org.id).eq("status", campaign.status).select("id").maybeSingle();
+  if (error?.code === "PT409") back(id, "error", error.message);
+  if (error || !started) back(id, "error", "Could not start the campaign.");
+
   await recordAudit({ orgId: org.id, actor: user.id, action: "campaign.launched", targetType: "campaign", targetId: id });
   revalidatePath(`/app/campaigns/${id}`);
   back(id, "msg", "Campaign is active.");
 }
 export async function pauseCampaign(id: string) {
   const { supabase, org, user } = await editableCampaign(id);
-  await supabase.from("campaigns").update({ status: "paused" }).eq("id", id).eq("organization_id", org.id);
+  const { data: paused, error } = await supabase.from("campaigns").update({ status: "paused" })
+    .eq("id", id).eq("organization_id", org.id).eq("status", "active").select("id").maybeSingle();
+  if (error || !paused) back(id, "error", "Could not pause the active campaign.");
   await recordAudit({ orgId: org.id, actor: user.id, action: "campaign.paused", targetType: "campaign", targetId: id });
   revalidatePath(`/app/campaigns/${id}`);
   back(id, "msg", "Campaign paused.");
@@ -266,40 +266,23 @@ export async function updateStep(id: string, stepId: string, type: "email" | "wa
   revalidatePath(`/app/campaigns/${id}`);
   back(id, "msg", "Step saved.");
 }
-export async function deleteStep(id: string, stepId: string) {
+async function editStepOrder(id: string, stepId: string, action: "up" | "down" | "delete") {
   const { supabase, org } = await stepsEditable(id);
-  const { data: steps } = await supabase.from("campaign_steps").select("id, position, yes_step_id, no_step_id").eq("campaign_id", id).eq("organization_id", org.id).order("position");
-  if ((steps ?? []).some((s) => s.yes_step_id === stepId || s.no_step_id === stepId)) back(id, "error", "A condition goes to this step. Change that condition first.");
-  const rest = (steps ?? []).filter((s) => s.id !== stepId);
-  await supabase.from("campaign_steps").delete().eq("id", stepId).eq("campaign_id", id).eq("organization_id", org.id);
-  // Close the gap in ascending order so each update lands on a free position.
-  for (const [i, s] of rest.entries()) if (s.position !== i) await supabase.from("campaign_steps").update({ position: i }).eq("id", s.id).eq("organization_id", org.id);
+  if (!uuid.safeParse(stepId).success) back(id, "error", "Step not found.");
+  const { data: changed, error } = await supabase.rpc("edit_campaign_step_order", {
+    p_org: org.id, p_campaign: id, p_step: stepId, p_action: action,
+  });
+  if (error?.code === "PT409" || error?.code === "PT404") back(id, "error", error.message);
+  if (error) back(id, "error", "Could not change the step order.");
+  if (!changed) back(id, "msg", "Nothing to move.");
   revalidatePath(`/app/campaigns/${id}`);
-  back(id, "msg", "Step deleted.");
+  back(id, "msg", action === "delete" ? "Step deleted." : "Step moved.");
+}
+export async function deleteStep(id: string, stepId: string) {
+  return editStepOrder(id, stepId, "delete");
 }
 export async function moveStep(id: string, stepId: string, direction: "up" | "down") {
-  const { supabase, org } = await stepsEditable(id);
-  const { data: steps } = await supabase
-    .from("campaign_steps")
-    .select("id, position, type, branch_condition, yes_action, yes_step_id, no_action, no_step_id")
-    .eq("campaign_id", id)
-    .eq("organization_id", org.id)
-    .order("position");
-  const list = steps ?? [];
-  const i = list.findIndex((s) => s.id === stepId);
-  const j = direction === "up" ? i - 1 : i + 1;
-  if (i < 0 || j < 0 || j >= list.length) back(id, "msg", "Nothing to move.");
-  const a = list[i];
-  const b = list[j];
-  const swapped = list.map((s) => (s.id === a.id ? { ...s, position: b.position } : s.id === b.id ? { ...s, position: a.position } : s));
-  if (graphProblems(swapped).length) back(id, "error", "That move would send a condition backwards. Change its targets first.");
-  // Three updates through a free position, because the unique check runs per statement.
-  const temp = list.length + 1000;
-  await supabase.from("campaign_steps").update({ position: temp }).eq("id", a.id).eq("organization_id", org.id);
-  await supabase.from("campaign_steps").update({ position: a.position }).eq("id", b.id).eq("organization_id", org.id);
-  await supabase.from("campaign_steps").update({ position: b.position }).eq("id", a.id).eq("organization_id", org.id);
-  revalidatePath(`/app/campaigns/${id}`);
-  back(id, "msg", "Step moved.");
+  return editStepOrder(id, stepId, direction);
 }
 const variantSchema = z.object({
   subject: z.string().trim().min(1).max(500),

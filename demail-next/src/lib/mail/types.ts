@@ -14,16 +14,17 @@ export type OutgoingMail = {
   unsubscribeUrl: string;
   oneClickUrl: string;
   idempotencyKey: string;
+  messageId?: string;
   thread?: MailThread;
   plain?: boolean;
 };
 
 export type SendOutcome =
   | { ok: true; id: string; providerThreadId?: string; rfcMessageId?: string }
-  | { ok: false; retryable: boolean; message: string; retryAfterMs?: number };
+  | { ok: false; retryable: boolean; message: string; retryAfterMs?: number; rejected?: boolean };
 
 // Maps a provider HTTP status to an outcome without echoing the response body.
 export function failFromStatus(service: string, status: number, retryAfterMs?: number): Extract<SendOutcome, { ok: false }> {
   const retryable = status === 408 || status === 429 || status >= 500;
-  return { ok: false, retryable, message: `${service} returned HTTP ${status}`, retryAfterMs };
+  return { ok: false, retryable, rejected: status === 429, message: `${service} returned HTTP ${status}`, retryAfterMs };
 }

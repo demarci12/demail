@@ -110,9 +110,26 @@ describe("error shape", () => {
 });
 
 describe("idempotency", () => {
-  const memory = (): IdemStore & { map: Map<string, IdemRecord> } => {
-    const map = new Map<string, IdemRecord>();
-    return { map, get: async (k, i) => map.get(`${k}/${i}`) ?? null, put: async (k, i, r) => void map.set(`${k}/${i}`, r) };
+  const memory = () => {
+    const map = new Map<string, IdemRecord & { claim_token: string | null }>();
+    const store: IdemStore = {
+      get: async (k, i) => map.get(k + "/" + i) ?? null,
+      claim: async (k, i, hash, token) => {
+        const key = k + "/" + i;
+        if (map.has(key)) return false;
+        map.set(key, { request_hash: hash, status: 409, body: null, claim_token: token });
+        return true;
+      },
+      complete: async (k, i, token, rec) => {
+        const key = k + "/" + i;
+        if (map.get(key)?.claim_token === token) map.set(key, { ...rec, claim_token: null });
+      },
+      release: async (k, i, token) => {
+        const key = k + "/" + i;
+        if (map.get(key)?.claim_token === token) map.delete(key);
+      },
+    };
+    return { ...store, map };
   };
   test("a retry replays the first answer without running again", async () => {
     const store = memory();
@@ -130,11 +147,12 @@ describe("idempotency", () => {
     await withIdempotency(store, ID, "k1", requestHash("POST", "/p", "a"), async () => ({ status: 201 }));
     await expect(withIdempotency(store, ID, "k1", requestHash("POST", "/p", "b"), async () => ({ status: 201 }))).rejects.toMatchObject({ status: 422, code: "idempotency_key_reused" });
   });
-  test("server errors are not stored and no key means no storage", async () => {
+  test("uncertain outcomes retain their claim and a request without a key uses no storage", async () => {
     const store = memory();
     await withIdempotency(store, ID, "k2", "h", async () => ({ status: 500 }));
     await withIdempotency(store, ID, null, "h", async () => ({ status: 201 }));
-    expect(store.map.size).toBe(0);
+    expect(store.map.size).toBe(1);
+    await expect(withIdempotency(store, ID, "k2", "h", async () => ({ status: 201 }))).rejects.toMatchObject({ status: 409 });
   });
   test("header validation", () => {
     expect(parseIdempotencyKey(null)).toBeNull();

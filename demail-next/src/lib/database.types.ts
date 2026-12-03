@@ -2433,6 +2433,47 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      reserve_campaign_send: {
+        Args: {
+          p_org: string; p_campaign: string; p_enrollment: string; p_lease: string; p_position: number;
+          p_mailbox: string; p_step: string; p_recipient: string; p_message: string; p_subject: string;
+          p_mailbox_cap: number; p_instance_cap: number;
+          p_variant?: string; p_rfc_message_id?: string;
+        };
+        Returns: boolean;
+      };
+      edit_campaign_step_order: {
+        Args: { p_org: string; p_campaign: string; p_step: string; p_action: "up" | "down" | "delete" };
+        Returns: boolean;
+      };
+      campaign_outcomes: {
+        Args: { p_org: string; p_campaign: string; p_from: string; p_until: string };
+        Returns: { messages_sent: number; contacts_replied: number; bounce_events: number; currently_unsubscribed_contacts: number }[];
+      };
+      commit_inbound_bounce: {
+        Args: { p_org: string; p_thread: string; p_message: Json; p_detail: string; p_confirmed_email: string | null };
+        Returns: boolean;
+      };
+      apply_contact_unsubscribe: { Args: { p_org: string; p_contact: string }; Returns: boolean };
+      import_contact_batch: {
+        Args: { p_org: string; p_rows: Json };
+        Returns: { created: number; updated: number; skipped: number }[];
+      };
+      save_oauth_mailbox: {
+        Args: {
+          p_org: string;
+          p_provider: string;
+          p_provider_account: string | null;
+          p_email: string;
+          p_name: string;
+          p_creator: string | null;
+          p_ciphertext: string;
+          p_scopes: string | null;
+          p_expires_at: string;
+          p_link?: string;
+        };
+        Returns: string;
+      };
       replace_campaign_senders: {
         Args: { p_org: string; p_campaign: string; p_mailbox_ids: string[]; p_require_draft?: boolean };
         Returns: number;

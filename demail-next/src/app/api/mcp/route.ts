@@ -3,7 +3,7 @@ import { api, ok } from "@/lib/api/handler";
 import { transition } from "@/lib/api/campaign-state";
 import { createContact, getContact, listContacts, updateContact } from "@/lib/api/contacts";
 import { stepSchema } from "@/lib/campaign-step-fields";
-import { appendCampaignStep, createCampaignDraft, enrollCampaignDraft, getCampaign, inspectCampaignLaunch, listCampaignEnrollments, listCampaigns, listCampaignSenders, listCampaignSteps, replaceCampaignSenders, updateCampaignSettings } from "@/lib/api/campaigns";
+import { appendCampaignStep, createCampaignDraft, enrollCampaignDraft, getCampaign, getCampaignOutcomes, inspectCampaignLaunch, listCampaignEnrollments, listCampaignSendsNeedingReview, listCampaigns, listCampaignSenders, listCampaignSteps, replaceCampaignSenders, updateCampaignSettings } from "@/lib/api/campaigns";
 import { hasScope, type Scope } from "@/lib/api/keys";
 import { campaignCreate, campaignUpdate, contactCreate, contactUpdate, labelCreate, suppressionCreate } from "@/lib/api/schemas";
 import { ApiError } from "@/lib/api/errors";
@@ -30,6 +30,7 @@ const listArgs = z.strictObject({
 });
 const contactListArgs = listArgs.extend({ email: z.string().max(320).optional() });
 const idArgs = z.strictObject({ id: z.uuid() });
+const outcomesArgs = idArgs.extend({ from: z.iso.date(), until: z.iso.date() });
 const idempotencyKey = z.string().regex(/^[!-~]{1,128}$/);
 const draftArgs = z.strictObject({
   idempotency_key: idempotencyKey,
@@ -55,11 +56,13 @@ const call = z.discriminatedUnion("name", [
   z.object({ name: z.literal("mailbox_readiness"), arguments: readinessArgs.optional() }),
   z.object({ name: z.literal("list_mailboxes"), arguments: listArgs.optional() }),
   z.object({ name: z.literal("list_campaigns"), arguments: listArgs.optional() }),
+  z.object({ name: z.literal("get_campaign_outcomes"), arguments: outcomesArgs }),
   z.object({ name: z.literal("get_campaign"), arguments: idArgs }),
   z.object({ name: z.literal("inspect_campaign_launch"), arguments: idArgs }),
   z.object({ name: z.literal("list_campaign_steps"), arguments: listStepArgs }),
   z.object({ name: z.literal("append_campaign_step"), arguments: appendStepArgs }),
   z.object({ name: z.literal("enroll_campaign_contacts"), arguments: enrollContactsArgs }),
+  z.object({ name: z.literal("list_campaign_sends_needing_review"), arguments: enrollmentArgs }),
   z.object({ name: z.literal("list_campaign_enrollments"), arguments: enrollmentArgs }),
   z.object({ name: z.literal("replace_campaign_senders"), arguments: replaceSendersArgs }),
   z.object({ name: z.literal("list_campaign_senders"), arguments: senderArgs }),
@@ -82,10 +85,12 @@ const toolScopes: Record<z.infer<typeof call>["name"], Scope> = {
   list_mailboxes: "mailboxes:read",
   list_campaigns: "campaigns:read",
   get_campaign: "campaigns:read",
+  get_campaign_outcomes: "campaigns:read",
   inspect_campaign_launch: "campaigns:read",
   list_campaign_steps: "campaigns:read",
   append_campaign_step: "campaigns:write",
   enroll_campaign_contacts: "campaigns:write",
+  list_campaign_sends_needing_review: "campaigns:read",
   list_campaign_enrollments: "campaigns:read",
   replace_campaign_senders: "campaigns:write",
   list_campaign_senders: "campaigns:read",
@@ -120,6 +125,12 @@ const tools = [
     name: "list_campaigns",
     description: "List workspace campaigns and their stored status. Pass pagination.next_cursor unchanged to continue.",
     inputSchema: z.toJSONSchema(listArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "get_campaign_outcomes",
+    description: "Count messages sent, contacts that replied, and bounce events in a UTC date window. The unsubscribed contact count describes current audience state across all dates.",
+    inputSchema: z.toJSONSchema(outcomesArgs),
     annotations: { readOnlyHint: true },
   },
   {
@@ -225,6 +236,12 @@ const tools = [
     annotations: { readOnlyHint: false },
   },
   {
+    name: "list_campaign_sends_needing_review",
+    description: "List campaign attempts whose delivery needs verification. Returns workspace record identifiers and the Message-ID when available.",
+    inputSchema: z.toJSONSchema(enrollmentArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
     name: "list_campaign_enrollments",
     description: "List contacts enrolled in a workspace campaign with their stored status and send timing.",
     inputSchema: z.toJSONSchema(enrollmentArgs),
@@ -254,7 +271,7 @@ function rpcError(id: string | number | null, code: number, message: string, sta
   return ok({ jsonrpc: "2.0", id, error: { code, message } }, status);
 }
 
-const handle = api(null, async ({ body, db, scopes, runWrite, requestId }) => {
+const handle = api(null, async ({ body, db, orgId, scopes, runWrite, requestId }) => {
   const parsed = envelope.safeParse(body);
   if (!parsed.success) return rpcError(null, -32600, "Invalid Request", 400);
   const { id, method, params } = parsed.data;
@@ -288,7 +305,7 @@ const handle = api(null, async ({ body, db, scopes, runWrite, requestId }) => {
       try {
         let result;
         if (toolRequest.name === "mailbox_readiness") {
-          result = await readMailboxReadiness(db);
+          result = await readMailboxReadiness(db, orgId);
         } else if (toolRequest.name === "inspect_campaign_launch") {
           result = await inspectCampaignLaunch(db, toolRequest.arguments.id);
         } else if (toolRequest.name === "list_campaign_steps") {
@@ -300,6 +317,9 @@ const handle = api(null, async ({ body, db, scopes, runWrite, requestId }) => {
           const write = await runWrite("campaigns:write", idempotency_key, toolRequest.name, { id, contactIds },
             async () => ok(await enrollCampaignDraft(db, id, contactIds)));
           result = write.body;
+        } else if (toolRequest.name === "list_campaign_sends_needing_review") {
+          const { id, limit = DEFAULT_LIMIT, cursor } = toolRequest.arguments;
+          result = await listCampaignSendsNeedingReview(db, id, limit, cursor);
         } else if (toolRequest.name === "list_campaign_enrollments") {
           const { id, limit = DEFAULT_LIMIT, cursor } = toolRequest.arguments;
           result = await listCampaignEnrollments(db, id, limit, cursor);
@@ -317,6 +337,9 @@ const handle = api(null, async ({ body, db, scopes, runWrite, requestId }) => {
           const write = await runWrite("campaigns:write", idempotency_key, toolRequest.name, { id, type, step },
             async () => ok(await appendCampaignStep(db, id, type, step), 201));
           result = write.body;
+        } else if (toolRequest.name === "get_campaign_outcomes") {
+          const { id, from, until } = toolRequest.arguments;
+          result = await getCampaignOutcomes(db, id, from, until);
         } else if (toolRequest.name === "get_campaign") {
           result = await getCampaign(db, toolRequest.arguments.id);
         } else if (toolRequest.name === "create_campaign_draft") {

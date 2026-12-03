@@ -4,6 +4,8 @@ Build Demail as an agent-first outreach SaaS on Next.js, Vercel and Supabase. Us
 
 ## Product scope
 
+The [Warmbly component inventory](WARMBLY_COMPONENT_SCOPE.md) defines the full takeover scope. Every listed component is a Demail deliverable. The [first-sale priorities](FIRST_SALE.md) define the initial paid pilot and the delivery order.
+
 - Preserve every Warmbly product capability and operational lesson across the agreed source scope. Native iOS is excluded from the current port. Keep compatibility, tenant isolation, consent, sending limits, suppression, recovery and workspace data portability in the port criteria.
 - Reuse Warmbly code, tests, schema contracts and documentation wherever they fit. Carry over observable behavior and failure handling when a component needs a different implementation.
 - Add selected capabilities from Instantly and Emailchaser using Demail's own design. Record an explicit acceptance criterion for each addition before counting it toward parity.

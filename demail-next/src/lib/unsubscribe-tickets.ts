@@ -63,5 +63,6 @@ export async function resolveUnsubscribeToken(token: string) {
 
 export async function applyUnsubscribeTicket(ticket: string): Promise<boolean> {
   const { data, error } = await createAdminClient().rpc("apply_unsubscribe_ticket", { p_digest: ticketDigest(ticket) });
-  return !error && data === true;
+  if (error) throw new Error("Could not apply unsubscribe ticket");
+  return data === true;
 }

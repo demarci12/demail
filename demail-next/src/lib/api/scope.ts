@@ -1,7 +1,9 @@
+import type { z } from "zod";
+import type { campaignSendResolution } from "./schemas";
 import type { Database } from "@/lib/database.types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export const API_TABLES = ["contacts", "labels", "contact_labels", "campaigns", "suppressed_recipients", "mailboxes", "campaign_steps", "campaign_mailboxes", "campaign_contacts"] as const;
+export const API_TABLES = ["contacts", "labels", "contact_labels", "campaigns", "suppressed_recipients", "mailboxes", "campaign_steps", "campaign_mailboxes", "campaign_contacts", "messages"] as const;
 export type ApiTable = (typeof API_TABLES)[number];
 
 // The only way API code reaches the database: every statement is pinned to one workspace, and a row can never carry another organization_id.
@@ -13,6 +15,15 @@ export function scopedDb(client: SupabaseClient, orgId: string) {
     return rest;
   };
   return {
+    campaignOutcomes: (campaignId: string, from: string, until: string) =>
+      client.rpc("campaign_outcomes", { p_org: orgId, p_campaign: campaignId, p_from: from, p_until: until }),
+    resolveCampaignSend: (keyId: string, campaignId: string, messageId: string, evidence: z.infer<typeof campaignSendResolution>) =>
+      client.rpc("resolve_campaign_send", {
+        p_org: orgId, p_key: keyId, p_campaign: campaignId, p_message: messageId,
+        p_outcome: evidence.outcome, p_reference: evidence.reference,
+        p_rfc_message_id: evidence.outcome === "sent" ? evidence.rfc_message_id : undefined,
+        p_sent_at: evidence.outcome === "sent" ? evidence.sent_at : undefined,
+      }),
     replaceCampaignSenders: (campaignId: string, mailboxIds: string[]) =>
       client.rpc("replace_campaign_senders", { p_org: orgId, p_campaign: campaignId, p_mailbox_ids: mailboxIds, p_require_draft: true }),
     enrollCampaignDraft: (campaignId: string, contactIds: string[]) =>

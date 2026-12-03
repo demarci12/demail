@@ -3,6 +3,7 @@ import { serverEnv, publicEnv, unsubscribeTokenFormat } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/database.types";
 import { contactData, escapeHtml, renderTemplate } from "@/lib/merge";
+import { UNKNOWN_CAMPAIGN_SEND } from "./recovery";
 import { randomUUID } from "node:crypto";
 import { linkifyPlain, pixelTag, rewriteLinks } from "@/lib/tracking/rewrite";
 import { clickUrl, openUrl } from "@/lib/tracking/token";
@@ -60,7 +61,8 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
   result.claimed = rows.length;
   if (rows.length === 0) return result;
   const utcStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  const { count: sentToday } = await admin.from("messages").select("id", { count: "exact", head: true }).eq("status", "sent").not("resend_id", "is", null).gte("sent_at", utcStart.toISOString());
+  const { count: sentToday, error: instanceCountError } = await admin.from("messages").select("id", { count: "exact", head: true }).eq("status", "sent").not("resend_id", "is", null).gte("sent_at", utcStart.toISOString());
+  if (instanceCountError || sentToday === null) throw new Error("Could not read the instance send count");
   let instanceLeft = env.INSTANCE_DAILY_SEND_CAP - (sentToday ?? 0);
   const campaigns = new Map<string, { campaign: Campaign; steps: Step[]; mailboxes: Mailbox[]; variants: Map<string, Variant[]> } | null>();
   const mailboxSent = new Map<string, number>();
@@ -73,34 +75,42 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
   // A mailbox with no row counts as healthy.
   const bands = new Map<string, string>();
   {
-    const { data: health } = await admin.from("mailbox_health").select("mailbox_id, band");
+    const { data: health, error: healthError } = await admin.from("mailbox_health").select("mailbox_id, band");
+    if (healthError) throw new Error("Could not read mailbox health");
     for (const h of health ?? []) bands.set(h.mailbox_id, h.band);
   }
-  // Domains paused by a blocklist listing (opt-in per workspace). A read error leaves sending as it was.
+  // An unavailable blocklist read cannot establish that sending is allowed.
   const listedDomains = new Set<string>();
   {
-    const { data: pauses } = await admin.from("dnsbl_pauses").select("organization_id, domain").eq("active", true);
+    const { data: pauses, error: pausesError } = await admin.from("dnsbl_pauses").select("organization_id, domain").eq("active", true);
+    if (pausesError) throw new Error("Could not read sending domain pauses");
     for (const p of pauses ?? []) listedDomains.add(`${p.organization_id}|${p.domain}`);
   }
-  async function loadCampaign(id: string) {
+  async function loadCampaign(id: string, orgId: string) {
     if (campaigns.has(id)) return campaigns.get(id)!;
-    const { data: campaign } = await admin.from("campaigns").select("*").eq("id", id).maybeSingle();
+    const { data: campaign, error } = await admin.from("campaigns").select("*").eq("id", id).eq("organization_id", orgId).maybeSingle();
+    if (error) throw new Error("Could not read the campaign");
     let entry = null;
     if (campaign) {
-      const [{ data: steps }, { data: links }] = await Promise.all([
-        admin.from("campaign_steps").select("*").eq("campaign_id", id).order("position"),
-        admin.from("campaign_mailboxes").select("mailbox_id").eq("campaign_id", id),
+      const [{ data: steps, error: stepsError }, { data: links, error: linksError }] = await Promise.all([
+        admin.from("campaign_steps").select("*").eq("campaign_id", id).eq("organization_id", orgId).order("position"),
+        admin.from("campaign_mailboxes").select("mailbox_id").eq("campaign_id", id).eq("organization_id", orgId),
       ]);
+      if (stepsError || linksError) throw new Error("Could not read campaign steps or senders");
       const ids = (links ?? []).map((l) => l.mailbox_id);
-      const { data: boxes } = ids.length ? await admin.from("mailboxes").select("*").in("id", ids).eq("status", "active") : { data: [] as Mailbox[] };
+      const { data: boxes, error: boxesError } = ids.length
+        ? await admin.from("mailboxes").select("*").in("id", ids).eq("organization_id", orgId).eq("status", "active")
+        : { data: [] as Mailbox[], error: null };
+      if (boxesError) throw new Error("Could not read sender mailboxes");
       const unchecked = (boxes ?? []).filter((mailbox) => !coldCeilings.has(mailbox.id));
       for (const [mailboxId, ceiling] of await readColdCeilings(admin, campaign.organization_id, unchecked, now)) {
         coldCeilings.set(mailboxId, ceiling);
       }
       const stepIds = (steps ?? []).map((s) => s.id);
-      const { data: variantRows } = stepIds.length
-        ? await admin.from("campaign_step_variants").select("*").in("step_id", stepIds).eq("active", true).order("label")
-        : { data: [] as Variant[] };
+      const { data: variantRows, error: variantsError } = stepIds.length
+        ? await admin.from("campaign_step_variants").select("*").in("step_id", stepIds).eq("organization_id", orgId).eq("active", true).order("label")
+        : { data: [] as Variant[], error: null };
+      if (variantsError) throw new Error("Could not read campaign variants");
       const variants = new Map<string, Variant[]>();
       for (const v of variantRows ?? []) variants.set(v.step_id, [...(variants.get(v.step_id) ?? []), v]);
       entry = { campaign, steps: steps ?? [], mailboxes: boxes ?? [], variants };
@@ -110,22 +120,24 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
   }
   async function mailboxState(m: Mailbox) {
     if (!mailboxSent.has(m.id)) {
-      const { data } = await admin.rpc("count_sent_today", { p_mailbox: m.id });
-      const { data: last } = await admin.from("messages").select("sent_at").eq("mailbox_id", m.id).eq("status", "sent").order("sent_at", { ascending: false }).limit(1).maybeSingle();
-      mailboxSent.set(m.id, data ?? 0);
+      const { data, error } = await admin.rpc("count_sent_today", { p_mailbox: m.id });
+      const { data: last, error: lastError } = await admin.from("messages").select("sent_at").eq("mailbox_id", m.id).eq("status", "sent").order("sent_at", { ascending: false }).limit(1).maybeSingle();
+      if (error || lastError || data === null) throw new Error("Could not read the mailbox send history");
+      mailboxSent.set(m.id, data);
       mailboxLast.set(m.id, last?.sent_at ? new Date(last.sent_at).getTime() : 0);
     }
     return { sent: mailboxSent.get(m.id)!, last: mailboxLast.get(m.id)! };
   }
   async function campaignSentToday(c: Campaign) {
     if (!campaignSent.has(c.id)) {
-      const { count } = await admin
+      const { count, error } = await admin
         .from("messages")
         .select("id", { count: "exact", head: true })
         .eq("campaign_id", c.id)
         .eq("status", "sent")
         .gte("sent_at", localDayStart(now, c.timezone).toISOString());
-      campaignSent.set(c.id, count ?? 0);
+      if (error || count === null) throw new Error("Could not read the campaign send count");
+      campaignSent.set(c.id, count);
     }
     return campaignSent.get(c.id)!;
   }
@@ -148,8 +160,18 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
     const left = agencyPoolLeft.get(st.agency);
     return (typeof left === "number" && left <= 0) || (st.capLeft !== null && st.capLeft <= 0);
   }
-  const update = (e: Enrollment, patch: Database["public"]["Tables"]["campaign_contacts"]["Update"]) =>
-    admin.from("campaign_contacts").update(patch).eq("id", e.id).eq("organization_id", e.organization_id);
+  async function update(e: Enrollment, patch: Database["public"]["Tables"]["campaign_contacts"]["Update"]) {
+    if (!e.next_send_at) return;
+    const { error } = await admin.from("campaign_contacts").update(patch).eq("id", e.id).eq("organization_id", e.organization_id)
+      .eq("status", "active").eq("current_step", e.current_step).eq("next_send_at", e.next_send_at);
+    if (error) throw new Error("Could not save campaign enrollment progress");
+  }
+  async function isSuppressed(orgId: string, email: string) {
+    const { data, error } = await admin.from("suppressed_recipients").select("expires_at")
+      .eq("organization_id", orgId).ilike("email", email.replace(/[\\%_]/g, "\\$&"));
+    if (error) throw new Error("Could not verify recipient suppression");
+    return (data ?? []).some((row) => !row.expires_at || new Date(row.expires_at) > new Date());
+  }
   async function logMessage(e: Enrollment, step: Step | null, mailboxId: string | null, status: Row<"messages">["status"], extra: { subject?: string; error?: string; resend_id?: string }) {
     await admin.from("messages").insert({
       organization_id: e.organization_id,
@@ -229,14 +251,16 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
     if (error && error.code !== "23505") console.error("thread message insert failed after send", { enrollment: e.id, message: error.message });
   }
   for (const e of rows) {
-    const entry = await loadCampaign(e.campaign_id);
+    if (!e.next_send_at) continue;
+    const entry = await loadCampaign(e.campaign_id, e.organization_id);
     if (!entry) {
       await update(e, { status: "stopped", next_send_at: null, error: "Campaign not found" });
       result.stopped++;
       continue;
     }
     const { campaign, steps, mailboxes, variants } = entry;
-    const { data: contact } = await admin.from("contacts").select("*").eq("id", e.contact_id).eq("organization_id", e.organization_id).maybeSingle();
+    const { data: contact, error: contactError } = await admin.from("contacts").select("*").eq("id", e.contact_id).eq("organization_id", e.organization_id).maybeSingle();
+    if (contactError) throw new Error("Could not read the campaign contact");
     if (!contact) {
       await update(e, { status: "stopped", next_send_at: null, error: "Contact not found" });
       result.stopped++;
@@ -244,13 +268,7 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
     }
     const step = steps.find((s) => s.position === e.current_step) ?? null;
     // A suppressed or unsubscribed contact is never mailed; the enrollment stops.
-    const { data: suppressed } = await admin
-      .from("suppressed_recipients")
-      .select("id, expires_at")
-      .eq("organization_id", e.organization_id)
-      .ilike("email", contact.email.replace(/[\\%_]/g, "\\$&"));
-    const blocked = (suppressed ?? []).some((s) => !s.expires_at || new Date(s.expires_at) > now);
-    if (!contact.subscribed || blocked) {
+    if (!contact.subscribed || await isSuppressed(e.organization_id, contact.email)) {
       await logMessage(e, step, null, "skipped", { error: "Unsubscribed or suppressed" });
       await update(e, { status: "stopped", next_send_at: null, error: "Unsubscribed or suppressed" });
       result.stopped++;
@@ -297,6 +315,19 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
         result.completed++;
       }
       result.waited++;
+      continue;
+    }
+    const key = `${e.id}:${step.position}`;
+    const { data: prior, error: priorError } = await admin.from("messages")
+      .select("status, mailbox_id, sent_at").eq("organization_id", e.organization_id).eq("idempotency_key", key).maybeSingle();
+    if (priorError) throw new Error("Could not verify the previous send outcome");
+    if (prior) {
+      if (prior.status === "sent") {
+        await advance(e, steps, step, { attempts: 0, error: null, mailbox_id: prior.mailbox_id, last_sent_at: prior.sent_at });
+      } else {
+        await update(e, { status: "failed", next_send_at: null, error: UNKNOWN_CAMPAIGN_SEND });
+        result.failed++;
+      }
       continue;
     }
     const window = { timezone: campaign.timezone, sendDays: campaign.send_days, start: campaign.send_start, end: campaign.send_end };
@@ -346,9 +377,9 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       threadSubject = `Re: ${(first.subject ?? "").replace(/^(re:\s*)+/i, "")}`;
     }
     const ordered = [...mailboxes].sort((a, b) => (a.id === e.mailbox_id ? -1 : b.id === e.mailbox_id ? 1 : 0));
-    let chosen: Mailbox | null = null;
+    let chosen: (Mailbox & { ramp_cap: number }) | null = null;
     let retryAt = now.getTime() + DEFER_MS;
-    const eligible: { m: Mailbox; sent: number }[] = [];
+    const eligible: { m: Mailbox & { ramp_cap: number }; sent: number }[] = [];
     let gapBlocked = false;
     let instanceBlocked = false;
     let healthBlocked = false;
@@ -378,7 +409,7 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
         gapBlocked = true;
         continue;
       }
-      eligible.push({ m, sent: st.sent });
+      eligible.push({ m: { ...m, ramp_cap: cap }, sent: st.sent });
     }
     if (eligible.length) {
       // Only a new thread can be matched; a follow-up is already pinned to its mailbox. A failed host lookup falls back to any sender.
@@ -404,12 +435,6 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       await fail(e, step, chosen.id, `Missing merge field: ${[...new Set(missing)].join(", ")}`);
       continue;
     }
-    const key = `${e.id}:${step.position}`;
-    const { data: prior } = await admin.from("messages").select("id").eq("idempotency_key", key).maybeSingle();
-    if (prior) {
-      await advance(e, steps, step, { attempts: 0 });
-      continue;
-    }
     const links = unsubscribeFormat === "ticket"
       ? await ticketUnsubscribeUrls(admin, baseUrl, env.UNSUBSCRIBE_SECRET, {
         orgId: e.organization_id, contactId: contact.id, key, anchor: e.last_sent_at ?? e.created_at,
@@ -429,11 +454,34 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
     const signature = chosen.signature_html && html?.ok ? (wrap ? rewriteLinks(chosen.signature_html, wrap) : chosen.signature_html) : "";
     const pixel = campaign.track_opens ? pixelTag(openUrl(messageId)) : "";
     const outHtml = `${rendered}${signature}${footer}${pixel}`;
-    // A reply may have stopped the enrollment while it was leased.
-    const { data: current } = await admin.from("campaign_contacts").select("status").eq("id", e.id).eq("organization_id", e.organization_id).maybeSingle();
-    if (!current || current.status !== "active") {
-      result.stopped++;
-      continue;
+    const messageIdDomain = chosen.email.split("@").at(-1) ?? "localhost";
+    const trackingRfcId = chosen.provider === "google" || chosen.provider === "smtp"
+      ? "<" + messageId + "@" + messageIdDomain + ">"
+      : null;
+    const sentSubject = thread && threadSubject ? threadSubject : subject.text;
+    const { data: reserved, error: reservationError } = await admin.rpc("reserve_campaign_send", {
+      p_org: e.organization_id,
+      p_campaign: e.campaign_id,
+      p_enrollment: e.id,
+      p_lease: e.next_send_at,
+      p_position: e.current_step,
+      p_mailbox: chosen.id,
+      p_step: step.id,
+      p_recipient: contact.email,
+      p_message: messageId,
+      p_subject: sentSubject,
+      p_mailbox_cap: chosen.ramp_cap,
+      p_instance_cap: env.INSTANCE_DAILY_SEND_CAP,
+      p_variant: variant?.id,
+      p_rfc_message_id: trackingRfcId ?? undefined,
+    });
+    if (reservationError) throw new Error("Could not reserve the campaign send");
+    if (!reserved) continue;
+
+    async function releaseRejectedSend() {
+      const { error } = await admin.from("messages").delete()
+        .eq("id", messageId).eq("organization_id", e.organization_id).eq("status", "queued");
+      if (error) throw new Error("Could not release the rejected send");
     }
     let outcome: Awaited<ReturnType<typeof sendThrough>>;
     try {
@@ -441,16 +489,18 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       from: senderAddress(chosen),
       to: contact.email,
       replyTo: chosen.reply_to,
-      subject: thread && threadSubject ? threadSubject : subject.text,
+      subject: sentSubject,
       text: outText,
       html: outHtml,
       unsubscribeUrl: link,
       oneClickUrl: oneClick,
       idempotencyKey: key,
+      messageId: trackingRfcId ?? undefined,
       thread,
       });
     } catch (err) {
       if (!(err instanceof MailAuthError)) throw err;
+      await releaseRejectedSend();
       // The mailbox needs reconnecting: drop it from every cached campaign and retry later without counting an attempt.
       await admin.from("mailboxes").update({ status: "disconnected", last_error: "Reconnect this mailbox" }).eq("id", chosen.id).eq("organization_id", chosen.organization_id);
       for (const c of campaigns.values()) if (c) c.mailboxes = c.mailboxes.filter((x) => x.id !== chosen.id);
@@ -458,11 +508,20 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       continue;
     }
     if (!outcome.ok) {
-      if (outcome.retryable && e.attempts + 1 < MAX_ATTEMPTS) {
+      if (outcome.retryable && outcome.rejected && e.attempts + 1 < MAX_ATTEMPTS) {
+        await releaseRejectedSend();
         await update(e, { attempts: e.attempts + 1, next_send_at: plus(now, outcome.retryAfterMs ?? RETRY_MS), error: outcome.message.slice(0, 500) });
         result.deferred++;
       } else {
-        await fail(e, step, chosen.id, outcome.message);
+        const message = outcome.retryable && !outcome.rejected
+          ? "Provider did not confirm the send outcome. Review before retrying."
+          : outcome.message.slice(0, 500);
+        const recordedError = outcome.retryable && !outcome.rejected ? UNKNOWN_CAMPAIGN_SEND : message;
+        const { error } = await admin.from("messages").update({ status: "failed", error: recordedError })
+          .eq("id", messageId).eq("organization_id", e.organization_id).eq("status", "queued");
+        if (error) throw new Error("Could not record the send failure");
+        await update(e, { status: "failed", next_send_at: null, error: recordedError });
+        result.failed++;
       }
       continue;
     }
@@ -476,28 +535,20 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       if (typeof left === "number") agencyPoolLeft.set(pool.agency, left - 1);
       if (typeof pool.capLeft === "number") pool.capLeft--;
     }
-    const { error: insertError } = await admin.from("messages").insert({
-      id: messageId,
-      organization_id: e.organization_id,
-      campaign_id: e.campaign_id,
-      contact_id: e.contact_id,
-      step_id: step.id,
-      mailbox_id: chosen.id,
+    const sentAt = new Date().toISOString();
+    const { data: persisted, error: outcomeError } = await admin.from("messages").update({
       status: "sent",
-      idempotency_key: key,
       resend_id: chosen.provider === "resend" ? outcome.id : null,
       provider_message_id: chosen.provider === "resend" ? null : outcome.id,
       provider_thread_id: outcome.providerThreadId ?? null,
       rfc_message_id: outcome.rfcMessageId ?? null,
-      subject: thread && threadSubject ? threadSubject : subject.text,
-      sent_at: new Date().toISOString(),
-      variant_id: variant?.id ?? null,
-    });
-    if (insertError) console.error("messages insert failed after send", { enrollment: e.id, message_id: outcome.id, message: insertError.message });
+      sent_at: sentAt,
+    }).eq("id", messageId).eq("organization_id", e.organization_id).eq("status", "queued").select("id").single();
+    if (outcomeError || !persisted) throw new Error("Could not persist provider acceptance");
     if (chosen.provider !== "resend" && outcome.providerThreadId) {
-      await recordOutbound(chosen, e, contact.email, thread && threadSubject ? threadSubject : subject.text, text.text, outcome.id, outcome.providerThreadId, outcome.rfcMessageId ?? null);
+      await recordOutbound(chosen, e, contact.email, sentSubject, text.text, outcome.id, outcome.providerThreadId, outcome.rfcMessageId ?? null);
     }
-    await advance(e, steps, step, { attempts: 0, error: null, mailbox_id: chosen.id, last_sent_at: new Date().toISOString() });
+    await advance(e, steps, step, { attempts: 0, error: null, mailbox_id: chosen.id, last_sent_at: sentAt });
     result.sent++;
   }
   return result;

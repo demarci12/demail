@@ -2,6 +2,8 @@
 
 The review baseline is `1feef94cb2527cdf96374abf83e5ac5c2e55b6e7`. The source inventory starts with the tracked paths at that commit. iOS is excluded. Demail's Next.js implementation and previous port notes serve as comparison material.
 
+See the [implementation audit](WARMBLY_PARITY_STATUS.md) for the status and evidence for each item.
+
 ## TODO list
 
 | ID | Demail work | Acceptance evidence |

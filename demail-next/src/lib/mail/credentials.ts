@@ -10,17 +10,9 @@ export class MailAuthError extends Error {
     super(message);
   }
 }
-export async function saveCredentials(admin: Admin, mailbox: { id: string; organization_id: string }, tokens: TokenSet & { refresh_token: string }) {
+export function sealOAuthCredentials(tokens: TokenSet & { refresh_token: string }) {
   const payload: Stored = { access_token: tokens.access_token, refresh_token: tokens.refresh_token, expires_at: tokens.expires_at };
-  const { error } = await admin.from("mailbox_credentials").upsert({
-    mailbox_id: mailbox.id,
-    organization_id: mailbox.organization_id,
-    ciphertext: seal(JSON.stringify(payload)),
-    scopes: tokens.scope,
-    expires_at: new Date(tokens.expires_at).toISOString(),
-    version: 1,
-  });
-  if (error) throw new Error("Could not store mailbox credentials");
+  return seal(JSON.stringify(payload));
 }
 async function read(admin: Admin, mailboxId: string, orgId: string) {
   const { data } = await admin.from("mailbox_credentials").select("ciphertext, version").eq("mailbox_id", mailboxId).eq("organization_id", orgId).maybeSingle();

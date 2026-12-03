@@ -48,7 +48,7 @@ export async function sendGraph(admin: SupabaseClient<Database>, mailbox: Mailbo
       const found = await request(`/messages?$filter=${filter}&$select=id&$top=1`);
       if (!found.ok) return fail(found);
       const prevId = ((await found.json()) as { value?: { id: string }[] }).value?.[0]?.id;
-      if (!prevId) return { ok: false, retryable: true, message: "Previous message not found in the mailbox yet" };
+      if (!prevId) return { ok: false, retryable: true, rejected: true, message: "Previous message not found in the mailbox yet" };
       const reply = await request(`/messages/${encodeURIComponent(prevId)}/createReply`, { method: "POST", body: "{}" });
       if (!reply.ok) return fail(reply);
       draft = (await reply.json()) as Draft;

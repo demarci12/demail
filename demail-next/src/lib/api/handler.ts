@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ApiError, errorResponse, newRequestId } from "./errors";
-import { canonicalJson, parseIdempotencyKey, requestHash, withIdempotency, type ApiResult, type IdemStore } from "./idempotency";
+import { canonicalJson, pendingIdempotency, parseIdempotencyKey, requestHash, withIdempotency, type ApiResult, type IdemStore } from "./idempotency";
 import { bearerToken, hasScope, hashesEqual, parseKey, type Scope } from "./keys";
 import { scopedDb, type ScopedDb } from "./scope";
 
@@ -22,11 +22,27 @@ function rateLimit(): number {
 function idemStore(client: SupabaseClient): IdemStore {
   return {
     async get(keyId, idemKey) {
-      const { data } = await client.from("api_idempotency").select("request_hash, status, body").eq("key_id", keyId).eq("idem_key", idemKey).maybeSingle();
+      const { data, error } = await client.from("api_idempotency").select("request_hash, status, body, claim_token")
+        .eq("key_id", keyId).eq("idem_key", idemKey).maybeSingle();
+      if (error) dbFail(error);
       return data ?? null;
     },
-    async put(keyId, idemKey, rec) {
-      await client.from("api_idempotency").upsert({ key_id: keyId, idem_key: idemKey, ...rec }, { onConflict: "key_id,idem_key", ignoreDuplicates: true });
+    async claim(keyId, idemKey, hash, token) {
+      const { data, error } = await client.from("api_idempotency").upsert({
+        key_id: keyId, idem_key: idemKey, request_hash: hash, claim_token: token, ...pendingIdempotency,
+      }, { onConflict: "key_id,idem_key", ignoreDuplicates: true }).select("key_id").maybeSingle();
+      if (error) dbFail(error);
+      return Boolean(data);
+    },
+    async complete(keyId, idemKey, token, rec) {
+      const { data, error } = await client.from("api_idempotency").update({ ...rec, claim_token: null })
+        .eq("key_id", keyId).eq("idem_key", idemKey).eq("claim_token", token).select("key_id").single();
+      if (error || !data) dbFail(error);
+    },
+    async release(keyId, idemKey, token) {
+      const { error } = await client.from("api_idempotency").delete()
+        .eq("key_id", keyId).eq("idem_key", idemKey).eq("claim_token", token);
+      if (error) dbFail(error);
     },
   };
 }

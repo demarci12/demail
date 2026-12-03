@@ -1,0 +1,73 @@
+# Warmbly review implementation audit
+
+[Review requirements and acceptance criteria](WARMBLY_SOURCE_REVIEW.md) govern each ID. This is a repository audit of Demail at `b77e9f004`.
+
+**Partial** means the repository contains part of the requested behavior. **Gap** means the requested capability was not found in the audited Demail routes, services, and migrations. **Decision** means an explicit product decision is required by the review item. **Verified** requires evidence for the entire acceptance row, including integrated behavior where applicable. Existing tests cited below are component evidence.
+
+| ID | Status | Demail evidence and remaining work |
+|---|---|---|
+| WB-001 | Gap | Campaign reporting SQL supports internal analytics. Add workspace-owned report configuration, scoped grants, preview, and revocable sharing. |
+| WB-002 | Partial | Branding settings and `src/lib/branding.ts` carry the existing portal identity. Add theme, font, corners and support email with validated defaults and contrast checks. |
+| WB-003 | Gap | Public connect and form routes exist. Add the public report route after WB-001, with date windows, tables, printing, and revocation states. |
+| WB-004 | Gap | Scheduled jobs and Resend infrastructure exist. Add report schedules, catch-up handling and durable per-recipient delivery after WB-001. |
+| WB-005 | Partial | Campaign analytics SQL in migrations 001600 and 001700 provides per-campaign reporting. Add persisted send-time tracking eligibility and shared, correctly scoped dashboard and report analytics. |
+| WB-006 | Partial | `/connect/[token]` offers Google and Microsoft. The signed-in SMTP path and `smtp-imap.test.ts` provide connection building blocks. Add public SMTP/IMAP selection, limits and successful-use accounting. |
+| WB-007 | Partial | The public connect route redirects for OAuth. Add iframe resize, popup completion, bounded polling and the redirect fallback. |
+| WB-008 | Gap | Public connect currently exposes ordinary OAuth. Add vendor authorization, selection tickets, import progress and retry accounting. |
+| WB-009 | Partial | Public connect validates token shape and calls `connect_link_lookup`. Define separate request budgets, request/body normalization and the report revocation/cache contract. |
+| WB-010 | Partial | Mailbox management creates connect links and public OAuth presents them. Add private connection history, consent-aware defaults and current creator authorization at every claim. |
+| WB-011 | Gap | Ordinary connect links exist. Add partner identity, bounded single-mailbox links, expected address and outcome reporting after WB-015. |
+| WB-012 | Partial | The sealed public OAuth cookie binds provider, link and workspace. Add expected address, workspace OAuth application binding and a single-mailbox claim before storing credentials. |
+| WB-013 | Partial | The mailbox UI has individual SMTP and OAuth connection routes. Add workspace-scoped batches and per-mailbox create or renewal outcomes. |
+| WB-014 | Gap | Workspace webhooks have transport tests. Add a partner/mode-scoped feed, durable event identities and overlapping signatures. |
+| WB-015 | Gap | Workspace API keys are implemented; `tests/db/api.test.ts` covers workspace rules. Add partner service identities and distinct live/test credentials. |
+| WB-016 | Gap | Sending has workspace and mailbox controls. Add reseller standing shared by onboarding and workers, plus durable reconciliation events. |
+| WB-017 | Gap | Agency branding and portal settings exist. Add reseller-group ownership, verified domain assignment and group-level rules. |
+| WB-018 | Gap | Agency pools exist. Add partner mailbox-day accounting, finalized statements and reference-scoped credits after WB-015. |
+| WB-019 | Gap | Signup and agency workspace creation exist. Add transactional reseller provisioning and durable lifecycle notifications. |
+| WB-020 | Decision | Invitation and sign-in paths exist. Decide partner login scope before adding external identity mapping, memberships and workspace-bound sessions. |
+| WB-021 | Decision | Signup exists. Decide partner-program scope, then verify first-referral capture, checkout correlation and retry of lead reporting. |
+| WB-022 | Partial | Public landing and signup routes exist. Add allowlisted acquisition context, carry it through signup, and write the acquisition event once per workspace. |
+| WB-023 | Decision | Opt-in public marketing telemetry was not established in this audit. Decide measurement scope and verify SDK omission plus privacy settings when applicable. |
+| WB-024 | Decision | No public blog feed route was found. Decide whether to publish a Demail feed and validate metadata and canonical URLs if adopted. |
+| WB-025 | Partial | `src/app/page.tsx` contains the public landing page and signup links. Audit and standardize image sizing, loading priority and reusable signup calls to action. |
+| WB-026 | Partial | The public landing page provides navigation links. Verify and complete equivalent touch, pointer and keyboard behavior across public pages. |
+| WB-027 | Partial | Repository README and the public landing page describe Demail. Audit claims against actual hosted and self-hosted features and entitlements. |
+| WB-028 | Decision | A comparable Demail interactive demo surface was not found. Decide which demonstrations to expose, then verify responsive static and motion states. |
+| WB-029 | Partial | `src/lib/leads` and `src/lib/verify` supply discovery and verification components. Align the public copy and UI outcomes with actual provider coverage and address status. |
+| WB-030 | Partial | CRM settings, automations and webhooks expose integrations. Add one maintained capabilities catalog with explicit action, trigger and webhook distinctions. |
+| WB-031 | Gap | Internal campaign analytics exist. Add preview, image copy and download of the selected analytics. |
+| WB-032 | Partial | Campaign analytics and per-campaign views exist. Verify or add an accessible daily chart with keyboard, touch and equivalent data access. |
+| WB-033 | Partial | Campaign and contact lists expose workspace views and filters. Add explicit partial-state behavior for campaign/folder selection and search. |
+| WB-034 | Gap | Unibox compose and internal campaign analytics exist. Add direct-mail volume and engagement with independent denominators. |
+| WB-035 | Partial | Contact detail carries timeline event labels; click-burst tests verify machine classification. Align qualified origin labels across timeline and analytics. |
+| WB-036 | Partial | Contact details load a bounded recent timeline. Add searching and paging across selected history and explicit partial-result feedback. |
+| WB-037 | Partial | MCP lists campaign enrollments with stored status and send timing. Surface scheduler-backed progress and next actions on contact detail. |
+| WB-038 | Partial | Email verification migrations and `verify-syntax.test.ts` cover verification foundations. Audit stale-result rejection for address changes and preserve first-touch acquisition. |
+| WB-039 | Partial | Contacts list and bulk actions exist. Verify a shared selection predicate for preview and execution, including counts and filtered selection. |
+| WB-040 | Partial | CSV mappings have `csv-mapping.test.ts`; the import action validates parsed rows. Bind the confirmed mapping to the file actually committed. |
+| WB-041 | Partial | Contact import writes batches and has a subsequent verification pass. Add durable job identity, checkpoints and restart-safe progress. |
+| WB-042 | Partial | `/app/contacts/export` exposes CSV export. Verify bounded memory, explicit partial downloads and consistent cancellation and unknown-count behavior. |
+| WB-043 | Partial | Migrations 004400 and 004800 implement contact webhook/automation events. Verify normal and bulk paths and scheduler follow-up, including repeat imports. |
+| WB-044 | Partial | Unibox and contact details use linked threads; sync handles incoming classification. Verify identity resolution across address and thread evidence. |
+| WB-045 | Partial | Verification and enrichment services can persist derived results. Bind location and mailbox-provider writes to unchanged checked inputs and test concurrent edits. |
+| WB-046 | Gap | No social recipient and consent model found in Demail routes and services. Add canonical identity and consent binding before social sends. |
+| WB-047 | Gap | The existing campaign step editor and renderer cover email. Add a shared social validation/rendering contract. |
+| WB-048 | Gap | No social provider action reservation path found. Add provider reconciliation, stable identities and race-safe outcomes. |
+| WB-049 | Gap | Email reply processing exists. Add recoverable social inbox reply handling, outbound attribution and profile identity fencing. |
+| WB-050 | Partial | Migration 005800 serializes sender replacement for dashboard and MCP. Add and verify social-only scheduling, time windows, lead caps and mixed email blocking. |
+| WB-051 | Gap | Lead discovery components exist. Add durable social import snapshots, checkpoints and worker fencing. |
+| WB-052 | Gap | Existing CSV import has row processing; no comparable social selection pipeline found. Add per-selected-result outcomes and preserve consent on enrichment. |
+| WB-053 | Gap | Email Unibox and sync exist. Add idempotent social sending, provider reconciliation and resumable social inbox synchronization. |
+| WB-054 | Partial | Existing email provider hooks and workspace webhook delivery supply building blocks. Verify durable acknowledgment, retry and quarantine for each provider event, including social. |
+| WB-055 | Gap | No social seat renewal workflow found. Add durable settlement, concurrency-safe refunds and retryable billing notices. |
+| WB-056 | Gap | Ordinary mailbox onboarding exists. Add purchased mailbox attempts, adoption after an interrupted link, and post-commit defaults. |
+| WB-057 | Gap | No store purchase flow found. Add buyer-approved quote changes, stable provider/charge identities and asset/refund reconciliation. |
+
+The [full component scope](WARMBLY_COMPONENT_SCOPE.md) records the rest of the takeover requirements.
+
+## Next implementation dependency
+
+Start with WB-006 and WB-009 together. Trace public link lookup and claim handling, share the existing SMTP/IMAP validator and credential sealing, and verify that failed connections release capacity without consuming a use. Record the setup actions an MCP client may perform and the consent or credential steps that need the mailbox owner. Follow with WB-010 and the administrative bulk entry point in WB-013 before introducing partner provisioning.
+
+The 57 rows above cover the long review TODO list. Source inventory gaps and runtime rollout evidence are tracked in the [coverage report](COVERAGE_GAPS.md) and [release checklist](RELEASE_QUALITY.md).

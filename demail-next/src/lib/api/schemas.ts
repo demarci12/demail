@@ -36,3 +36,16 @@ export const CAMPAIGN_COLUMNS = "id, name, status, stop_on_reply, daily_limit, t
 export const CAMPAIGN_METADATA_COLUMNS = `${CAMPAIGN_COLUMNS}, track_opens, track_clicks, skip_holidays, esp_matching`;
 export const SUPPRESSION_COLUMNS = "id, email, reason, source, campaign_id, expires_at, created_at";
 export const MAILBOX_COLUMNS = "id, email, from_name, provider, status, daily_limit, min_gap_seconds, timezone, created_at";
+
+export const campaignSendResolution = z.discriminatedUnion("outcome", [
+  z.strictObject({
+    outcome: z.literal("sent"),
+    reference: z.string().trim().min(1).max(200),
+    rfc_message_id: z.string().trim().min(1).max(998),
+    sent_at: z.iso.datetime({ offset: true }),
+  }),
+  z.strictObject({
+    outcome: z.literal("not_sent"),
+    reference: z.string().trim().min(1).max(200),
+  }),
+]);

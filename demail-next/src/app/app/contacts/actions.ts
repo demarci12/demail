@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getOrgContext } from "@/lib/org";
 import { EMAIL_PATTERN, importEmail, mergeDuplicateContacts } from "@/lib/csv";
-import type { Json } from "@/lib/database.types";
 import { verifyTargets } from "@/lib/verify/run";
 import { contactPersonName } from "@/lib/contact-name";
 import { validateDisplayName } from "@/lib/input";
@@ -87,7 +86,6 @@ const importSchema = z.array(
 export type ImportResult = { created: number; updated: number; skipped: number; invalid: number; error?: string };
 
 const BATCH = 500;
-const LOOKUP = 100;
 
 function chunks<T>(list: T[], size: number): T[][] {
   const out: T[][] = [];
@@ -107,71 +105,22 @@ export async function importContacts(rows: unknown): Promise<ImportResult> {
     last_name: validateDisplayName(row.last_name, "person", true) || undefined,
   })));
   result.skipped = merged.skipped;
-  const byEmail = new Map<string, (typeof parsed.data)[number]>();
-  for (const row of merged.rows) {
+  const audience = merged.rows.flatMap((row) => {
     const email = importEmail(row.email);
     if (!email) {
       result.invalid++;
-      continue;
+      return [];
     }
-    byEmail.set(email, row);
-  }
-  const emails = [...byEmail.keys()];
+    return [{ ...row, email }];
+  });
 
-  const suppressed = new Set<string>();
-  for (const part of chunks(emails, LOOKUP)) {
-    const { data } = await supabase.from("suppressed_recipients").select("email").eq("organization_id", org.id).in("email", part);
-    data?.forEach((r) => suppressed.add(r.email.toLowerCase()));
-  }
-  const allowed = emails.filter((e) => !suppressed.has(e));
-  result.skipped += emails.length - allowed.length;
-
-  const existing = new Map<string, { id: string; custom_fields: Json; first_name: string | null; last_name: string | null; company: string | null; phone: string | null }>();
-  for (const part of chunks(allowed, LOOKUP)) {
-    const { data } = await supabase.from("contacts").select("id, email, first_name, last_name, company, phone, custom_fields").eq("organization_id", org.id).in("email", part);
-    data?.forEach((c) => existing.set(c.email.toLowerCase(), c));
-  }
-
-  for (const part of chunks(allowed, BATCH)) {
-    const inserts = [];
-    const updates = [];
-    for (const email of part) {
-      const row = byEmail.get(email)!;
-      const prev = existing.get(email);
-      if (!prev) {
-        inserts.push({
-          organization_id: org.id,
-          email,
-          first_name: row.first_name || null,
-          last_name: row.last_name || null,
-          company: row.company || null,
-          phone: row.phone || null,
-          custom_fields: (row.custom ?? {}) as Json,
-        });
-      } else {
-        const prevCustom = prev.custom_fields && typeof prev.custom_fields === "object" && !Array.isArray(prev.custom_fields) ? prev.custom_fields : {};
-        updates.push({
-          id: prev.id,
-          organization_id: org.id,
-          email,
-          first_name: row.first_name || prev.first_name,
-          last_name: row.last_name || prev.last_name,
-          company: row.company || prev.company,
-          phone: row.phone || prev.phone,
-          custom_fields: { ...prevCustom, ...(row.custom ?? {}) } as Json,
-        });
-      }
-    }
-    if (inserts.length) {
-      const { error } = await supabase.from("contacts").insert(inserts);
-      if (error) return { ...result, error: "Import stopped after a database error. Counts so far are shown." };
-      result.created += inserts.length;
-    }
-    if (updates.length) {
-      const { error } = await supabase.from("contacts").upsert(updates, { onConflict: "id" });
-      if (error) return { ...result, error: "Import stopped after a database error. Counts so far are shown." };
-      result.updated += updates.length;
-    }
+  for (const part of chunks(audience, BATCH)) {
+    const { data, error } = await supabase.rpc("import_contact_batch", { p_org: org.id, p_rows: part });
+    const batch = data?.[0];
+    if (error || !batch) return { ...result, error: "Import stopped after a database error. Counts so far are shown." };
+    result.created += batch.created;
+    result.updated += batch.updated;
+    result.skipped += batch.skipped;
   }
   revalidatePath("/app/contacts");
   return result;

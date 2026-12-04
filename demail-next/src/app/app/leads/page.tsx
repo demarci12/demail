@@ -41,6 +41,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const leads = all.filter((l) => l.score >= min && (!reachFilter || reachability({ email: l.email, emailStatus: l.email_status, phone: l.phone }) === reachFilter));
   const pins = leads.filter((l) => l.latitude !== null && l.longitude !== null).map((l) => ({ id: l.id, name: l.name, lat: l.latitude as number, lng: l.longitude as number, score: l.score }));
   const pending = all.filter((l) => l.site_status === "pending").length;
+  const geoapifyEnabled = Boolean(process.env.GEOAPIFY_API_KEY?.trim());
 
   return (
     <div className="flex max-w-6xl flex-col gap-4">
@@ -66,7 +67,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                 </datalist>
               </Field>
               <Field label="Source">
-                <Select name="provider" defaultValue="overpass">
+                <Select name="provider" defaultValue={geoapifyEnabled ? "geoapify" : "overpass"}>
+                  {geoapifyEnabled && <option value="geoapify">Geoapify Places</option>}
                   <option value="overpass">OpenStreetMap (free)</option>
                   {cfg.google_enabled && <option value="google">Google Places (about {GOOGLE_CENTS} US cents per search, estimate)</option>}
                 </Select>
@@ -83,6 +85,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
               <p className="text-xs text-slate-500">
                 Searches today: {used.searches} of {cfg.daily_search_limit}. Websites read today: {used.sites} of {cfg.daily_site_limit}. Map data from OpenStreetMap contributors. If the primary map service fails, the search area and category go to VK Maps’ public Overpass service.
               </p>
+              {geoapifyEnabled && <p className="text-xs text-slate-500">Geoapify place data © <a href="https://www.geoapify.com/">Geoapify</a> and OpenStreetMap contributors.</p>}
             </form>
           </Card>
           <Card>

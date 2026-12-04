@@ -39,7 +39,7 @@ export async function searchLeads(formData: FormData) {
       place: z.string().trim().min(2).max(200),
       radius_km: z.coerce.number().min(0.1).max(25),
       category: z.string().trim().min(1).max(120),
-      provider: z.enum(["overpass", "google"]),
+      provider: z.enum(["overpass", "google", "geoapify"]),
     })
     .safeParse(Object.fromEntries(formData));
   if (!parsed.success) return back(null, "error", "Enter a place, a radius of 0.1 to 25 km and a category.");

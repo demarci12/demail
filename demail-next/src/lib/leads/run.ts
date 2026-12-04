@@ -7,6 +7,7 @@ import { verifyEmails } from "@/lib/verify/check";
 import { publicEnv } from "@/lib/env";
 import { MAX_RADIUS_M, categoryFilters, googleProvider, type Fetcher, type Place, type PlaceProvider, type PlaceQuery } from "./places";
 import { overpassProvider } from "./overpass";
+import { geoapifyCategories, geoapifyGeocode, geoapifyProvider } from "./geoapify";
 import { readSite } from "./site";
 import { scoreLead, type EmailStatus } from "./score";
 
@@ -48,12 +49,13 @@ async function cached<T>(admin: Db, kind: "overpass" | "geocode", key: string, l
 }
 
 // "lat,lng" is used as typed; any other text is looked up once on OpenStreetMap Nominatim.
-export async function resolvePlace(admin: Db, place: string): Promise<{ latitude: number; longitude: number } | null> {
+export async function resolvePlace(admin: Db, place: string, geoapifyKey?: string): Promise<{ latitude: number; longitude: number } | null> {
   const m = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(place);
   if (m) {
     const [latitude, longitude] = [Number(m[1]), Number(m[2])];
     return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { latitude, longitude } : null;
   }
+  if (geoapifyKey) return cached(admin, "geocode", `geoapify:${place.trim().toLowerCase()}`, () => geoapifyGeocode(place, geoapifyKey, fetch));
   const hit = await cached(admin, "geocode", place.trim().toLowerCase(), async () => {
     const res = await politeFetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(place)}`);
     if (!res.ok) throw new Error(`Place lookup answered ${res.status}.`);
@@ -64,7 +66,7 @@ export async function resolvePlace(admin: Db, place: string): Promise<{ latitude
   return first && Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null;
 }
 
-export type SearchInput = { place: string; radiusM: number; category: string; provider: "overpass" | "google"; acceptCost: boolean };
+export type SearchInput = { place: string; radiusM: number; category: string; provider: PlaceProvider["id"]; acceptCost: boolean };
 
 async function googleKey(admin: Db, org: string): Promise<string | null> {
   if (!canSeal()) return null;
@@ -101,6 +103,12 @@ export async function runSearch(org: string, userId: string, input: SearchInput)
   if (!categoryFilters(input.category) && input.provider === "overpass") return { ok: false, message: "Pick a category, or type one OpenStreetMap tag such as shop=bakery." };
   if (!(input.radiusM >= 100 && input.radiusM <= MAX_RADIUS_M)) return { ok: false, message: "The radius must be 100 m to 25 km." };
   let provider: PlaceProvider = overpassProvider;
+  const geoapifyKey = input.provider === "geoapify" ? process.env.GEOAPIFY_API_KEY?.trim() : undefined;
+  if (input.provider === "geoapify") {
+    if (!geoapifyKey) return { ok: false, message: "Geoapify is not configured for this instance." };
+    if (!geoapifyCategories(input.category)) return { ok: false, message: "Choose a listed category for Geoapify. Custom OpenStreetMap tags need the OpenStreetMap source." };
+    provider = geoapifyProvider(geoapifyKey);
+  }
   if (input.provider === "google") {
     const key = await googleKey(admin, org);
     if (!key) return { ok: false, message: "Google Places is not set up. An owner or admin can add a key on this page." };
@@ -109,7 +117,7 @@ export async function runSearch(org: string, userId: string, input: SearchInput)
   }
   let where: Awaited<ReturnType<typeof resolvePlace>>;
   try {
-    where = await resolvePlace(admin, input.place);
+    where = await resolvePlace(admin, input.place, geoapifyKey);
   } catch (error) {
     console.error("lead place lookup failed", error instanceof Error ? error.message : "unknown error");
     return { ok: false, message: "The place lookup service is unavailable. Enter latitude and longitude to skip the lookup." };

@@ -14,7 +14,7 @@ export type Place = {
 };
 export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 export interface PlaceProvider {
-  id: "overpass" | "google";
+  id: "overpass" | "google" | "geoapify";
   // Estimated cost of one search in US cents, 0 when free. Shown before the member searches.
   estimateCostCents(): number;
   search(q: PlaceQuery, fetcher: Fetcher): Promise<Place[]>;

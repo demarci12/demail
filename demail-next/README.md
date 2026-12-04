@@ -112,6 +112,7 @@ Also listed with comments in `.env.example`.
 | `MAILBOX_ENCRYPTION_KEY` | no | 32 bytes, base64 (`openssl rand -base64 32`). Seals Google and Microsoft tokens before they reach the database. Required to connect those mailboxes. Losing it means reconnecting them |
 | `MAILBOX_ENCRYPTION_KEY_PREVIOUS` | no | The old key while rotating. Tokens sealed with it still open, and are re-sealed with the current key at the next refresh |
 | `GOOGLE_CLIENT_ID` | no | Google OAuth client id. With the secret and the encryption key it enables Connect Google |
+| `GEOAPIFY_API_KEY` | no | Server-side Geoapify key. Enables and defaults Lead Finder to Geoapify for location and radius searches using the listed categories. |
 | `GOOGLE_CLIENT_SECRET` | no | Google OAuth client secret |
 | `MICROSOFT_CLIENT_ID` | no | Microsoft Entra application (client) id. With the secret and the encryption key it enables Connect Microsoft |
 | `MICROSOFT_CLIENT_SECRET` | no | Microsoft Entra client secret value |

@@ -1,6 +1,9 @@
-import { mailEnv, oauthProviders } from "@/lib/env";
+import { mailEnv, oauthProviders, webhookEnv } from "@/lib/env";
+import { parseAddress } from "@/lib/mail/mime";
 import { dbFail } from "./handler";
 import type { ScopedDb } from "./scope";
+
+type MailboxServers = { smtp_host: string; imap_host: string | null };
 
 // Configuration readiness uses stored mailbox state. It does not probe the provider.
 export function mailboxReadiness(hasActive: boolean, hasMailbox: boolean) {
@@ -13,7 +16,7 @@ export async function readMailboxReadiness(db: ScopedDb, orgId: string) {
   const [existing, active, connected] = await Promise.all([
     db.select("mailboxes", "id").limit(1),
     db.select("mailboxes", "id").eq("status", "active").limit(1),
-    db.select("mailboxes", "id, provider, last_synced_at").eq("status", "active").in("provider", ["google", "microsoft", "smtp"])
+    db.select("mailboxes", "id, email, reply_to, provider, last_synced_at, mailbox_servers(smtp_host, imap_host)").eq("status", "active").in("provider", ["google", "microsoft", "smtp"])
       .order("last_synced_at", { ascending: false, nullsFirst: false }).order("id").limit(1),
   ]);
   const error = existing.error ?? active.error ?? connected.error;
@@ -29,7 +32,25 @@ export async function readMailboxReadiness(db: ScopedDb, orgId: string) {
     id: string;
     provider: "google" | "microsoft" | "smtp";
     last_synced_at: string | null;
+    email: string;
+    reply_to: string | null;
+    mailbox_servers: MailboxServers | MailboxServers[] | null;
   }[];
+  const isSmtp = connectedMailbox?.provider === "smtp";
+  const joined = connectedMailbox?.mailbox_servers;
+  const servers = Array.isArray(joined) ? joined[0] : joined;
+  const isResend = isSmtp && servers?.smtp_host === "smtp.resend.com";
+  const receivingAddress = process.env.RESEND_INBOUND_ADDRESS?.trim().toLowerCase();
+  const webhookConfigured = Boolean(isResend && receivingAddress &&
+    connectedMailbox.email.toLowerCase() === receivingAddress &&
+    parseAddress(connectedMailbox.reply_to || connectedMailbox.email).address.toLowerCase() === receivingAddress &&
+    process.env.RESEND_INBOUND_API_KEY?.trim() && webhookEnv().RESEND_WEBHOOK_SECRET);
+  const replyTransport = !connectedMailbox ? null : !isSmtp ? "provider_sync" : servers?.imap_host ? "imap"
+    : webhookConfigured ? "resend_webhook" : "none";
+  const replyAction = replyTransport === "none"
+    ? isResend ? "configure_resend_inbound" : "connect_imap"
+    : replyTransport === "resend_webhook" || connectedMailbox?.last_synced_at
+      ? "verify_reply_with_controlled_inbox" : "check_mailbox_sync";
   const connectedMailboxAvailable = Boolean(connectedMailbox);
   return {
     ...mailboxReadiness(Boolean(active.data?.length), Boolean(existing.data?.length)),
@@ -38,8 +59,9 @@ export async function readMailboxReadiness(db: ScopedDb, orgId: string) {
     reply_sync_evidence: connectedMailbox ? {
       mailbox_id: connectedMailbox.id,
       provider: connectedMailbox.provider,
+      transport: replyTransport,
       last_successful_sync_at: connectedMailbox.last_synced_at,
-      next_action: connectedMailbox.last_synced_at ? "verify_reply_with_controlled_inbox" : "check_mailbox_sync",
+      next_action: replyAction,
     } : null,
     connection_methods: methods,
     connection_handoff: connectedMailboxAvailable ? null : {

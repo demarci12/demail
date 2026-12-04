@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
-import { Card, PageHeader } from "@/components/ui/card";
+import { Alert, Card, PageHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { requiredFields } from "@/lib/merge";
 import { launchCampaign } from "../../actions";
@@ -15,25 +15,34 @@ function Issue({ children }: { children: ReactNode }) {
 export default async function CampaignReviewPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const t = await getT();
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
   const { data: campaign } = await supabase.from("campaigns").select("id, name, status").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!campaign) notFound();
-  const [{ data: steps }, { count: activeCount }, { data: selected }, { data: blocked }] = await Promise.all([
+  const [{ data: steps, error: stepsError }, { count: activeCount, error: audienceError }, { data: selected, error: assignmentError }, { data: blocked, error: blockedError }] = await Promise.all([
     supabase.from("campaign_steps").select("id, type, name, subject, body_plain, body_html, position").eq("campaign_id", id).eq("organization_id", org.id).order("position"),
     supabase.from("campaign_contacts").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id).eq("status", "active"),
     supabase.from("campaign_mailboxes").select("mailbox_id").eq("campaign_id", id).eq("organization_id", org.id),
     supabase.rpc("campaign_blocked_enrollments", { p_campaign: id }),
   ]);
+  if (stepsError || audienceError || assignmentError || blockedError) {
+    return <Alert>{t("rv.loadFailed")}</Alert>;
+  }
   const senderIds = (selected ?? []).map((s) => s.mailbox_id);
   const emailSteps = (steps ?? []).map((s, i) => ({ ...s, index: i + 1 })).filter((s) => s.type === "email");
   const emailStepIds = emailSteps.map((s) => s.id);
-  const [{ data: senders }, { data: health }, { data: variants }] = await Promise.all([
-    senderIds.length ? supabase.from("mailboxes").select("id, email, status").eq("organization_id", org.id).in("id", senderIds).order("email") : Promise.resolve({ data: [] as { id: string; email: string; status: string }[] }),
-    senderIds.length ? supabase.from("mailbox_health").select("mailbox_id, band").eq("organization_id", org.id).in("mailbox_id", senderIds) : Promise.resolve({ data: [] as { mailbox_id: string; band: string }[] }),
+  const [sendersResult, healthResult, variantsResult] = await Promise.all([
+    senderIds.length ? supabase.from("mailboxes").select("id, email, status").eq("organization_id", org.id).in("id", senderIds).order("email") : Promise.resolve({ error: null, data: [] as { id: string; email: string; status: string }[] }),
+    senderIds.length ? supabase.from("mailbox_health").select("mailbox_id, band").eq("organization_id", org.id).in("mailbox_id", senderIds) : Promise.resolve({ error: null, data: [] as { mailbox_id: string; band: string }[] }),
     emailStepIds.length
       ? supabase.from("campaign_step_variants").select("id, step_id, label, subject, body_plain").eq("organization_id", org.id).eq("active", true).in("step_id", emailStepIds).order("label")
-      : Promise.resolve({ data: [] as { id: string; step_id: string; label: string; subject: string; body_plain: string }[] }),
+      : Promise.resolve({ error: null, data: [] as { id: string; step_id: string; label: string; subject: string; body_plain: string }[] }),
   ]);
+  if (sendersResult.error || healthResult.error || variantsResult.error) {
+    return <Alert>{t("rv.loadFailed")}</Alert>;
+  }
+  const { data: senders } = sendersResult;
+  const { data: health } = healthResult;
+  const { data: variants } = variantsResult;
   const bands = new Map((health ?? []).map((h) => [h.mailbox_id, h.band]));
   // Field names come only from the saved templates, never from the request.
   const checks = emailSteps.flatMap((s) => {
@@ -44,20 +53,22 @@ export default async function CampaignReviewPage({ params }: { params: Promise<{
   });
   const results = await Promise.all(
     checks.map(async (c) => {
-      if (c.fields.length === 0) return { ...c, rows: [] as Missing[] };
-      const { data } = await supabase.rpc("campaign_missing_merge_fields", { p_campaign: id, p_fields: c.fields });
-      return { ...c, rows: (data ?? []) as Missing[] };
+      if (c.fields.length === 0) return { ...c, rows: [] as Missing[], error: null };
+      const { data, error } = await supabase.rpc("campaign_missing_merge_fields", { p_campaign: id, p_fields: c.fields });
+      return { ...c, rows: (data ?? []) as Missing[], error };
     }),
   );
+  if (results.some(({ error }) => error)) return <Alert>{t("rv.loadFailed")}</Alert>;
   const withBlanks = results.filter((r) => r.rows.length > 0);
   const blockedRows = blocked ?? [];
   const blockedTotal = Number(blockedRows[0]?.total ?? 0);
   const setupIssues: string[] = [];
   if (emailSteps.length === 0) setupIssues.push(t("rv.needStep"));
   if (senderIds.length === 0) setupIssues.push(t("rv.needSender"));
+  else if (!senders?.some((sender) => sender.status === "active")) setupIssues.push(t("rv.needActiveSender"));
   if (!activeCount) setupIssues.push(t("rv.needContacts"));
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex max-w-5xl flex-col gap-4">
       <PageHeader
         title={t("rv.title", { name: campaign.name })}
         actions={
@@ -67,97 +78,103 @@ export default async function CampaignReviewPage({ params }: { params: Promise<{
         }
       />
       <p className="text-sm text-slate-600">{t("rv.intro")}</p>
-      <Card>
-        <h2 className="mb-3 font-medium">{t("rv.setup")}</h2>
-        <dl className="mb-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-          <div>
-            <dt className="text-slate-500">{t("rv.emailSteps")}</dt>
-            <dd className="text-lg font-medium">{emailSteps.length}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">{t("rv.enrollments")}</dt>
-            <dd className="text-lg font-medium">{activeCount ?? 0}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">{t("cm.senders")}</dt>
-            <dd className="text-lg font-medium">{senderIds.length}</dd>
-          </div>
-        </dl>
-        <ul className="flex flex-col gap-1 text-sm">
-          {setupIssues.map((x) => (
-            <Issue key={x}>{x}</Issue>
-          ))}
-          {(senders ?? []).map((m) => {
-            const band = bands.get(m.id) ?? "healthy";
-            const problem = m.status !== "active" ? t("rv.notActive", { status: tLabel(t, "st", m.status) }) : band === "paused" ? t("rv.bandPaused") : band === "throttled" ? t("rv.bandThrottled") : null;
-            return problem ? (
-              <Issue key={m.id}>
-                {m.email} {problem}
-              </Issue>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card>
+            <h2 className="mb-3 font-medium">{t("rv.setup")}</h2>
+            <dl className="mb-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+              <div>
+                <dt className="text-slate-500">{t("rv.emailSteps")}</dt>
+                <dd className="text-lg font-medium">{emailSteps.length}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">{t("rv.enrollments")}</dt>
+                <dd className="text-lg font-medium">{activeCount ?? 0}</dd>
+              </div>
+              <div>
+                <dt className="text-slate-500">{t("cm.senders")}</dt>
+                <dd className="text-lg font-medium">{senderIds.length}</dd>
+              </div>
+            </dl>
+            <ul className="flex flex-col gap-1 text-sm">
+              {setupIssues.map((x) => (
+                <Issue key={x}>{x}</Issue>
+              ))}
+              {(senders ?? []).map((m) => {
+                const band = bands.get(m.id) ?? "healthy";
+                const problem = m.status !== "active" ? t("rv.notActive", { status: tLabel(t, "st", m.status) }) : band === "paused" ? t("rv.bandPaused") : band === "throttled" ? t("rv.bandThrottled") : null;
+                return problem ? (
+                  <Issue key={m.id}>
+                    {m.email} {problem}
+                  </Issue>
+                ) : (
+                  <li key={m.id} className="text-slate-600">
+                    {t("rv.healthLine", { email: m.email, status: tLabel(t, "st", m.status), band: tLabel(t, "hb", band) })}
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+          <Card>
+            <h2 className="mb-3 font-medium">{t("rv.merge")}</h2>
+            {withBlanks.length === 0 ? (
+              <p className="text-sm text-slate-600">{t("rv.noBlank")}</p>
             ) : (
-              <li key={m.id} className="text-slate-600">
-                {t("rv.healthLine", { email: m.email, status: tLabel(t, "st", m.status), band: tLabel(t, "hb", band) })}
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
-      <Card>
-        <h2 className="mb-3 font-medium">{t("rv.merge")}</h2>
-        {withBlanks.length === 0 ? (
-          <p className="text-sm text-slate-600">{t("rv.noBlank")}</p>
-        ) : (
-          <div className="flex flex-col gap-4">
-            {withBlanks.map((r) => (
-              <div key={r.key}>
-                <h3 className="mb-1 text-sm font-medium">{r.title}</h3>
-                <p className="mb-1 text-sm text-slate-600">
-                  {t("rv.blankRows", { n: Number(r.rows[0].total), example: "{{first_name|there}}" })}
-                </p>
+              <div className="flex flex-col gap-4">
+                {withBlanks.map((r) => (
+                  <div key={r.key}>
+                    <h3 className="mb-1 text-sm font-medium">{r.title}</h3>
+                    <p className="mb-1 text-sm text-slate-600">
+                      {t("rv.blankRows", { n: Number(r.rows[0].total), example: "{{first_name|there}}" })}
+                    </p>
+                    <ul className="flex flex-col gap-0.5 text-sm">
+                      {r.rows.map((c) => (
+                        <li key={c.contact_id}>
+                          <Link href={`/app/contacts/${c.contact_id}`} className="text-sky-700">
+                            {c.email}
+                          </Link>{" "}
+                          <span className="text-slate-500">{t("rv.missing", { fields: c.missing.join(", ") })}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+          <Card>
+            <h2 className="mb-3 font-medium">{t("rv.blockedTitle")}</h2>
+            {blockedTotal === 0 ? (
+              <p className="text-sm text-slate-600">{t("rv.noBlocked")}</p>
+            ) : (
+              <>
+                <p className="mb-1 text-sm text-slate-600">{t("rv.blocked", { n: blockedTotal })}</p>
                 <ul className="flex flex-col gap-0.5 text-sm">
-                  {r.rows.map((c) => (
+                  {blockedRows.map((c) => (
                     <li key={c.contact_id}>
                       <Link href={`/app/contacts/${c.contact_id}`} className="text-sky-700">
                         {c.email}
                       </Link>{" "}
-                      <span className="text-slate-500">{t("rv.missing", { fields: c.missing.join(", ") })}</span>
+                      <span className="text-slate-500">{c.reason}</span>
                     </li>
                   ))}
                 </ul>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
-      <Card>
-        <h2 className="mb-3 font-medium">{t("rv.blockedTitle")}</h2>
-        {blockedTotal === 0 ? (
-          <p className="text-sm text-slate-600">{t("rv.noBlocked")}</p>
-        ) : (
-          <>
-            <p className="mb-1 text-sm text-slate-600">{t("rv.blocked", { n: blockedTotal })}</p>
-            <ul className="flex flex-col gap-0.5 text-sm">
-              {blockedRows.map((c) => (
-                <li key={c.contact_id}>
-                  <Link href={`/app/contacts/${c.contact_id}`} className="text-sky-700">
-                    {c.email}
-                  </Link>{" "}
-                  <span className="text-slate-500">{c.reason}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </Card>
-      <div className="flex items-center gap-3">
-        {campaign.status !== "active" && (
-          <form action={launchCampaign.bind(null, id)}>
-            <Button type="submit">{campaign.status === "paused" ? t("cm.resume") : t("cm.launch")}</Button>
-          </form>
-        )}
-        <Link href={`/app/campaigns/${id}`} className="text-sm text-sky-700">
-          {t("rv.backCampaign")}
-        </Link>
+              </>
+            )}
+          </Card>
+        </div>
+        <Card className="space-y-3 border-teal-200 bg-teal-50/60 lg:sticky lg:top-6">
+          <h2 className="font-semibold">{t("rv.launchDecision")}</h2>
+          <p className="text-sm text-slate-700">{t("ub.status")}: {tLabel(t, "st", campaign.status)}</p>
+          {canWrite && campaign.status !== "active" && (
+            <form action={launchCampaign.bind(null, id)}>
+              <Button type="submit" className="w-full">{campaign.status === "paused" ? t("cm.resume") : t("cm.launch")}</Button>
+            </form>
+          )}
+          <Link href={`/app/campaigns/${id}`} className="inline-block text-sm text-sky-700">
+            {t("rv.backCampaign")}
+          </Link>
+        </Card>
       </div>
     </div>
   );

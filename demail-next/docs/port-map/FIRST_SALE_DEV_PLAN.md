@@ -20,6 +20,8 @@ The mailbox screen follows the account-status hierarchy in Warmbly's `web/src/ap
 
 The audience import screen follows the upload, mapping, review, and results order in Warmbly's `web/src/components/app/contacts/ImportWizard.tsx`. Demail previews a small sample and reports duplicate and syntax-invalid entries before writing. Workspace suppression is checked during the import. Verify the preview and final counts with the same CSV used in the MCP acceptance case.
 
+The campaign review uses Warmbly's `web/src/components/app/campaigns/review/CampaignReviewView.tsx` as the reference for keeping checks visible when the operator approves launch. Demail places the launch decision alongside sender, merge field, and audience findings on wider screens. A read-only session can inspect the findings and a failed check load requires a refresh before approval.
+
 | Order | Work package | Warmbly source | Demail development and exit evidence |
 |---|---|---|---|
 | 0 | Deploy and diagnose | `internal/app/instancecheck`, `internal/jobs`, `internal/jobrun`, `internal/scheduler` | Confirm the Vercel production alias and exact SHA. Compare Demail's migration order with the linked Supabase project and check the deployed RPCs and cron heartbeats. Apply required migrations before promoting new callers. Confirm a known operator can pause sending and diagnose a stale job. Record a rollback target and schema compatibility. |

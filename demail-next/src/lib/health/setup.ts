@@ -5,6 +5,24 @@ export type SetupCheck = { key: string; label: string; ok: boolean; required: bo
 
 const has = (name: string) => !!process.env[name];
 
+function hasPublicAppOrigin(): boolean {
+  const configured = process.env.NEXT_PUBLIC_APP_URL;
+  const url = configured ? URL.parse(configured) : null;
+  if (!url) return false;
+  const hostname = url.hostname.replace(/\.$/, "");
+  return url.protocol === "https:"
+    && !url.username
+    && !url.password
+    && url.pathname === "/"
+    && !url.search
+    && !url.hash
+    && hostname !== "localhost"
+    && !hostname.endsWith(".localhost")
+    && !/^127(?:\.\d+){3}$/.test(hostname)
+    && hostname !== "[::1]"
+    && hostname !== "0.0.0.0";
+}
+
 // Which keys and integrations are configured on this instance. Only presence is reported, never a value.
 export function setupChecks(): SetupCheck[] {
   const oauth = oauthProviders();
@@ -15,7 +33,7 @@ export function setupChecks(): SetupCheck[] {
     { key: "resend", label: "Resend sending", ok: has("RESEND_API_KEY"), required: true, hint: "RESEND_API_KEY sends platform mail and campaigns from unconnected senders." },
     { key: "cron", label: "Scheduler secret", ok: (process.env.CRON_SECRET ?? "").length >= 16, required: true, hint: "CRON_SECRET, at least 16 characters, must equal the secret stored by supabase/setup/schedule.sql." },
     { key: "unsub", label: "Unsubscribe signing", ok: (process.env.UNSUBSCRIBE_SECRET ?? "").length >= 32 && (!unsubscribeSigningSecret || unsubscribeSigningSecret.length >= 32), required: true, hint: "UNSUBSCRIBE_SECRET and optional UNSUBSCRIBE_SIGNING_SECRET each need at least 32 characters." },
-    { key: "app_url", label: "Public app URL", ok: has("NEXT_PUBLIC_APP_URL") && !/localhost/.test(process.env.NEXT_PUBLIC_APP_URL ?? ""), required: true, hint: "NEXT_PUBLIC_APP_URL must be your public https address, because links in mail use it." },
+    { key: "app_url", label: "Public app URL", ok: hasPublicAppOrigin(), required: true, hint: "Set NEXT_PUBLIC_APP_URL to your public HTTPS origin, with no path, query or fragment. Links in mail use this origin." },
     { key: "seal", label: "Mailbox encryption key", ok: has("MAILBOX_ENCRYPTION_KEY"), required: false, hint: "MAILBOX_ENCRYPTION_KEY is needed to connect Google and Microsoft mailboxes and to store AI and HubSpot keys." },
     { key: "google", label: "Google mailboxes", ok: oauth.google, required: false, hint: "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, plus the encryption key." },
     { key: "microsoft", label: "Microsoft mailboxes", ok: oauth.microsoft, required: false, hint: "MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET, plus the encryption key." },

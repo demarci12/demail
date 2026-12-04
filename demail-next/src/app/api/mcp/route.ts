@@ -3,7 +3,7 @@ import { api, ok } from "@/lib/api/handler";
 import { transition } from "@/lib/api/campaign-state";
 import { createContact, exportContactsCsv, getContact, listContacts, updateContact } from "@/lib/api/contacts";
 import { stepSchema } from "@/lib/campaign-step-fields";
-import { appendCampaignStep, createCampaignDraft, enrollCampaignDraft, getCampaign, getCampaignOutcomes, inspectCampaignLaunch, listCampaignEnrollments, listCampaignSendsNeedingReview, listCampaigns, listCampaignSenders, listCampaignSteps, replaceCampaignSenders, resolveCampaignSend, updateCampaignSettings } from "@/lib/api/campaigns";
+import { appendCampaignStep, createCampaignDraft, enrollCampaignDraft, getCampaign, getCampaignOutcomes, inspectCampaignLaunch, listCampaignEnrollments, listCampaignSendsNeedingReview, listCampaigns, listCampaignSenders, listCampaignSteps, previewCampaignEmail, replaceCampaignSenders, resolveCampaignSend, updateCampaignSettings } from "@/lib/api/campaigns";
 import { hasScope, type Scope } from "@/lib/api/keys";
 import { campaignCreate, campaignSendResolution, campaignUpdate, contactCreate, contactUpdate, labelCreate, suppressionCreate } from "@/lib/api/schemas";
 import { ApiError } from "@/lib/api/errors";
@@ -31,6 +31,7 @@ const listArgs = z.strictObject({
 });
 const contactListArgs = listArgs.extend({ email: z.string().max(320).optional() });
 const idArgs = z.strictObject({ id: z.uuid() });
+const previewEmailArgs = idArgs.extend({ step_id: z.uuid(), contact_id: z.uuid().optional() });
 const outcomesArgs = idArgs.extend({ from: z.iso.date(), until: z.iso.date() });
 const idempotencyKey = z.string().regex(/^[!-~]{1,128}$/);
 const draftArgs = z.strictObject({
@@ -68,6 +69,7 @@ const call = z.discriminatedUnion("name", [
   z.object({ name: z.literal("get_campaign"), arguments: idArgs }),
   z.object({ name: z.literal("inspect_campaign_launch"), arguments: idArgs }),
   z.object({ name: z.literal("list_campaign_steps"), arguments: listStepArgs }),
+  z.object({ name: z.literal("preview_campaign_email"), arguments: previewEmailArgs }),
   z.object({ name: z.literal("append_campaign_step"), arguments: appendStepArgs }),
   z.object({ name: z.literal("enroll_campaign_contacts"), arguments: enrollContactsArgs }),
   z.object({ name: z.literal("list_campaign_sends_needing_review"), arguments: enrollmentArgs }),
@@ -99,6 +101,7 @@ const toolScopes: Record<z.infer<typeof call>["name"], Scope> = {
   get_campaign_outcomes: "campaigns:read",
   inspect_campaign_launch: "campaigns:read",
   list_campaign_steps: "campaigns:read",
+  preview_campaign_email: "campaigns:read",
   append_campaign_step: "campaigns:write",
   enroll_campaign_contacts: "campaigns:write",
   list_campaign_sends_needing_review: "campaigns:read",
@@ -250,6 +253,12 @@ const tools = [
     annotations: { readOnlyHint: true },
   },
   {
+    name: "preview_campaign_email",
+    description: "Preview the saved email step with a synthetic contact or a specific workspace contact. Returns plain text and any required merge fields that are missing, without sending. Previewing a real contact also requires contacts:read.",
+    inputSchema: z.toJSONSchema(previewEmailArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
     name: "list_campaign_steps",
     description: "Read a campaign sequence in position order, including email copy, waits, and branch targets. Continue with next_after_position when present.",
     inputSchema: z.toJSONSchema(listStepArgs),
@@ -343,6 +352,10 @@ const handle = api(null, async ({ body, db, orgId, keyId, scopes, runWrite, requ
         } else if (toolRequest.name === "list_campaign_steps") {
           const { id, limit = 10, after_position } = toolRequest.arguments;
           result = await listCampaignSteps(db, id, limit, after_position);
+        } else if (toolRequest.name === "preview_campaign_email") {
+          const { id, step_id, contact_id } = toolRequest.arguments;
+          if (contact_id && !hasScope(scopes, "contacts:read")) return rpcError(id, -32000, "Tool permission denied");
+          result = await previewCampaignEmail(db, id, step_id, contact_id);
         } else if (toolRequest.name === "enroll_campaign_contacts") {
           const { id, idempotency_key, contact_ids } = toolRequest.arguments;
           const contactIds = [...new Set(contact_ids.map((contactId) => contactId.toLowerCase()))].sort();

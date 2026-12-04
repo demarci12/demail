@@ -4,7 +4,7 @@ import { getOrgContext } from "@/lib/org";
 import { Alert, Card, PageHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
-import { SAMPLE_CONTACT, contactData, renderTemplate, type MergeData } from "@/lib/merge";
+import { SAMPLE_CONTACT, contactData, renderEmailPreview, type MergeData } from "@/lib/merge";
 import { cleanText } from "@/lib/input";
 import type { Database } from "@/lib/database.types";
 import { getT } from "@/lib/i18n/server";
@@ -152,20 +152,19 @@ async function EmailFields({ subject, body, name, withName = true }: { subject?:
     </>
   );
 }
-async function Preview({ subject: subjectTemplate, body: bodyTemplate, data, to }: { subject: string; body: string; data: MergeData; to: string }) {
+async function Preview({ subject: subjectTemplate, body: bodyTemplate, html, data, to }: { subject: string; body: string; html?: string | null; data: MergeData; to: string }) {
   const t = await getT();
-  const subject = renderTemplate(subjectTemplate, data);
-  const body = renderTemplate(bodyTemplate, data);
+  const { subject, body, missing } = renderEmailPreview(subjectTemplate, bodyTemplate, data, html);
   return (
     <div className="mt-3 rounded-md bg-slate-50 p-3 text-sm">
       <p className="mb-1 text-xs font-medium uppercase text-slate-500">{t("cm.previewFor", { to })}</p>
-      {subject.ok && body.ok ? (
+      {missing.length === 0 ? (
         <>
-          <p className="font-medium">{subject.text}</p>
-          <p className="whitespace-pre-wrap">{body.text}</p>
+          <p className="font-medium">{subject}</p>
+          <p className="whitespace-pre-wrap">{body}</p>
         </>
       ) : (
-        <p className="text-red-700">{t("cm.missingField", { fields: [...new Set([...(subject.ok ? [] : subject.missing), ...(body.ok ? [] : body.missing)])].join(", "), example: "{{first_name|there}}" })}</p>
+        <p className="text-red-700">{t("cm.missingField", { fields: missing.join(", "), example: "{{first_name|there}}" })}</p>
       )}
     </div>
   );
@@ -463,7 +462,7 @@ export default async function CampaignPage({
                     </Button>
                   </form>
                 )}
-                {s.type === "email" && <Preview subject={s.subject ?? ""} body={s.body_plain ?? ""} data={sampleData} to={previewTo} />}
+                {s.type === "email" && <Preview subject={s.subject ?? ""} body={s.body_plain ?? ""} html={s.body_html} data={sampleData} to={previewTo} />}
                 {stepVariants
                   .filter((v) => v.active)
                   .map((v) => (

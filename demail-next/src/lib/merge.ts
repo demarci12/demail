@@ -47,3 +47,11 @@ export function requiredFields(template: string): string[] {
 export function escapeHtml(value: string) {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
+
+export function renderEmailPreview(subjectTemplate: string, bodyTemplate: string, data: MergeData, htmlTemplate?: string | null) {
+  const subject = renderTemplate(subjectTemplate, data);
+  const body = renderTemplate(bodyTemplate, data);
+  const html = htmlTemplate ? renderTemplate(htmlTemplate, data, escapeHtml) : null;
+  const missing = [...new Set([subject, body, html].flatMap((part) => part && !part.ok ? part.missing : []))];
+  return { subject: subject.ok ? subject.text : null, body: body.ok ? body.text : null, missing };
+}

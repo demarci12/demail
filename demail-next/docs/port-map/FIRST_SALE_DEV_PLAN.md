@@ -28,6 +28,8 @@ The campaign results panel follows the metric hierarchy in Warmbly's `web/src/ap
 
 The workspace overview carries over the current-step emphasis from Warmbly's `web/src/app/onboarding/page.tsx`. Demail shows the next unfinished setup action next to the checklist and validates send and reply-sync scheduler heartbeats for managers. A read-only session can view workspace totals.
 
+The saved-step preview follows Warmbly's `PreviewCampaignTemplate` in `internal/api/handler/campaign.go`. Demail's dashboard and `preview_campaign_email` share the merge preview. MCP uses a synthetic contact by default and requires `contacts:read` to use a real contact. It returns plain text and any missing fields without sending.
+
 | Order | Work package | Warmbly source | Demail development and exit evidence |
 |---|---|---|---|
 | 0 | Deploy and diagnose | `internal/app/instancecheck`, `internal/jobs`, `internal/jobrun`, `internal/scheduler` | Confirm the Vercel production alias and exact SHA. Compare Demail's migration order with the linked Supabase project and check the deployed RPCs and cron heartbeats. Apply required migrations before promoting new callers. Confirm a known operator can pause sending and diagnose a stale job. Record a rollback target and schema compatibility. |

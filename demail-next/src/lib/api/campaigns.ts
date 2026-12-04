@@ -1,6 +1,7 @@
 import { CAMPAIGN_SEND_REVIEW_DELAY_MS, UNKNOWN_CAMPAIGN_SEND } from "@/lib/send/recovery";
 import { ApiError } from "./errors";
 import { parseStepFields } from "@/lib/campaign-step-fields";
+import { SAMPLE_CONTACT, contactData, renderEmailPreview } from "@/lib/merge";
 import { readCampaignStructure } from "./campaign-readiness";
 import { dbFail, notFound, parseBody } from "./handler";
 import { afterCursorFilter, decodeCursor, isUuid, pageOf } from "./pagination";
@@ -37,6 +38,28 @@ export async function createCampaignDraft(db: ScopedDb, input: unknown) {
   const { data, error } = await db.insert("campaigns", metadata).select(CAMPAIGN_METADATA_COLUMNS).single();
   if (error) campaignMetadataWriteFail(error);
   return { data };
+}
+
+export async function previewCampaignEmail(db: ScopedDb, campaignId: string, stepId: string, contactId?: string) {
+  const { data: step, error } = await db.select("campaign_steps", "id, subject, body_plain, body_html")
+    .eq("campaign_id", campaignId).eq("id", stepId).eq("type", "email").maybeSingle();
+  if (error) dbFail(error);
+  if (!step) return notFound("Email step");
+  let merge = SAMPLE_CONTACT;
+  if (contactId) {
+    const { data: contact, error: contactError } = await db.select("contacts", "email, first_name, last_name, company, phone, custom_fields")
+      .eq("id", contactId).maybeSingle();
+    if (contactError) dbFail(contactError);
+    if (!contact) return notFound("Contact");
+    merge = contactData(contact as unknown as Parameters<typeof contactData>[0]);
+  }
+  const { subject, body_plain, body_html } = step as unknown as { subject: string | null; body_plain: string | null; body_html: string | null };
+  return {
+    data: {
+      campaign_id: campaignId, step_id: stepId, contact_id: contactId ?? null,
+      ...renderEmailPreview(subject ?? "", body_plain ?? "", merge, body_html),
+    },
+  };
 }
 
 export async function updateCampaignSettings(db: ScopedDb, id: string, input: unknown) {

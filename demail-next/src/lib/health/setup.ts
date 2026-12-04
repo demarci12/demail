@@ -1,5 +1,6 @@
 import "server-only";
 import { oauthProviders, turnstileEnabled, unsubscribeReadKey } from "@/lib/env";
+import { isUnsubscribeBaseUrl } from "@/lib/unsubscribe";
 
 export type SetupCheck = { key: string; label: string; ok: boolean; required: boolean; hint: string; warnIfInactive?: boolean };
 
@@ -7,8 +8,8 @@ const has = (name: string) => !!process.env[name];
 
 function hasPublicAppOrigin(): boolean {
   const configured = process.env.NEXT_PUBLIC_APP_URL;
-  const url = configured ? URL.parse(configured) : null;
-  if (!url) return false;
+  if (!configured || !isUnsubscribeBaseUrl(configured)) return false;
+  const url = new URL(configured);
   const hostname = url.hostname.replace(/\.$/, "");
   return url.protocol === "https:"
     && !url.username

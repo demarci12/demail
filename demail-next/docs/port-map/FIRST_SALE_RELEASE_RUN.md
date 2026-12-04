@@ -6,7 +6,7 @@ Use an isolated Vercel deployment, a dedicated Supabase environment, and inboxes
 
 1. Confirm the Vercel project uses `demail-next` as its root. Verify that the deployment and Supabase project are the intended environment. Compare the entire migration ledger to the candidate tree. Check migrations 005600 through 007200 in particular, since they cover the new MCP, onboarding, recovery, reporting, and send admission paths.
 2. Apply pending migrations in order. Keep the candidate app deployment pending until the schema is ready. Set the database dispatch hold and drain existing sends using the procedure below. Leave compatible migrations installed on rollback.
-3. Deploy the candidate to the isolated environment. Verify the served SHA, sign-in redirect and scheduler heartbeats. Keep the staging scheduler targeted at the staging URL. Use the existing deployment and scheduler instructions in [Setup and upgrade](../../README.md#setup).
+3. Deploy the candidate to the isolated environment. Verify the served SHA and sign-in redirect. Keep the staging scheduler targeted at the staging URL. Use the existing deployment and scheduler instructions in [Setup and upgrade](../../README.md#setup), then verify the scheduler while dispatch is held.
 4. Sign in as the pilot workspace owner or administrator and connect one Google, Microsoft, or SMTP mailbox. Save the verified connection method and test delivery outcome. Add an independent workspace and read-only key for isolation checks.
 
 ## Pause and drain campaign dispatch
@@ -19,6 +19,19 @@ select held from public.campaign_dispatch_control where singleton;
 ```
 
 Wait for prior send calls to finish, including requests that started before the hold, and review outstanding reservations. Keep the hold across deployment and rollback. On the intended app version, check the send heartbeat and resolve any uncertain attempts before clearing the hold. Clear it explicitly with `update public.campaign_dispatch_control set held = false where singleton;` and verify the next tick. The hold covers campaign dispatch. Mailbox sync and other scheduled jobs continue.
+
+### Verify the scheduler while dispatch is held
+
+Record a baseline from the isolated database, then repeat this query after two scheduled minutes without triggering either route manually:
+
+```sql
+select job, runs, last_run_at, last_ok_at, last_ok
+from public.cron_heartbeats
+where job in ('send', 'sync')
+order by job;
+```
+
+Both job counters should advance and both latest runs should report success. The Vercel daily fallback cannot establish minute-level scheduler readiness. If the counters stall, inspect the staging scheduler's HTTP results and the Vercel route logs. The scheduler needs access through any Vercel Deployment Protection as well as a matching Demail cron bearer secret. A redirect to Vercel sign-in or a cron authorization error fails this check. Record the status and UTC timestamps without copying response headers or secrets.
 
 ## Set up the campaign through MCP
 

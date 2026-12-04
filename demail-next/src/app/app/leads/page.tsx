@@ -3,9 +3,9 @@ import { getOrgContext } from "@/lib/org";
 import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
-import { CATEGORY_PRESETS } from "@/lib/leads/places";
 import { reachability, type Reach } from "@/lib/leads/score";
 import { LeadMap } from "./lead-map";
+import { SearchFilters } from "./search-filters";
 import { addLeadsToContacts, deleteSearch, readSites, saveLeadSettings, saveSearch, searchLeads } from "./actions";
 
 type Params = { s?: string; min?: string; reach?: string; error?: string; msg?: string };
@@ -16,7 +16,6 @@ type Lead = {
 };
 const REACH_LABEL: Record<Reach, string> = { verified_email: "Verified email", email: "Email", phone: "Phone only", none: "No contact" };
 const UUID = /^[0-9a-f-]{36}$/i;
-const GOOGLE_CENTS = 4;
 
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<Params> }) {
   const { supabase, org, canManage, canWrite } = await getOrgContext();
@@ -58,27 +57,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
               <Field label="Radius (km)">
                 <Input name="radius_km" type="number" step="0.1" min="0.1" max="25" defaultValue={current ? current.radius_m / 1000 : 2} required />
               </Field>
-              <Field label="Category (or one tag such as shop=bakery)">
-                <Input name="category" list="lead-categories" required maxLength={120} defaultValue={current?.category ?? "shops"} />
-                <datalist id="lead-categories">
-                  {Object.keys(CATEGORY_PRESETS).map((c) => (
-                    <option key={c} value={c} />
-                  ))}
-                </datalist>
-              </Field>
-              <Field label="Source">
-                <Select name="provider" defaultValue={geoapifyEnabled ? "geoapify" : "overpass"}>
-                  {geoapifyEnabled && <option value="geoapify">Geoapify Places</option>}
-                  <option value="overpass">OpenStreetMap (free)</option>
-                  {cfg.google_enabled && <option value="google">Google Places (about {GOOGLE_CENTS} US cents per search, estimate)</option>}
-                </Select>
-              </Field>
-              {cfg.google_enabled && (
-                <label className="flex items-start gap-2 text-xs text-slate-600">
-                  <input type="checkbox" name="accept_cost" className="mt-0.5" />
-                  <span>For Google Places: I accept the estimated cost of about {GOOGLE_CENTS} US cents for this search.</span>
-                </label>
-              )}
+              <SearchFilters key={current?.id ?? "new"} initialCategory={current?.category ?? "shops"} geoapifyEnabled={geoapifyEnabled} googleEnabled={cfg.google_enabled} />
               <Button type="submit" disabled={!canWrite}>
                 Search
               </Button>

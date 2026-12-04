@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { webhookEnv } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { classifyDsnCause, confidentRecipientFailure, enhancedStatusIn } from "@/lib/deliverability/dsn";
+import { parseAddress } from "@/lib/mail/mime";
+import { receiveResendReply, resendReceivingAddress } from "@/lib/sync/resend";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,6 +43,21 @@ export async function POST(request: Request) {
   }
   const kind = event?.type === "email.bounced" ? "bounce" : event?.type === "email.complained" ? "complaint" : null;
   const emailId = event?.data?.email_id;
+  if (event?.type === "email.received") {
+    const address = resendReceivingAddress();
+    const recipients = event.data?.to;
+    if (!address || typeof emailId !== "string" || !/^[0-9a-f-]{36}$/i.test(emailId) ||
+      !Array.isArray(recipients) || !recipients.some((to) => typeof to === "string" && parseAddress(to).address.toLowerCase() === address)) {
+      return NextResponse.json({ ok: true });
+    }
+    try {
+      await receiveResendReply(createAdminClient(), emailId, address);
+      return NextResponse.json({ ok: true });
+    } catch {
+      console.error("Resend inbound reply processing failed");
+      return NextResponse.json({ error: "inbound_processing_failed" }, { status: 500 });
+    }
+  }
   if (!kind || typeof emailId !== "string") return NextResponse.json({ ok: true });
 
   const admin = createAdminClient();

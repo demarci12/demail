@@ -70,7 +70,8 @@ export async function saveSenders(id: string, formData: FormData) {
   back(id, "msg", "Senders saved.");
 }
 export async function launchCampaign(id: string) {
-  const { supabase, org, user, campaign } = await editableCampaign(id);
+  const { supabase, org, user, campaign, canWrite } = await editableCampaign(id);
+  if (!canWrite) back(id, "error", "You need campaign write access to start this campaign.");
   if (campaign.status === "active") back(id, "msg", "Campaign is already active.");
   const { data: started, error } = await supabase.from("campaigns").update({ status: "active" })
     .eq("id", id).eq("organization_id", org.id).eq("status", campaign.status).select("id").maybeSingle();
@@ -82,7 +83,8 @@ export async function launchCampaign(id: string) {
   back(id, "msg", "Campaign is active.");
 }
 export async function pauseCampaign(id: string) {
-  const { supabase, org, user } = await editableCampaign(id);
+  const { supabase, org, user, canWrite } = await editableCampaign(id);
+  if (!canWrite) back(id, "error", "You need campaign write access to pause this campaign.");
   const { data: paused, error } = await supabase.from("campaigns").update({ status: "paused" })
     .eq("id", id).eq("organization_id", org.id).eq("status", "active").select("id").maybeSingle();
   if (error || !paused) back(id, "error", "Could not pause the active campaign.");

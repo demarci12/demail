@@ -219,7 +219,7 @@ const tools = [
   },
   {
     name: "inspect_campaign_launch",
-    description: "Check for an email step, an active assigned sender, valid sequence branches, and an active enrollment before launch.",
+    description: "Check structural readiness and get the dashboard handoff for a person to review and approve launch.",
     inputSchema: z.toJSONSchema(idArgs),
     annotations: { readOnlyHint: true },
   },
@@ -307,7 +307,7 @@ const handle = api(null, async ({ body, db, orgId, scopes, runWrite, requestId }
         if (toolRequest.name === "mailbox_readiness") {
           result = await readMailboxReadiness(db, orgId);
         } else if (toolRequest.name === "inspect_campaign_launch") {
-          result = await inspectCampaignLaunch(db, toolRequest.arguments.id);
+          result = await inspectCampaignLaunch(db, toolRequest.arguments.id, orgId);
         } else if (toolRequest.name === "list_campaign_steps") {
           const { id, limit = 10, after_position } = toolRequest.arguments;
           result = await listCampaignSteps(db, id, limit, after_position);

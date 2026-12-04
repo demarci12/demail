@@ -4,7 +4,7 @@ Use an isolated Vercel deployment, a dedicated Supabase environment, and inboxes
 
 ## Prepare and deploy
 
-1. Confirm the Vercel project uses `demail-next` as its root. Verify that the deployment and Supabase project are the intended environment. Compare the entire migration ledger to the candidate tree. Check migrations 005600 through 007100 in particular, since they cover the new MCP, onboarding, recovery, reporting, and send admission paths.
+1. Confirm the Vercel project uses `demail-next` as its root. Verify that the deployment and Supabase project are the intended environment. Compare the entire migration ledger to the candidate tree. Check migrations 005600 through 007200 in particular, since they cover the new MCP, onboarding, recovery, reporting, and send admission paths.
 2. Apply pending migrations in order. Keep the candidate app deployment pending until the schema is ready. Set the database dispatch hold and drain existing sends using the procedure below. Leave compatible migrations installed on rollback.
 3. Deploy the candidate to the isolated environment. Verify the served SHA, sign-in redirect and scheduler heartbeats. Keep the staging scheduler targeted at the staging URL. Use the existing deployment and scheduler instructions in [Setup and upgrade](../../README.md#setup).
 4. Sign in as the pilot workspace owner or administrator and connect one Google, Microsoft, or SMTP mailbox. Save the verified connection method and test delivery outcome. Add an independent workspace and read-only key for isolation checks.

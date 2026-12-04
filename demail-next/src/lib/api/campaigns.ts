@@ -48,29 +48,42 @@ export async function updateCampaignSettings(db: ScopedDb, id: string, input: un
   return { data };
 }
 
-export async function inspectCampaignLaunch(db: ScopedDb, id: string) {
-  await getCampaign(db, id);
-  const [structure, enrollments, activeEnrollments] = await Promise.all([
+export async function inspectCampaignLaunch(db: ScopedDb, id: string, orgId: string) {
+  const { data: campaign } = await getCampaign(db, id);
+  const { status: campaignStatus } = campaign as unknown as { status: string };
+  const [structure, audienceRead] = await Promise.all([
     readCampaignStructure(db, id),
-    db.select("campaign_contacts", "id", { count: "exact" }).eq("campaign_id", id).limit(1),
-    db.select("campaign_contacts", "id", { count: "exact" }).eq("campaign_id", id).eq("status", "active").limit(1),
+    db.campaignAudienceReadiness(id),
   ]);
-  const error = enrollments.error ?? activeEnrollments.error;
-  if (error) dbFail(error);
-  if (!structure || enrollments.count === null || activeEnrollments.count === null) {
-    return { campaign_id: id, status: "incomplete", problems: ["The full campaign configuration could not be inspected."] };
+  if (audienceRead.error) dbFail(audienceRead.error);
+  const audience = audienceRead.data?.[0] as { enrolled: number; active: number; blocked_active: number } | undefined;
+  if (!structure || !audience) {
+    return {
+      campaign_id: id, campaign_status: campaignStatus, status: "incomplete",
+      problems: ["The full campaign configuration could not be inspected."], launch_handoff: null,
+    };
   }
   const { problems } = structure;
-  if (enrollments.count === 0) problems.push("Enroll at least one contact before sending.");
-  else if (activeEnrollments.count === 0) problems.push("No enrolled contact is active.");
+  const eligible = audience.active - audience.blocked_active;
+  if (audience.enrolled === 0) problems.push("Enroll at least one contact before sending.");
+  else if (audience.active === 0) problems.push("No enrolled contact is active.");
+  else if (eligible === 0) problems.push("No active enrollment has an eligible recipient.");
   return {
     campaign_id: id,
+    campaign_status: campaignStatus,
     status: problems.length ? "blocked" : "checks_passed",
     problems,
     assigned_senders: structure.assigned_senders,
     active_assigned_senders: structure.active_assigned_senders,
-    enrolled_contacts: enrollments.count,
-    active_enrollments: activeEnrollments.count,
+    enrolled_contacts: audience.enrolled,
+    active_enrollments: audience.active,
+    blocked_active_enrollments: audience.blocked_active,
+    eligible_active_enrollments: eligible,
+    launch_handoff: problems.length || campaignStatus === "active" ? null : {
+      action: "review_and_approve_in_dashboard",
+      path: `/app/campaigns/${id}/review`,
+      select_workspace_id: orgId,
+    },
   };
 }
 

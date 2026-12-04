@@ -15,6 +15,8 @@ export function scopedDb(client: SupabaseClient, orgId: string) {
     return rest;
   };
   return {
+    campaignAudienceReadiness: (campaignId: string) =>
+      client.rpc("campaign_audience_readiness", { p_org: orgId, p_campaign: campaignId }),
     campaignOutcomes: (campaignId: string, from: string, until: string) =>
       client.rpc("campaign_outcomes", { p_org: orgId, p_campaign: campaignId, p_from: from, p_until: until }),
     resolveCampaignSend: (keyId: string, campaignId: string, messageId: string, evidence: z.infer<typeof campaignSendResolution>) =>

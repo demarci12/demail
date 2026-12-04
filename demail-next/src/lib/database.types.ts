@@ -2433,6 +2433,10 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      campaign_audience_readiness: {
+        Args: { p_org: string; p_campaign: string };
+        Returns: { enrolled: number; active: number; blocked_active: number }[];
+      };
       save_smtp_mailbox: {
         Args: { p_org: string; p_creator: string; p_email: string; p_name: string; p_ciphertext: string; p_servers: Json };
         Returns: string;

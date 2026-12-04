@@ -46,13 +46,13 @@ export function SmtpForm() {
           </Select>
         </Field>
         <Field label={t("mb.smtpUser")}>
-          <Input name="smtp_username" autoComplete="off" placeholder={t("mb.smtpUserHint")} />
+          <Input name="smtp_username" defaultValue={p.smtpUsername} autoComplete="off" placeholder={t("mb.smtpUserHint")} />
         </Field>
-        <Field label={t("mb.smtpPassword")}>
+        <Field label={p.id === "resend" ? "Resend API key" : t("mb.smtpPassword")}>
           <Input name="smtp_password" type="password" autoComplete="new-password" required />
         </Field>
       </fieldset>
-      <fieldset key={`imap-${preset}`} className="grid gap-3 rounded-md border border-slate-200 p-3 sm:grid-cols-4">
+      {p.imap && <fieldset key={`imap-${preset}`} className="grid gap-3 rounded-md border border-slate-200 p-3 sm:grid-cols-4">
         <legend className="px-1 text-sm font-medium">{t("mb.smtpReading")}</legend>
         <label className="flex items-center gap-2 text-sm sm:col-span-4">
           <input type="checkbox" name="imap_enabled" defaultChecked />
@@ -79,7 +79,7 @@ export function SmtpForm() {
         <Field label={t("mb.smtpPassword")}>
           <Input name="imap_password" type="password" autoComplete="new-password" placeholder={t("mb.smtpSameHint")} />
         </Field>
-      </fieldset>
+      </fieldset>}
       {state.error && <Alert>{state.error}</Alert>}
       {state.ok && <Alert tone="info">{state.ok}</Alert>}
       <div className="flex gap-2">

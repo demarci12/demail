@@ -12,13 +12,18 @@ describe("presets", () => {
   test("every named preset has TLS servers and a known port rule", () => {
     for (const p of PRESETS.filter((x) => x.id !== "generic")) {
       expect(p.smtp.host).toMatch(/\./);
-      expect(p.imap.host).toMatch(/\./);
-      expect(p.imap.port).toBe(993);
+      if (p.id === "resend") {
+        expect(p.imap).toBeNull();
+        expect(p.smtpUsername).toBe("resend");
+      } else {
+        expect(p.imap?.host).toMatch(/\./);
+        expect(p.imap?.port).toBe(993);
+      }
       expect(securityForPort(p.smtp.port)).toBe(p.smtp.security);
     }
     expect(presetById("icloud")?.smtp).toEqual({ host: "smtp.mail.me.com", port: 587, security: "starttls" });
     expect(presetById("generic")?.smtp.host).toBe("");
-    expect(PRESETS.map((p) => p.id)).toEqual(["gmail", "zoho", "yahoo", "fastmail", "icloud", "generic"]);
+    expect(PRESETS.map((p) => p.id)).toEqual(["resend", "gmail", "zoho", "yahoo", "fastmail", "icloud", "generic"]);
   });
 });
 

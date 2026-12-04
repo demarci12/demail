@@ -3,9 +3,9 @@ import { api, ok } from "@/lib/api/handler";
 import { transition } from "@/lib/api/campaign-state";
 import { createContact, exportContactsCsv, getContact, listContacts, updateContact } from "@/lib/api/contacts";
 import { stepSchema } from "@/lib/campaign-step-fields";
-import { appendCampaignStep, createCampaignDraft, enrollCampaignDraft, getCampaign, getCampaignOutcomes, inspectCampaignLaunch, listCampaignEnrollments, listCampaignSendsNeedingReview, listCampaigns, listCampaignSenders, listCampaignSteps, replaceCampaignSenders, updateCampaignSettings } from "@/lib/api/campaigns";
+import { appendCampaignStep, createCampaignDraft, enrollCampaignDraft, getCampaign, getCampaignOutcomes, inspectCampaignLaunch, listCampaignEnrollments, listCampaignSendsNeedingReview, listCampaigns, listCampaignSenders, listCampaignSteps, replaceCampaignSenders, resolveCampaignSend, updateCampaignSettings } from "@/lib/api/campaigns";
 import { hasScope, type Scope } from "@/lib/api/keys";
-import { campaignCreate, campaignUpdate, contactCreate, contactUpdate, labelCreate, suppressionCreate } from "@/lib/api/schemas";
+import { campaignCreate, campaignSendResolution, campaignUpdate, contactCreate, contactUpdate, labelCreate, suppressionCreate } from "@/lib/api/schemas";
 import { ApiError } from "@/lib/api/errors";
 import { changeContactLabel, createLabel, listLabels } from "@/lib/api/labels";
 import { listSuppression, suppressRecipient } from "@/lib/api/suppression";
@@ -51,6 +51,12 @@ const listStepArgs = idArgs.extend({
 });
 const enrollContactsArgs = idArgs.extend({ idempotency_key: idempotencyKey, contact_ids: z.array(z.uuid()).min(1).max(1000) });
 const enrollmentArgs = listArgs.extend({ id: z.uuid() });
+const sendResolutionArgs = idArgs.extend({
+  message_id: z.uuid(),
+  idempotency_key: idempotencyKey,
+  operator_confirmed: z.literal(true),
+  evidence: campaignSendResolution,
+});
 const replaceSendersArgs = idArgs.extend({ idempotency_key: idempotencyKey, mailbox_ids: z.array(z.uuid()).max(1000) });
 const senderArgs = idArgs.extend({ limit: z.number().int().min(1).max(MAX_LIMIT).optional(), after_mailbox_id: z.uuid().optional() });
 const appendStepArgs = idArgs.extend({ idempotency_key: idempotencyKey, type: z.enum(["email", "wait"]), step: stepSchema });
@@ -65,6 +71,7 @@ const call = z.discriminatedUnion("name", [
   z.object({ name: z.literal("append_campaign_step"), arguments: appendStepArgs }),
   z.object({ name: z.literal("enroll_campaign_contacts"), arguments: enrollContactsArgs }),
   z.object({ name: z.literal("list_campaign_sends_needing_review"), arguments: enrollmentArgs }),
+  z.object({ name: z.literal("resolve_campaign_send"), arguments: sendResolutionArgs }),
   z.object({ name: z.literal("list_campaign_enrollments"), arguments: enrollmentArgs }),
   z.object({ name: z.literal("replace_campaign_senders"), arguments: replaceSendersArgs }),
   z.object({ name: z.literal("list_campaign_senders"), arguments: senderArgs }),
@@ -95,6 +102,7 @@ const toolScopes: Record<z.infer<typeof call>["name"], Scope> = {
   append_campaign_step: "campaigns:write",
   enroll_campaign_contacts: "campaigns:write",
   list_campaign_sends_needing_review: "campaigns:read",
+  resolve_campaign_send: "campaigns:write",
   list_campaign_enrollments: "campaigns:read",
   replace_campaign_senders: "campaigns:write",
   list_campaign_senders: "campaigns:read",
@@ -260,6 +268,12 @@ const tools = [
     annotations: { readOnlyHint: true },
   },
   {
+    name: "resolve_campaign_send",
+    description: "Record an uncertain send outcome in a paused campaign using positive provider evidence confirmed by a workspace owner or administrator. Obtain their explicit confirmation before calling. A missing provider record alone does not establish non-delivery. Resolving a send leaves the campaign paused.",
+    inputSchema: z.toJSONSchema(sendResolutionArgs, { io: "input" }),
+    annotations: { readOnlyHint: false, destructiveHint: true },
+  },
+  {
     name: "list_campaign_enrollments",
     description: "List contacts enrolled in a workspace campaign with their stored status and send timing.",
     inputSchema: z.toJSONSchema(enrollmentArgs),
@@ -289,7 +303,7 @@ function rpcError(id: string | number | null, code: number, message: string, sta
   return ok({ jsonrpc: "2.0", id, error: { code, message } }, status);
 }
 
-const handle = api(null, async ({ body, db, orgId, scopes, runWrite, requestId }) => {
+const handle = api(null, async ({ body, db, orgId, keyId, scopes, runWrite, requestId }) => {
   const parsed = envelope.safeParse(body);
   if (!parsed.success) return rpcError(null, -32600, "Invalid Request", 400);
   const { id, method, params } = parsed.data;
@@ -338,6 +352,11 @@ const handle = api(null, async ({ body, db, orgId, scopes, runWrite, requestId }
         } else if (toolRequest.name === "list_campaign_sends_needing_review") {
           const { id, limit = DEFAULT_LIMIT, cursor } = toolRequest.arguments;
           result = await listCampaignSendsNeedingReview(db, id, limit, cursor);
+        } else if (toolRequest.name === "resolve_campaign_send") {
+          const { id, message_id, idempotency_key, evidence } = toolRequest.arguments;
+          const write = await runWrite("campaigns:write", idempotency_key, toolRequest.name, { id, message_id, evidence },
+            async () => ok(await resolveCampaignSend(db, keyId, id, message_id, evidence)));
+          result = write.body;
         } else if (toolRequest.name === "list_campaign_enrollments") {
           const { id, limit = DEFAULT_LIMIT, cursor } = toolRequest.arguments;
           result = await listCampaignEnrollments(db, id, limit, cursor);

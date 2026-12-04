@@ -1,0 +1,29 @@
+# Demail pilot quickstart
+
+Use the workspace invitation, supported mailbox provider, sending limit, and support contact supplied with your pilot agreement. Start with recipients you control so you can verify delivery and stop behavior before uploading the pilot audience.
+
+## Connect your mailbox
+
+1. Sign in, select your pilot workspace, and open **Mailboxes**. A workspace owner or administrator completes the connection.
+2. Select your agreed provider. Complete Google or Microsoft consent with the mailbox you want to send from. If your pilot uses SMTP and IMAP, enter the credentials directly in Demail.
+3. Return to **Mailboxes** and confirm your sender is active. Send a test from the campaign editor to an inbox you control. Check that the message arrives with the expected sender and reply address.
+
+## Prepare a draft
+
+1. In **Contacts**, import a small CSV with an email column and any fields used in your copy, such as first name. Review the created, updated, skipped, and invalid counts.
+2. In **Campaigns**, create a draft. Add your first email, a wait, and an optional follow-up. Preview personalization with a controlled contact. Select the connected sender and verify the send window and timezone.
+3. Enroll the controlled contacts. Review the sender, audience, and sequence before launch. Have the authorized workspace member approve launch from the dashboard.
+
+## Set up with an MCP client
+
+Use a Streamable HTTP MCP client with custom authorization headers. An owner or administrator can create a scoped key under **Settings → API**. Configure the client URL as `https://<your-pilot-host>/api/mcp` and store the key in the client's credential settings as the bearer token. Typical setup uses `mailboxes:read`, `campaigns:write`, and `contacts:read`. Add contact or suppression write access only if the workflow needs those mutations.
+
+Start with `mailbox_readiness` and confirm the workspace matches. If it returns a connection handoff, complete that step in Demail or at the provider, then run readiness again. The agent can help prepare the draft, assign senders, enroll contacts, and run `inspect_campaign_launch`. Use the same idempotency key and arguments when retrying the same write.
+
+## Verify the run
+
+- Reply from a controlled inbox and find that reply in **Unibox**. Verify that stop-on-reply prevents the next follow-up when enabled.
+- Use the unsubscribe link from a separate controlled inbox and confirm the follow-up stops.
+- Compare the campaign's sent, reply, and bounce results with the events you observed. The MCP `get_campaign_outcomes` tool uses an explicit UTC date window. Currently unsubscribed contacts are shown separately as a snapshot of the audience.
+- Pause the campaign if delivery, personalization, or stop behavior differs from what you expected. If a send needs review, keep the campaign paused and contact your pilot support lead with the campaign ID and approximate time. Keep credentials, bearer tokens, and message bodies out of the report.
+- Use the contacts export when you need a copy of the workspace's contact list.

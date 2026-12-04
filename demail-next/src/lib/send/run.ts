@@ -12,7 +12,7 @@ import { ticketUnsubscribeUrls } from "@/lib/unsubscribe-tickets";
 import { MailAuthError } from "@/lib/mail/credentials";
 import { sendThrough } from "@/lib/mail/send";
 import type { MailThread } from "@/lib/mail/types";
-import { localDayStart, nextWindowStart } from "./schedule";
+import { localDateKey, localDayStart, nextWindowStart } from "./schedule";
 import { chooseVariant } from "./variants";
 import { branchTarget } from "./branch";
 import { contactCountry, isHoliday } from "./holidays";
@@ -474,6 +474,7 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       p_instance_cap: env.INSTANCE_DAILY_SEND_CAP,
       p_variant: variant?.id,
       p_rfc_message_id: trackingRfcId ?? undefined,
+      p_window_day: localDateKey(now, campaign.timezone),
     });
     if (reservationError) throw new Error("Could not reserve the campaign send");
     if (!reserved) continue;

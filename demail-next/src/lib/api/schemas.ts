@@ -35,7 +35,7 @@ export const LABEL_COLUMNS = "id, name, color, created_at";
 export const CAMPAIGN_COLUMNS = "id, name, status, stop_on_reply, daily_limit, timezone, send_days, send_start, send_end, created_at, updated_at";
 export const CAMPAIGN_METADATA_COLUMNS = `${CAMPAIGN_COLUMNS}, track_opens, track_clicks, skip_holidays, esp_matching`;
 export const SUPPRESSION_COLUMNS = "id, email, reason, source, campaign_id, expires_at, created_at";
-export const MAILBOX_COLUMNS = "id, email, from_name, provider, status, daily_limit, min_gap_seconds, timezone, created_at";
+export const MAILBOX_COLUMNS = "id, email, from_name, provider, status, daily_limit, min_gap_seconds, timezone, last_synced_at, created_at";
 
 export const campaignSendResolution = z.discriminatedUnion("outcome", [
   z.strictObject({

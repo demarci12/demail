@@ -63,3 +63,8 @@ export function localDayStart(now: Date, tz: string): Date {
   const p = localParts(now, tz);
   return zonedToUtc(p.y, p.m, p.d, 0, tz);
 }
+
+export function localDateKey(now: Date, tz: string): string {
+  const { y, m, d } = localParts(now, tz);
+  return new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+}

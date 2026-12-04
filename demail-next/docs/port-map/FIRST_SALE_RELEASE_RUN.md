@@ -23,6 +23,8 @@ Use an isolated Vercel deployment, a dedicated Supabase environment, and inboxes
 3. In the isolated environment, interrupt a send between provider submission and result persistence. Confirm there is one reservation, a retry cannot dispatch the same step again, and the enrollment appears in `list_campaign_sends_needing_review`. Pause the campaign. Obtain provider confirmation before recording a resolution with the documented send-review endpoint. Confirm the audit entry and verify that already-stopped enrollments stay stopped.
 4. Run `get_campaign_outcomes` for the same UTC window and reconcile recorded sends, unique human replies, and bounce events against observed provider and inbox events. Compare the current unsubscribed-audience snapshot separately. Export the controlled contacts and verify their workspace and expected fields.
 
+Give the pilot operator the [customer quickstart](../FIRST_PILOT_QUICKSTART.md) with the signed scope, workspace invitation, and support contact after the controlled run passes.
+
 ## Release decision
 
 Proceed when each step has recorded evidence, database and scheduler checks are green, and the customer has a verified mailbox, agreed price and scope, and support contact. Invoice and provision the pilot only with the agreed customer terms. Use the [release checklist](RELEASE_QUALITY.md) for known open cases and [development plan](FIRST_SALE_DEV_PLAN.md) for the corresponding Warmbly source paths.

@@ -2,7 +2,7 @@ create function public.reserve_campaign_send(
   p_org uuid, p_campaign uuid, p_enrollment uuid, p_lease timestamptz, p_position integer,
   p_mailbox uuid, p_step uuid, p_recipient text, p_message uuid, p_subject text,
   p_mailbox_cap integer, p_instance_cap integer,
-  p_variant uuid default null, p_rfc_message_id text default null
+  p_variant uuid default null, p_rfc_message_id text default null, p_window_day date default null
 ) returns boolean language plpgsql security invoker set search_path = ''
 as $$
 declare
@@ -12,6 +12,7 @@ declare
   v_now timestamptz;
   v_mailbox_day timestamptz;
   v_campaign_day timestamptz;
+  v_local timestamp;
   v_band text;
   v_gap double precision;
   v_mailbox_cap integer;
@@ -28,8 +29,14 @@ begin
     perform pg_advisory_xact_lock(hashtext('demail:resend-campaign-cap')::bigint);
   end if;
   v_now := clock_timestamp();
+  v_local := v_now at time zone v_campaign.timezone;
   v_mailbox_day := date_trunc('day', v_now at time zone v_mailbox.timezone) at time zone v_mailbox.timezone;
-  v_campaign_day := date_trunc('day', v_now at time zone v_campaign.timezone) at time zone v_campaign.timezone;
+  v_campaign_day := date_trunc('day', v_local) at time zone v_campaign.timezone;
+  if (v_campaign.send_days & (1 << extract(dow from v_local)::integer)) = 0 or
+     v_local::time < v_campaign.send_start or v_local::time >= v_campaign.send_end or
+     (p_window_day is not null and p_window_day <> v_local::date) then
+    return false;
+  end if;
   select band into v_band from public.mailbox_health where mailbox_id = p_mailbox and organization_id = p_org;
   if v_band = 'paused' then return false; end if;
   v_gap := v_mailbox.min_gap_seconds::double precision * case when v_band = 'throttled' then 2 else 1 end;
@@ -97,5 +104,5 @@ begin
 end;
 $$;
 
-revoke all on function public.reserve_campaign_send(uuid, uuid, uuid, timestamptz, integer, uuid, uuid, text, uuid, text, integer, integer, uuid, text) from public, anon, authenticated;
-grant execute on function public.reserve_campaign_send(uuid, uuid, uuid, timestamptz, integer, uuid, uuid, text, uuid, text, integer, integer, uuid, text) to service_role;
+revoke all on function public.reserve_campaign_send(uuid, uuid, uuid, timestamptz, integer, uuid, uuid, text, uuid, text, integer, integer, uuid, text, date) from public, anon, authenticated;
+grant execute on function public.reserve_campaign_send(uuid, uuid, uuid, timestamptz, integer, uuid, uuid, text, uuid, text, integer, integer, uuid, text, date) to service_role;

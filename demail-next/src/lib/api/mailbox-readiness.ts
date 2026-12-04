@@ -13,7 +13,8 @@ export async function readMailboxReadiness(db: ScopedDb, orgId: string) {
   const [existing, active, connected] = await Promise.all([
     db.select("mailboxes", "id").limit(1),
     db.select("mailboxes", "id").eq("status", "active").limit(1),
-    db.select("mailboxes", "id").eq("status", "active").in("provider", ["google", "microsoft", "smtp"]).limit(1),
+    db.select("mailboxes", "id, provider, last_synced_at").eq("status", "active").in("provider", ["google", "microsoft", "smtp"])
+      .order("last_synced_at", { ascending: false, nullsFirst: false }).order("id").limit(1),
   ]);
   const error = existing.error ?? active.error ?? connected.error;
   if (error) dbFail(error);
@@ -24,11 +25,22 @@ export async function readMailboxReadiness(db: ScopedDb, orgId: string) {
     ...(oauth.microsoft ? [{ provider: "microsoft", user_action: "provider_consent" }] : []),
     ...(mailEnv().MAILBOX_ENCRYPTION_KEY ? [{ provider: "smtp", user_action: "enter_credentials_in_dashboard" }] : []),
   ];
-  const connectedMailboxAvailable = Boolean(connected.data?.length);
+  const [connectedMailbox] = (connected.data ?? []) as unknown as {
+    id: string;
+    provider: "google" | "microsoft" | "smtp";
+    last_synced_at: string | null;
+  }[];
+  const connectedMailboxAvailable = Boolean(connectedMailbox);
   return {
     ...mailboxReadiness(Boolean(active.data?.length), Boolean(existing.data?.length)),
     workspace_id: orgId,
     active_connected_mailbox_available: connectedMailboxAvailable,
+    reply_sync_evidence: connectedMailbox ? {
+      mailbox_id: connectedMailbox.id,
+      provider: connectedMailbox.provider,
+      last_successful_sync_at: connectedMailbox.last_synced_at,
+      next_action: connectedMailbox.last_synced_at ? "verify_reply_with_controlled_inbox" : "check_mailbox_sync",
+    } : null,
     connection_methods: methods,
     connection_handoff: connectedMailboxAvailable ? null : {
       action: methods.length ? "open_mailbox_settings_in_workspace" : "ask_instance_operator_to_enable_mailbox_connections",

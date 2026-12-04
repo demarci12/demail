@@ -2438,7 +2438,7 @@ export type Database = {
           p_org: string; p_campaign: string; p_enrollment: string; p_lease: string; p_position: number;
           p_mailbox: string; p_step: string; p_recipient: string; p_message: string; p_subject: string;
           p_mailbox_cap: number; p_instance_cap: number;
-          p_variant?: string; p_rfc_message_id?: string;
+          p_variant?: string; p_rfc_message_id?: string; p_window_day?: string;
         };
         Returns: boolean;
       };

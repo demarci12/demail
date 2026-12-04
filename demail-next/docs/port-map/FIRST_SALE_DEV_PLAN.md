@@ -30,6 +30,8 @@ The workspace overview carries over the current-step emphasis from Warmbly's `we
 
 The saved-step preview follows Warmbly's `PreviewCampaignTemplate` in `internal/api/handler/campaign.go`. Demail's dashboard and `preview_campaign_email` share the merge preview. MCP uses a synthetic contact by default and requires `contacts:read` to use a real contact. It returns plain text and any missing fields without sending.
 
+MCP launch review also reports aggregate personalization warnings for each affected email step and active variant. It shares required-field parsing and the audience check with the dashboard. The report contains counts only. The operator can inspect the individual contact issues in the dashboard before approving launch.
+
 | Order | Work package | Warmbly source | Demail development and exit evidence |
 |---|---|---|---|
 | 0 | Deploy and diagnose | `internal/app/instancecheck`, `internal/jobs`, `internal/jobrun`, `internal/scheduler` | Confirm the Vercel production alias and exact SHA. Compare Demail's migration order with the linked Supabase project and check the deployed RPCs and cron heartbeats. Apply required migrations before promoting new callers. Confirm a known operator can pause sending and diagnose a stale job. Record a rollback target and schema compatibility. |

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
 import { Alert, Card, PageHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { requiredFields } from "@/lib/merge";
+import { requiredEmailFields } from "@/lib/merge";
 import { launchCampaign } from "../../actions";
 import { getT } from "@/lib/i18n/server";
 import { tLabel } from "@/lib/i18n";
@@ -48,8 +48,8 @@ export default async function CampaignReviewPage({ params }: { params: Promise<{
   const checks = emailSteps.flatMap((s) => {
     const stepVariants = (variants ?? []).filter((v) => v.step_id === s.id);
     const label = s.name?.trim() || (s.subject ?? "").slice(0, 60) || t("cm.email");
-    const a = { key: s.id, title: `${s.index}. ${label}${stepVariants.length ? `, ${t("cm.variantA")}` : ""}`, fields: [...new Set([...requiredFields(s.subject ?? ""), ...requiredFields(s.body_plain ?? ""), ...requiredFields(s.body_html ?? "")])] };
-    return [a, ...stepVariants.map((v) => ({ key: v.id, title: `${s.index}. ${label}, ${t("cm.variant", { label: v.label })}`, fields: [...new Set([...requiredFields(v.subject), ...requiredFields(v.body_plain)])] }))];
+    const a = { key: s.id, title: `${s.index}. ${label}${stepVariants.length ? `, ${t("cm.variantA")}` : ""}`, fields: requiredEmailFields(s.subject, s.body_plain, s.body_html) };
+    return [a, ...stepVariants.map((v) => ({ key: v.id, title: `${s.index}. ${label}, ${t("cm.variant", { label: v.label })}`, fields: requiredEmailFields(v.subject, v.body_plain) }))];
   });
   const results = await Promise.all(
     checks.map(async (c) => {

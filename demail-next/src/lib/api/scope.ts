@@ -20,6 +20,8 @@ export function scopedDb(client: SupabaseClient, orgId: string) {
       client.rpc("import_contact_batch", { p_org: orgId, p_rows: rows }),
     campaignAudienceReadiness: (campaignId: string) =>
       client.rpc("campaign_audience_readiness", { p_org: orgId, p_campaign: campaignId }),
+    campaignMissingMergeFields: (campaignId: string, fields: string[]) =>
+      client.rpc("campaign_missing_merge_fields", { p_campaign: campaignId, p_fields: fields }),
     campaignOutcomes: (campaignId: string, from: string, until: string) =>
       client.rpc("campaign_outcomes", { p_org: orgId, p_campaign: campaignId, p_from: from, p_until: until }),
     resolveCampaignSend: (keyId: string, campaignId: string, messageId: string, evidence: z.infer<typeof campaignSendResolution>) =>

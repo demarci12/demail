@@ -30,7 +30,8 @@ export function contactData(c: ContactLike): MergeData {
 export function renderTemplate(template: string, data: MergeData, escape: (value: string) => string = (v) => v): RenderResult {
   const missing = new Set<string>();
   const text = template.replace(TOKEN, (_all, name: string, fallback: string | undefined) => {
-    const value = data[name]?.trim();
+    const raw = Object.hasOwn(data, name) ? data[name] : null;
+    const value = raw?.trim();
     if (value) return escape(value);
     if (fallback !== undefined) return escape(fallback.trim());
     missing.add(name);
@@ -43,6 +44,9 @@ export function requiredFields(template: string): string[] {
   const names = new Set<string>();
   for (const m of template.matchAll(TOKEN)) if (m[2] === undefined) names.add(m[1]);
   return [...names];
+}
+export function requiredEmailFields(...templates: (string | null)[]): string[] {
+  return [...new Set(templates.flatMap((template) => requiredFields(template ?? "")))];
 }
 export function escapeHtml(value: string) {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");

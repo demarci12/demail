@@ -2,7 +2,7 @@ import { CAMPAIGN_SEND_REVIEW_DELAY_MS, UNKNOWN_CAMPAIGN_SEND } from "@/lib/send
 import { ApiError } from "./errors";
 import { parseStepFields } from "@/lib/campaign-step-fields";
 import { SAMPLE_CONTACT, contactData, renderEmailPreview } from "@/lib/merge";
-import { readCampaignStructure } from "./campaign-readiness";
+import { readCampaignPersonalization, readCampaignStructure } from "./campaign-readiness";
 import { dbFail, notFound, parseBody } from "./handler";
 import { afterCursorFilter, decodeCursor, isUuid, pageOf } from "./pagination";
 import { campaignMetadataWriteFail } from "./campaign-state";
@@ -74,13 +74,14 @@ export async function updateCampaignSettings(db: ScopedDb, id: string, input: un
 export async function inspectCampaignLaunch(db: ScopedDb, id: string, orgId: string) {
   const { data: campaign } = await getCampaign(db, id);
   const { status: campaignStatus } = campaign as unknown as { status: string };
-  const [structure, audienceRead] = await Promise.all([
+  const [structure, audienceRead, personalization] = await Promise.all([
     readCampaignStructure(db, id),
     db.campaignAudienceReadiness(id),
+    readCampaignPersonalization(db, id),
   ]);
   if (audienceRead.error) dbFail(audienceRead.error);
   const audience = audienceRead.data?.[0] as { enrolled: number; active: number; blocked_active: number } | undefined;
-  if (!structure || !audience) {
+  if (!structure || !audience || personalization === null) {
     return {
       campaign_id: id, campaign_status: campaignStatus, status: "incomplete",
       problems: ["The full campaign configuration could not be inspected."], launch_handoff: null,
@@ -102,6 +103,7 @@ export async function inspectCampaignLaunch(db: ScopedDb, id: string, orgId: str
     active_enrollments: audience.active,
     blocked_active_enrollments: audience.blocked_active,
     eligible_active_enrollments: eligible,
+    personalization_warnings: personalization,
     launch_handoff: problems.length || campaignStatus === "active" ? null : {
       action: "review_and_approve_in_dashboard",
       path: `/app/campaigns/${id}/review`,

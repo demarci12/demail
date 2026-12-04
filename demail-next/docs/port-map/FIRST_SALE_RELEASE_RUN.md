@@ -4,10 +4,21 @@ Use an isolated Vercel deployment, a dedicated Supabase environment, and inboxes
 
 ## Prepare and deploy
 
-1. Confirm the Vercel project uses `demail-next` as its root. Verify that the deployment and Supabase project are the intended environment. Compare the entire migration ledger to the candidate tree. Check migrations 005600 through 006800 in particular, since they cover the new MCP, onboarding, recovery, reporting, and send admission paths.
-2. Pause campaign dispatch, allow existing worker calls to drain, and review outstanding send reservations before switching worker versions. Apply the pending migrations in order. Leave compatible migrations installed on an application rollback.
+1. Confirm the Vercel project uses `demail-next` as its root. Verify that the deployment and Supabase project are the intended environment. Compare the entire migration ledger to the candidate tree. Check migrations 005600 through 006900 in particular, since they cover the new MCP, onboarding, recovery, reporting, and send admission paths.
+2. Apply pending migrations in order. Keep the candidate app deployment pending until the schema is ready. Set the database dispatch hold and drain existing sends using the procedure below. Leave compatible migrations installed on rollback.
 3. Deploy the candidate to the isolated environment. Verify the served SHA, sign-in redirect and scheduler heartbeats. Keep the staging scheduler targeted at the staging URL. Use the existing deployment and scheduler instructions in [Setup and upgrade](../../README.md#setup).
 4. Sign in as the pilot workspace owner or administrator and connect one Google, Microsoft, or SMTP mailbox. Save the verified connection method and test delivery outcome. Add an independent workspace and read-only key for isolation checks.
+
+## Pause and drain campaign dispatch
+
+After migration `20260101006900_campaign_dispatch_hold.sql` is installed, an instance operator can pause both the Supabase cron path and the Vercel fallback through the database:
+
+```sql
+update public.campaign_dispatch_control set held = true where singleton;
+select held from public.campaign_dispatch_control where singleton;
+```
+
+Wait for prior send calls to finish, including requests that started before the hold, and review outstanding reservations. Keep the hold across deployment and rollback. On the intended app version, check the send heartbeat and resolve any uncertain attempts before clearing the hold. Clear it explicitly with `update public.campaign_dispatch_control set held = false where singleton;` and verify the next tick. The hold covers campaign dispatch. Mailbox sync and other scheduled jobs continue.
 
 ## Set up the campaign through MCP
 

@@ -14,7 +14,7 @@ import { PromotionPanel } from "./promotion";
 import { RulesCard, type RuleTarget } from "./rules";
 import { CampaignFields } from "../settings-fields";
 import { MergeInsert } from "../merge-insert";
-import { addBranch, addStep, addVariant, applyAiDraftAsStep, deleteStep, deleteVariant, discardAiDraft, draftStepWithAi, enrollContacts, launchCampaign, moveStep, pauseCampaign, saveSenders, sendTestStep, updateBranch, updateCampaign, updateStep, updateVariant } from "../actions";
+import { addBranch, addStep, addVariant, applyAiDraftAsStep, deleteStep, deleteVariant, discardAiDraft, draftStepWithAi, enrollContacts, moveStep, pauseCampaign, saveSenders, sendTestStep, updateBranch, updateCampaign, updateStep, updateVariant } from "../actions";
 type StepRow = Database["public"]["Tables"]["campaign_steps"]["Row"];
 type Tracker = { id: string; name: string };
 const CONDITION_OPTIONS = ["opened", "clicked", "replied", "visited_site"] as const;
@@ -230,7 +230,7 @@ export default async function CampaignPage({
   const { supabase, org, user, canWrite } = await getOrgContext();
   const { data: campaign } = await supabase.from("campaigns").select("*").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!campaign) notFound();
-  const [{ data: steps }, { data: mailboxes }, { data: selected }, { data: labels }, { data: enrollments }, { data: sample }, { data: engagement }, { data: messageStats }, { data: aiSettings }, { data: aiDrafts }, { data: trackerRows }, { data: branchRows }] = await Promise.all([
+  const [{ data: steps }, { data: mailboxes }, { data: selected }, { data: labels }, { data: enrollments }, { data: sample }, { data: engagement, error: engagementError }, { data: messageStats, error: statsError }, { data: aiSettings }, { data: aiDrafts }, { data: trackerRows }, { data: branchRows }] = await Promise.all([
     supabase.from("campaign_steps").select("*").eq("campaign_id", id).eq("organization_id", org.id).order("position"),
     supabase.from("mailboxes").select("id, email, from_name, status").eq("organization_id", org.id).order("email"),
     supabase.from("campaign_mailboxes").select("mailbox_id").eq("campaign_id", id).eq("organization_id", org.id),
@@ -282,7 +282,11 @@ export default async function CampaignPage({
   }
   const stats = engagement?.[0];
   const sentCount = Number(stats?.sent ?? 0);
-  const pct = (n: number) => (sentCount > 0 ? `${Math.round((n / sentCount) * 100)}%` : "0%");
+  const openedCount = Number(stats?.opened ?? 0);
+  const clickedCount = Number(stats?.clicked ?? 0);
+  const rate = (count: number, enabled: boolean) => enabled || count > 0
+    ? sentCount > 0 ? `${Math.round((count / sentCount) * 100)}%` : "—"
+    : t("cm.off");
   const statRows = messageStats ?? [];
   const stepLines: StatLine[] = [];
   const mailboxLines: StatLine[] = [];
@@ -333,24 +337,22 @@ export default async function CampaignPage({
   const locked = campaign.status === "active" || !canWrite;
   const testMailboxes = (mailboxes ?? []).filter((m) => m.status === "active").sort((a, b) => Number(chosen.has(b.id)) - Number(chosen.has(a.id)));
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex max-w-5xl flex-col gap-4">
       <PageHeader
         title={campaign.name}
         actions={
           <>
             <span className="text-sm text-slate-500">{tLabel(t, "st", campaign.status)}</span>
-            {!canWrite ? null : locked ? (
+            {canWrite && campaign.status === "active" && (
               <form action={pauseCampaign.bind(null, id)}>
                 <Button type="submit" variant="secondary">
                   {t("cm.pause")}
                 </Button>
               </form>
-            ) : (
-              <form action={launchCampaign.bind(null, id)}>
-                <Button type="submit">{campaign.status === "paused" ? t("cm.resume") : t("cm.launch")}</Button>
-              </form>
             )}
-            <Link href={`/app/campaigns/${id}/review`} className="text-sm text-sky-700">
+            <Link href={`/app/campaigns/${id}/review`} className={canWrite && campaign.status !== "active"
+              ? "inline-flex min-h-9 items-center rounded-md bg-teal-700 px-3 text-sm font-medium text-white hover:bg-teal-800"
+              : "text-sm text-sky-700"}>
               {t("cm.review")}
             </Link>
             <Link href="/app/campaigns" className="text-sm text-sky-700">
@@ -362,29 +364,30 @@ export default async function CampaignPage({
       {sp.error && <Alert>{sp.error}</Alert>}
       {sp.msg && <Alert tone="info">{sp.msg}</Alert>}
       <Card>
-        <h2 className="mb-3 font-medium">{t("cm.results")}</h2>
-        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
-          <div>
-            <dt className="text-slate-500">{t("cm.sent")}</dt>
-            <dd className="text-lg font-medium">{sentCount}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">{t("cm.opened")}</dt>
-            <dd className="text-lg font-medium">{campaign.track_opens || Number(stats?.opened ?? 0) > 0 ? pct(Number(stats?.opened ?? 0)) : t("cm.off")}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">{t("cm.clicked")}</dt>
-            <dd className="text-lg font-medium">{campaign.track_clicks || Number(stats?.clicked ?? 0) > 0 ? pct(Number(stats?.clicked ?? 0)) : t("cm.off")}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">{t("cm.replied")}</dt>
-            <dd className="text-lg font-medium">{Number(stats?.replied ?? 0)}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">{t("cm.bounced")}</dt>
-            <dd className="text-lg font-medium">{Number(stats?.bounced ?? 0)}</dd>
-          </div>
-        </dl>
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-semibold">{t("cm.results")}</h2>
+          <span className="text-xs text-slate-600">{t("cm.resultsAllTime")}</span>
+        </div>
+        {engagementError ? <Alert>{t("cm.resultsUnavailable")}</Alert> : (
+          <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3 lg:grid-cols-5">
+            {[
+              { label: t("cm.sent"), value: sentCount },
+              { label: t("cm.opened"), value: rate(openedCount, campaign.track_opens), count: openedCount, enabled: campaign.track_opens },
+              { label: t("cm.clicked"), value: rate(clickedCount, campaign.track_clicks), count: clickedCount, enabled: campaign.track_clicks },
+              { label: t("cm.replied"), value: Number(stats?.replied ?? 0) },
+              { label: t("cm.bounced"), value: Number(stats?.bounced ?? 0) },
+            ].map((metric) => (
+              <div key={metric.label} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                <dt className="text-slate-600">{metric.label}</dt>
+                <dd className="text-xl font-semibold text-slate-950 tabular-nums">{metric.value}</dd>
+                {metric.count !== undefined && sentCount > 0 && (metric.enabled || metric.count > 0) && (
+                  <dd className="text-xs text-slate-600">{t("cm.resultsCount", { count: metric.count, sent: sentCount })}</dd>
+                )}
+              </div>
+            ))}
+          </dl>
+        )}
+        {statsError && <div className="mt-3"><Alert>{t("cm.breakdownUnavailable")}</Alert></div>}
         {stepLines.length > 0 && <StatsTable title={t("cm.byStep")} first={t("cm.step")} lines={stepLines} />}
         {mailboxLines.length > 0 && <StatsTable title={t("cm.byMailbox")} first={t("cm.mailbox")} lines={mailboxLines} />}
         <p className="mt-3 text-xs text-slate-500">{t("cm.opensNote")}</p>

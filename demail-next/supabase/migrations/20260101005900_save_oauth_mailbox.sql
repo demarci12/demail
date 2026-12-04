@@ -36,6 +36,7 @@ begin
     provider = excluded.provider,
     provider_account_id = excluded.provider_account_id,
     status = case when mailboxes.status = 'paused' then mailboxes.status else 'active' end,
+    last_synced_at = null,
     last_error = null
   returning id into v_mailbox;
 
@@ -49,7 +50,7 @@ begin
 
   insert into public.mailbox_sync_state (mailbox_id, organization_id, next_sync_at)
   values (v_mailbox, p_org, now())
-  on conflict (mailbox_id) do update set next_sync_at = excluded.next_sync_at, consecutive_errors = 0;
+  on conflict (mailbox_id) do update set next_sync_at = excluded.next_sync_at, last_synced_at = null, consecutive_errors = 0;
 
   return v_mailbox;
 end;

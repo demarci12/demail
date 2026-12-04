@@ -31,43 +31,24 @@ export type StoredServers = { smtp: Login; imap: Login | null; spamFolder: strin
 type Sealed = { kind: "password"; smtp: { u: string; p: string }; imap: { u: string; p: string } | null };
 
 // Passwords and usernames are sealed with the mailbox key; host, port and security stay readable in mailbox_servers.
-export async function saveServers(admin: Admin, mailbox: { id: string; organization_id: string }, input: SmtpImapInput) {
+export function sealServerCredentials(input: SmtpImapInput) {
   const sealed: Sealed = {
     kind: "password",
     smtp: { u: input.smtp.username, p: input.smtp.password },
     imap: input.imap ? { u: input.imap.username, p: input.imap.password } : null,
   };
-  const { error: credError } = await admin.from("mailbox_credentials").upsert({
-    mailbox_id: mailbox.id,
-    organization_id: mailbox.organization_id,
-    ciphertext: seal(JSON.stringify(sealed)),
-    version: 1,
-  });
-  if (credError) throw new Error("Could not store mailbox credentials");
-  const { error } = await admin.from("mailbox_servers").upsert({
-    mailbox_id: mailbox.id,
-    organization_id: mailbox.organization_id,
-    smtp_host: input.smtp.host,
-    smtp_port: input.smtp.port,
-    smtp_security: input.smtp.security,
-    imap_host: input.imap?.host ?? null,
-    imap_port: input.imap?.port ?? null,
-    imap_security: input.imap?.security ?? null,
-    spam_folder: input.spamFolder || null,
-  });
-  if (error) throw new Error("Could not store mailbox servers");
+  return seal(JSON.stringify(sealed));
 }
 
 // Reads servers and opens the credentials; MailAuthError when either is missing so the mailbox shows "reconnect".
 export async function loadServers(admin: Admin, mailboxId: string, orgId: string): Promise<StoredServers> {
-  const [{ data: s }, { data: c }] = await Promise.all([
-    admin.from("mailbox_servers").select("*").eq("mailbox_id", mailboxId).eq("organization_id", orgId).maybeSingle(),
-    admin.from("mailbox_credentials").select("ciphertext").eq("mailbox_id", mailboxId).eq("organization_id", orgId).maybeSingle(),
-  ]);
-  if (!s || !c) throw new MailAuthError();
+  const { data, error } = await admin.rpc("read_smtp_mailbox_config", { p_org: orgId, p_mailbox: mailboxId });
+  if (error) throw new Error("Could not read the SMTP mailbox configuration");
+  const s = data?.[0];
+  if (!s) throw new MailAuthError();
   let sealed: Sealed;
   try {
-    sealed = JSON.parse(open(c.ciphertext)) as Sealed;
+    sealed = JSON.parse(open(s.ciphertext)) as Sealed;
   } catch {
     throw new MailAuthError();
   }

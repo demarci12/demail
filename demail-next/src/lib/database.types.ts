@@ -2433,6 +2433,20 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      save_smtp_mailbox: {
+        Args: { p_org: string; p_creator: string; p_email: string; p_name: string; p_ciphertext: string; p_servers: Json };
+        Returns: string;
+      };
+      read_smtp_mailbox_config: {
+        Args: { p_org: string; p_mailbox: string };
+        Returns: { smtp_host: string; smtp_port: number; smtp_security: string; imap_host: string | null;
+          imap_port: number | null; imap_security: string | null; spam_folder: string | null; ciphertext: string }[];
+      };
+      reset_mailbox_sync: { Args: { p_org: string; p_mailbox: string }; Returns: undefined };
+      finish_mailbox_sync: {
+        Args: { p_org: string; p_mailbox: string; p_lease: string; p_next: string; p_cursor?: string | null; p_error?: string };
+        Returns: boolean;
+      };
       reserve_campaign_send: {
         Args: {
           p_org: string; p_campaign: string; p_enrollment: string; p_lease: string; p_position: number;

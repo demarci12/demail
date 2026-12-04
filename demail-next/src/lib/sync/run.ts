@@ -123,7 +123,7 @@ export async function runSyncTick(opts: { organizationId?: string; viaPoller?: b
     if (!mailbox || mailbox.status !== "active") continue;
     // With IMAP_TICK_FETCH=false only the poller reads IMAP mailboxes; its lease simply lapses here.
     if (mailbox.provider === "smtp" && !env.IMAP_TICK_FETCH && !opts.viaPoller) {
-      await admin.from("mailbox_sync_state").update({ next_sync_at: new Date(Date.now() + 60 * 60_000).toISOString() }).eq("mailbox_id", state.mailbox_id).eq("organization_id", state.organization_id);
+      await admin.from("mailbox_sync_state").update({ next_sync_at: new Date(Date.now() + 60 * 60_000).toISOString() }).eq("mailbox_id", state.mailbox_id).eq("organization_id", state.organization_id).eq("next_sync_at", state.next_sync_at);
       continue;
     }
     try {
@@ -136,35 +136,22 @@ export async function runSyncTick(opts: { organizationId?: string; viaPoller?: b
         if (kind === "reply") result.replies++;
         if (kind === "bounce") result.bounces++;
       }
-      const now = new Date();
-      const { error: cursorError } = await admin
-        .from("mailbox_sync_state")
-        .update({
-          cursor: out.cursor,
-          last_synced_at: now.toISOString(),
-          consecutive_errors: 0,
-          next_sync_at: new Date(now.getTime() + (state.hot ? HOT_MS : IDLE_MS)).toISOString(),
-        })
-        .eq("mailbox_id", state.mailbox_id)
-        .eq("organization_id", state.organization_id);
+      const { data: saved, error: cursorError } = await admin.rpc("finish_mailbox_sync", {
+        p_org: state.organization_id, p_mailbox: state.mailbox_id, p_lease: state.next_sync_at,
+        p_next: new Date(Date.now() + (state.hot ? HOT_MS : IDLE_MS)).toISOString(), p_cursor: out.cursor,
+      });
       if (cursorError) throw new SyncError("Could not save mailbox sync progress");
-      await admin.from("mailboxes").update({ last_synced_at: now.toISOString(), last_error: null }).eq("id", mailbox.id).eq("organization_id", mailbox.organization_id);
-      result.synced++;
+      if (saved) result.synced++;
     } catch (e) {
       result.failed++;
       // The mailbox is already disconnected and is not claimed again until it is reconnected.
       if (e instanceof MailAuthError) continue;
       const n = state.consecutive_errors + 1;
-      await admin
-        .from("mailbox_sync_state")
-        .update({ consecutive_errors: n, next_sync_at: new Date(Date.now() + Math.min(60, 2 ** n) * 60_000).toISOString() })
-        .eq("mailbox_id", state.mailbox_id)
-        .eq("organization_id", state.organization_id);
-      await admin
-        .from("mailboxes")
-        .update({ last_error: e instanceof SyncError ? e.message : "Sync failed, retrying" })
-        .eq("id", mailbox.id)
-        .eq("organization_id", mailbox.organization_id);
+      await admin.rpc("finish_mailbox_sync", {
+        p_org: state.organization_id, p_mailbox: state.mailbox_id, p_lease: state.next_sync_at,
+        p_next: new Date(Date.now() + Math.min(60, 2 ** n) * 60_000).toISOString(),
+        p_error: e instanceof SyncError ? e.message : "Sync failed, retrying",
+      });
       console.error("mailbox sync failed", { mailbox: mailbox.id, reason: e instanceof SyncError ? e.message : e instanceof Error ? e.name : "unknown" });
     }
   }

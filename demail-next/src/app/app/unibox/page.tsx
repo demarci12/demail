@@ -99,15 +99,15 @@ export default async function UniboxPage({ searchParams }: { searchParams: Promi
                 <Link href={`/app/unibox/${t.id}`} className="flex items-start gap-3 p-3 hover:bg-slate-50">
                   <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${t.is_unread ? "bg-sky-600" : "bg-transparent"}`} />
                   <span className="min-w-0 flex-1">
-                    <span className={`flex gap-2 text-sm ${t.is_unread ? "font-semibold" : ""}`}>
-                      <span className="shrink-0">{who}</span>
+                    <span className={`flex min-w-0 flex-col gap-0.5 text-sm sm:flex-row sm:items-baseline sm:gap-2 ${t.is_unread ? "font-semibold" : ""}`}>
+                      <span className="truncate sm:max-w-[45%]">{who}</span>
                       <span className="truncate">{t.subject || tr("ub.nosubject")}</span>
                       {t.intent && <span className="shrink-0 rounded bg-slate-100 px-1.5 text-xs font-normal text-slate-600">{tLabel(tr, "in", t.intent)}</span>}
                     </span>
                     <span className="block truncate text-xs text-slate-500">{t.snippet}</span>
                     <span className="block text-xs text-slate-400">{boxEmail.get(t.mailbox_id)}</span>
                   </span>
-                  <time className="shrink-0 text-xs text-slate-500" dateTime={t.last_message_at}>
+                  <time className="max-w-24 shrink-0 text-right text-xs text-slate-500 sm:max-w-none" dateTime={t.last_message_at}>
                     {new Date(t.last_message_at).toLocaleString()}
                   </time>
                 </Link>

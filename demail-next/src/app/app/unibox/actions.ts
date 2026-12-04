@@ -17,7 +17,8 @@ const fail = (path: string, message: string): never => redirect(`${path}?error=$
 const SYNC_MIN_AGE_MS = 30_000;
 export async function replyToThread(threadId: string, formData: FormData) {
   const path = `/app/unibox/${threadId}`;
-  const { supabase, org, user } = await getOrgContext();
+  const { supabase, org, user, canWrite } = await getOrgContext();
+  if (!canWrite) return fail(path, "This action requires workspace write access.");
   const text = body.safeParse(formData.get("body"));
   if (!text.success) return fail(path, "Write a message of up to 20000 characters.");
   const { data: thread } = await supabase.from("threads").select("*").eq("id", threadId).eq("organization_id", org.id).maybeSingle();
@@ -67,7 +68,8 @@ const instructionSchema = z.string().trim().max(1000).optional();
 // Stores one open reply draft per thread for the member to edit; nothing is sent here.
 export async function draftReplyWithAi(threadId: string, formData: FormData) {
   const path = `/app/unibox/${threadId}`;
-  const { supabase, org, user } = await getOrgContext();
+  const { supabase, org, user, canWrite } = await getOrgContext();
+  if (!canWrite) return fail(path, "This action requires workspace write access.");
   if (!z.string().uuid().safeParse(threadId).success) return fail("/app/unibox", "Thread not found.");
   const instruction = instructionSchema.safeParse(formData.get("instruction") ?? undefined);
   if (!instruction.success) return fail(path, "Keep the note to 1000 characters.");
@@ -98,7 +100,8 @@ export async function draftReplyWithAi(threadId: string, formData: FormData) {
 }
 export async function discardReplyDraft(threadId: string, draftId: string) {
   const path = `/app/unibox/${threadId}`;
-  const { org } = await getOrgContext();
+  const { org, canWrite } = await getOrgContext();
+  if (!canWrite) return fail(path, "This action requires workspace write access.");
   if (!z.string().uuid().safeParse(threadId).success) return fail("/app/unibox", "Thread not found.");
   if (!z.string().uuid().safeParse(draftId).success) return fail(path, "AI draft not found.");
   await createAdminClient().from("ai_drafts").update({ status: "discarded" }).eq("id", draftId).eq("organization_id", org.id).eq("thread_id", threadId).eq("kind", "reply").eq("status", "draft");
@@ -107,7 +110,8 @@ export async function discardReplyDraft(threadId: string, draftId: string) {
 }
 export async function composeMessage(formData: FormData) {
   const path = "/app/unibox/compose";
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) return fail(path, "This action requires workspace write access.");
   const parsed = z.object({ mailbox: z.string().uuid(), to, subject, body }).safeParse({
     mailbox: formData.get("mailbox"),
     to: formData.get("to"),
@@ -158,18 +162,21 @@ export async function composeMessage(formData: FormData) {
   redirect(`/app/unibox/${thread.id}`);
 }
 export async function setThreadStatus(threadId: string, status: "open" | "archived") {
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) return fail(`/app/unibox/${threadId}`, "This action requires workspace write access.");
   await supabase.from("threads").update({ status }).eq("id", threadId).eq("organization_id", org.id);
   revalidatePath("/app/unibox");
   revalidatePath(`/app/unibox/${threadId}`);
 }
 export async function markThreadRead(threadId: string) {
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) return;
   await supabase.from("threads").update({ is_unread: false }).eq("id", threadId).eq("organization_id", org.id).eq("is_unread", true);
 }
 // Syncs this workspace's mailboxes now, at most once every 30 seconds.
 export async function syncNow() {
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) return fail("/app/unibox", "This action requires workspace write access.");
   const { data: boxes } = await supabase.from("mailboxes").select("id, last_synced_at").eq("organization_id", org.id).eq("status", "active").in("provider", ["google", "microsoft"]);
   const list = boxes ?? [];
   if (list.length === 0) return fail("/app/unibox", "Connect a Google or Microsoft mailbox first.");

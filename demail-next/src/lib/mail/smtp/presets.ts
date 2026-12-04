@@ -4,6 +4,7 @@ export type Preset = { id: string; label: string; smtp: ServerSide; imap: Server
 
 // Common providers; "generic" has no defaults so the member types the servers.
 export const PRESETS: Preset[] = [
+  { id: "gmail", label: "Gmail (app password)", smtp: { host: "smtp.gmail.com", port: 465, security: "ssl" }, imap: { host: "imap.gmail.com", port: 993, security: "ssl" }, spamFolder: null },
   { id: "zoho", label: "Zoho Mail", smtp: { host: "smtp.zoho.com", port: 465, security: "ssl" }, imap: { host: "imap.zoho.com", port: 993, security: "ssl" }, spamFolder: "Spam" },
   { id: "yahoo", label: "Yahoo Mail", smtp: { host: "smtp.mail.yahoo.com", port: 465, security: "ssl" }, imap: { host: "imap.mail.yahoo.com", port: 993, security: "ssl" }, spamFolder: "Bulk" },
   { id: "fastmail", label: "Fastmail", smtp: { host: "smtp.fastmail.com", port: 465, security: "ssl" }, imap: { host: "imap.fastmail.com", port: 993, security: "ssl" }, spamFolder: "Junk Mail" },

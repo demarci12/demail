@@ -107,9 +107,16 @@ export async function runSearch(org: string, userId: string, input: SearchInput)
     provider = googleProvider(key);
     if (!input.acceptCost) return { ok: false, message: `Tick the box to accept the estimated cost of about ${provider.estimateCostCents()} US cents.` };
   }
-  const where = await resolvePlace(admin, input.place).catch(() => null);
+  let where: Awaited<ReturnType<typeof resolvePlace>>;
+  try {
+    where = await resolvePlace(admin, input.place);
+  } catch (error) {
+    console.error("lead place lookup failed", error instanceof Error ? error.message : "unknown error");
+    return { ok: false, message: "The place lookup service is unavailable. Enter latitude and longitude to skip the lookup." };
+  }
   if (!where) return { ok: false, message: "Could not find that place. Try a town name or lat,lng." };
-  const { data: reserved } = await admin.rpc("reserve_lead_usage", { p_org: org, p_kind: "search", p_amount: 1 });
+  const { data: reserved, error: reserveError } = await admin.rpc("reserve_lead_usage", { p_org: org, p_kind: "search", p_amount: 1 });
+  if (reserveError) return { ok: false, message: "Could not check the search limit. Try again in a minute." };
   if (reserved !== true) return { ok: false, message: "The daily search cap is reached." };
   if (provider.id === "google") {
     const { data: g } = await admin.rpc("reserve_lead_usage", { p_org: org, p_kind: "google", p_amount: 1 });

@@ -56,4 +56,6 @@ Use the [first-sale release run](FIRST_SALE_RELEASE_RUN.md) to collect the deplo
 
 ## When the first-sale milestone is met
 
+The public pilot overview at `src/app/page.tsx` draws on the workflow emphasis in Warmbly's `site/src/pages/index.astro`. It explains sender setup, campaign preparation and approval, and links invited users to sign-in. Pilot price, sending limits and support terms belong to the agreed offer.
+
 A customer can pay and be onboarded, and the release has production evidence for packages 0–7. Keep the broader takeover active until the source inventory is accounted for, all agreed components meet their acceptance criteria, and a workspace migration and cutover rehearsal succeeds. Warmbly remains the behavior reference throughout.

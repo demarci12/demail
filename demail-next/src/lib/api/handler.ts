@@ -54,10 +54,11 @@ async function requireWritingCreator(client: SupabaseClient, orgId: string, crea
 }
 
 // Resolves the key to its workspace, checks scope and the per-key rate bucket. Every failure is a stable ApiError.
-export async function withApiKey(request: Request, scope: Scope | null, client: SupabaseClient = loose()) {
+export async function withApiKey(request: Request, scope: Scope | null, client?: SupabaseClient) {
   const parsed = parseKey(bearerToken(request.headers.get("authorization")) ?? "");
   const unauthorized = () => new ApiError(401, "unauthorized", "Send a valid API key as Authorization: Bearer <key>.", { "www-authenticate": "Bearer" });
   if (!parsed) throw unauthorized();
+  client ??= loose();
   const { data: row } = await client.from("api_keys").select("id, organization_id, secret_hash, scopes, revoked_at, created_by").eq("prefix", parsed.prefix).maybeSingle();
   const ok = hashesEqual(parsed.hash, row?.secret_hash ?? NO_KEY);
   if (!row || !ok || row.revoked_at) throw unauthorized();
@@ -73,7 +74,7 @@ export async function withApiKey(request: Request, scope: Scope | null, client: 
       "x-ratelimit-remaining": "0",
     });
   }
-  return { orgId: row.organization_id as string, keyId: row.id as string, scopes: row.scopes as string[], creator: row.created_by as string | null, rate: { limit, remaining: Math.max(limit - (hits as number), 0) } };
+  return { client, orgId: row.organization_id as string, keyId: row.id as string, scopes: row.scopes as string[], creator: row.created_by as string | null, rate: { limit, remaining: Math.max(limit - (hits as number), 0) } };
 }
 
 export function parseBody<S extends z.ZodType>(schema: S, value: unknown): z.infer<S> {
@@ -120,8 +121,8 @@ export function api(scope: Scope | null, fn: (ctx: ApiCtx, params: Params) => Pr
   return async (request: Request, route: { params: Promise<Params> }): Promise<Response> => {
     const requestId = newRequestId();
     try {
-      const client = loose();
-      const auth = await withApiKey(request, scope, client);
+      const auth = await withApiKey(request, scope);
+      const { client } = auth;
       const url = new URL(request.url);
       let rawBody = "";
       let body: unknown;

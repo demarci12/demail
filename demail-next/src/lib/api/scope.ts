@@ -2,6 +2,7 @@ import type { z } from "zod";
 import type { campaignSendResolution } from "./schemas";
 import type { Database } from "@/lib/database.types";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ImportRow } from "@/lib/csv";
 
 export const API_TABLES = ["contacts", "labels", "contact_labels", "campaigns", "suppressed_recipients", "mailboxes", "campaign_steps", "campaign_mailboxes", "campaign_contacts", "messages"] as const;
 export type ApiTable = (typeof API_TABLES)[number];
@@ -15,6 +16,8 @@ export function scopedDb(client: SupabaseClient, orgId: string) {
     return rest;
   };
   return {
+    importContactBatch: (rows: ImportRow[]) =>
+      client.rpc("import_contact_batch", { p_org: orgId, p_rows: rows }),
     campaignAudienceReadiness: (campaignId: string) =>
       client.rpc("campaign_audience_readiness", { p_org: orgId, p_campaign: campaignId }),
     campaignOutcomes: (campaignId: string, from: string, until: string) =>

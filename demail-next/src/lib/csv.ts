@@ -49,7 +49,11 @@ function csvHeader(text: string): { offset: number; delimiter?: string; mixed: b
 }
 
 export async function parseCsv(file: File): Promise<{ headers: string[]; rows: Record<string, string>[] }> {
-  const text = await file.text();
+  const { headers, rows } = parseCsvText(await file.text());
+  return { headers, rows };
+}
+
+export function parseCsvText(text: string) {
   const { offset, delimiter, mixed } = csvHeader(text);
   const input = text.slice(offset);
   const options = {
@@ -62,7 +66,7 @@ export async function parseCsv(file: File): Promise<{ headers: string[]; rows: R
   if (mixed && parsed.errors.some((error) => error.code === "UndetectableDelimiter")) {
     parsed = Papa.parse<Record<string, string>>(input, { ...options, delimiter });
   }
-  return { headers: parsed.meta.fields ?? [], rows: parsed.data };
+  return { headers: parsed.meta.fields ?? [], rows: parsed.data, errors: parsed.errors };
 }
 
 export function guessTarget(header: string): ColumnTarget {

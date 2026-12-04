@@ -26,6 +26,8 @@ The conversation view draws on Warmbly's `web/src/app/app/unibox/page.tsx` and `
 
 The campaign results panel follows the metric hierarchy in Warmbly's `web/src/app/app/analytics/page.tsx`. Demail shows lifetime sends and engagement above the step and mailbox breakdowns, with denominators beside open and click rates. Data errors have explicit states. The campaign screen sends the operator through the approval review before starting a draft or resuming a paused campaign.
 
+The workspace overview carries over the current-step emphasis from Warmbly's `web/src/app/onboarding/page.tsx`. Demail shows the next unfinished setup action next to the checklist and validates send and reply-sync scheduler heartbeats for managers. A read-only session can view workspace totals.
+
 | Order | Work package | Warmbly source | Demail development and exit evidence |
 |---|---|---|---|
 | 0 | Deploy and diagnose | `internal/app/instancecheck`, `internal/jobs`, `internal/jobrun`, `internal/scheduler` | Confirm the Vercel production alias and exact SHA. Compare Demail's migration order with the linked Supabase project and check the deployed RPCs and cron heartbeats. Apply required migrations before promoting new callers. Confirm a known operator can pause sending and diagnose a stale job. Record a rollback target and schema compatibility. |

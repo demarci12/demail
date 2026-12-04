@@ -1,6 +1,7 @@
 import { MAX_RADIUS_M, MAX_RESULTS, categoryFilters, cleanHttpUrl, type Place, type PlaceProvider, type PlaceQuery } from "./places";
 
 export const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
+const OVERPASS_FALLBACK_URL = "https://maps.vk.com/osm/tools/overpass/api/interpreter";
 export const OVERPASS_TIMEOUT_S = 25;
 
 const num = (v: number, min: number, max: number) => Number.isFinite(v) && v >= min && v <= max;
@@ -51,12 +52,19 @@ export const overpassProvider: PlaceProvider = {
   id: "overpass",
   estimateCostCents: () => 0,
   async search(q, fetcher) {
-    const res = await fetcher(OVERPASS_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: `data=${encodeURIComponent(buildOverpassQuery(q))}`,
-    });
-    if (!res.ok) throw new Error(`Overpass answered ${res.status}.`);
-    return parseOverpass(await res.json(), q.category);
+    const data = new URLSearchParams({ data: buildOverpassQuery(q) });
+    const failures: string[] = [];
+    for (const endpoint of [OVERPASS_URL, OVERPASS_FALLBACK_URL]) {
+      try {
+        const res = await fetcher(`${endpoint}?${data}`, { headers: { Accept: "application/json" } });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const body = await res.json() as { elements?: unknown; remark?: unknown } | null;
+        if (!Array.isArray(body?.elements) || body.remark) throw new Error("Unusable map response");
+        return parseOverpass(body, q.category);
+      } catch (error) {
+        failures.push(error instanceof Error ? error.message : "unknown error");
+      }
+    }
+    throw new Error(`Overpass search failed: ${failures.join("; ")}`);
   },
 };

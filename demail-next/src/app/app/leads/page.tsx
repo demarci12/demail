@@ -81,7 +81,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                 Search
               </Button>
               <p className="text-xs text-slate-500">
-                Searches today: {used.searches} of {cfg.daily_search_limit}. Websites read today: {used.sites} of {cfg.daily_site_limit}. Map data from OpenStreetMap contributors.
+                Searches today: {used.searches} of {cfg.daily_search_limit}. Websites read today: {used.sites} of {cfg.daily_site_limit}. Map data from OpenStreetMap contributors. If the primary map service fails, the search area and category go to VK Maps’ public Overpass service.
               </p>
             </form>
           </Card>

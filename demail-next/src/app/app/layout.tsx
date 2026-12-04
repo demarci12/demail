@@ -10,30 +10,40 @@ import { getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { MfaPanel } from "@/components/mfa-panel";
+import { WorkspaceNavigation } from "@/components/workspace-navigation";
 import { twoFactorGate } from "@/lib/security/two-factor";
 
-const nav: { href: string; label: MessageKey }[] = [
-  { href: "/app/contacts", label: "nav.contacts" },
-  { href: "/app/segments", label: "nav.segments" },
-  { href: "/app/leads", label: "nav.leads" },
-  { href: "/app/unibox", label: "nav.unibox" },
-  { href: "/app/campaigns", label: "nav.campaigns" },
-  { href: "/app/forms", label: "nav.forms" },
-  { href: "/app/automations", label: "nav.automations" },
-  { href: "/app/website", label: "nav.website" },
-  { href: "/app/mailboxes", label: "nav.mailboxes" },
-  { href: "/app/deliverability", label: "nav.deliverability" },
-  { href: "/app/suppression", label: "nav.suppression" },
-  { href: "/app/settings/members", label: "nav.members" },
-  { href: "/app/settings/ai", label: "nav.ai" },
-  { href: "/app/settings/crm", label: "nav.crm" },
-  { href: "/app/settings/enrichment", label: "nav.enrichment" },
-  { href: "/app/settings/api", label: "nav.api" },
-  { href: "/app/settings/webhooks", label: "nav.webhooks" },
-  { href: "/app/settings/health", label: "nav.health" },
-  { href: "/app/settings/security", label: "nav.security" },
-  { href: "/app/settings/audit", label: "nav.audit" },
-  { href: "/app/agency", label: "nav.agency" },
+const nav: { label: MessageKey; links: { href: string; label: MessageKey }[] }[] = [
+  { label: "nav.groupOutreach", links: [
+    { href: "/app", label: "nav.overview" },
+    { href: "/app/unibox", label: "nav.unibox" },
+    { href: "/app/campaigns", label: "nav.campaigns" },
+    { href: "/app/mailboxes", label: "nav.mailboxes" },
+    { href: "/app/deliverability", label: "nav.deliverability" },
+  ] },
+  { label: "nav.groupAudience", links: [
+    { href: "/app/contacts", label: "nav.contacts" },
+    { href: "/app/segments", label: "nav.segments" },
+    { href: "/app/leads", label: "nav.leads" },
+    { href: "/app/suppression", label: "nav.suppression" },
+  ] },
+  { label: "nav.groupIntegrations", links: [
+    { href: "/app/forms", label: "nav.forms" },
+    { href: "/app/website", label: "nav.website" },
+    { href: "/app/automations", label: "nav.automations" },
+    { href: "/app/settings/ai", label: "nav.ai" },
+    { href: "/app/settings/crm", label: "nav.crm" },
+    { href: "/app/settings/enrichment", label: "nav.enrichment" },
+    { href: "/app/settings/api", label: "nav.api" },
+    { href: "/app/settings/webhooks", label: "nav.webhooks" },
+  ] },
+  { label: "nav.groupSettings", links: [
+    { href: "/app/settings/members", label: "nav.members" },
+    { href: "/app/settings/health", label: "nav.health" },
+    { href: "/app/settings/security", label: "nav.security" },
+    { href: "/app/settings/audit", label: "nav.audit" },
+    { href: "/app/agency", label: "nav.agency" },
+  ] },
 ];
 
 const HEX_RE = /^#[0-9a-f]{6}$/;
@@ -76,8 +86,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="flex w-56 shrink-0 flex-col gap-4 border-r border-slate-200 bg-slate-50 p-4">
+    <div className="flex min-h-screen flex-col bg-white md:flex-row">
+      <aside className="flex shrink-0 flex-col gap-4 border-b border-slate-200 bg-slate-50/80 px-4 py-4 md:sticky md:top-0 md:h-dvh md:w-60 md:overflow-y-auto md:border-r md:border-b-0 md:px-4 md:py-5">
         {brand ? (
           <Link
             href="/app"
@@ -91,7 +101,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span className="truncate">{brand.brand_name}</span>
           </Link>
         ) : (
-          <Link href="/app" className="text-lg font-semibold">
+          <Link href="/app" className="flex w-fit items-center gap-2.5 text-lg font-semibold tracking-tight">
+            <span aria-hidden="true" className="grid size-8 place-items-center rounded-lg bg-teal-800 text-sm font-bold text-white">D</span>
             Demail
           </Link>
         )}
@@ -116,14 +127,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {t("nav.go")}
           </Button>
         </form>
-        <nav className="flex flex-col gap-1 text-sm">
-          {nav.filter((n) => canManage || n.href !== "/app/settings/audit").map((n) => (
-            <Link key={n.href} href={n.href} className="rounded-md px-2 py-1.5 hover:bg-slate-200">
-              {t(n.label)}
-              {n.href === "/app/unibox" && !!unread && <span className="ml-2 rounded-full bg-sky-600 px-1.5 py-0.5 text-xs text-white">{unread}</span>}
-            </Link>
-          ))}
-        </nav>
+        <WorkspaceNavigation label={t("nav.navigation")} sections={nav.map((section) => ({
+          label: t(section.label),
+          links: section.links
+            .filter(({ href }) => canManage || href !== "/app/settings/audit")
+            .map(({ href, label }) => ({ href, label: t(label), count: href === "/app/unibox" ? unread ?? 0 : undefined })),
+        }))} />
         <form action={signOut} className="mt-auto flex flex-col gap-2">
           <span className="truncate text-xs text-slate-500">{user.email}</span>
           <LocaleSwitch />
@@ -146,7 +155,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         )}
       </aside>
-      <main className="min-w-0 flex-1 p-8">
+      <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-9 lg:py-8">
         {!canWrite && gate === "ok" && <p className="mb-4 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800">{t("ro.banner")}</p>}
         {gate === "ok" ? children : <MfaPanel mode={gate} />}
       </main>

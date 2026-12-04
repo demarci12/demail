@@ -1,9 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert, Card, PageHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/input";
-import { applyMapping, CONTACT_FIELDS, guessTarget, mergeDuplicateContacts, parseCsv, type ColumnTarget } from "@/lib/csv";
+import { Field, Select } from "@/components/ui/input";
+import { applyMapping, CONTACT_FIELDS, guessTarget, importEmail, mergeDuplicateContacts, parseCsv, type ColumnTarget } from "@/lib/csv";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n";
 import { importContacts, verifyPendingContacts, type ImportResult } from "../actions";
@@ -26,69 +26,96 @@ export default function ImportPage() {
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<ReturnType<typeof mergeDuplicateContacts> | null>(null);
   const [verify, setVerify] = useState<{ checked: number; invalid: number; remaining: number } | null>(null);
+  const fileVersion = useRef(0);
 
   async function onFile(file: File | undefined) {
+    const version = ++fileVersion.current;
     setResult(null);
     setError("");
+    setPreview(null);
+    setVerify(null);
+    setHeaders([]);
+    setRows([]);
+    setMapping({});
     if (!file) return;
     try {
       const parsed = await parseCsv(file);
+      if (version !== fileVersion.current) return;
       setHeaders(parsed.headers);
       setRows(parsed.rows);
       setMapping(Object.fromEntries(parsed.headers.map((h) => [h, guessTarget(h)])));
     } catch {
-      setError(t("ci.readerr"));
+      if (version === fileVersion.current) setError(t("ci.readerr"));
     }
   }
 
   const hasEmail = Object.values(mapping).includes("email");
 
   async function run() {
+    if (!preview) return;
     setBusy(true);
     setError("");
-    const { rows: mapped, skipped } = mergeDuplicateContacts(applyMapping(rows, mapping));
+    const { rows: mapped, skipped } = preview;
     const total: ImportResult = { created: 0, updated: 0, skipped, invalid: 0 };
-    // Send in slices so each request stays well under the body size limit.
-    for (let i = 0; i < mapped.length; i += 2000) {
-      const part = await importContacts(mapped.slice(i, i + 2000));
-      total.created += part.created;
-      total.updated += part.updated;
-      total.skipped += part.skipped;
-      total.invalid += part.invalid;
-      if (part.error) {
-        setError(part.error);
-        break;
+    try {
+      // Send in slices so each request stays well under the body size limit.
+      for (let i = 0; i < mapped.length; i += 2000) {
+        const part = await importContacts(mapped.slice(i, i + 2000));
+        total.created += part.created;
+        total.updated += part.updated;
+        total.skipped += part.skipped;
+        total.invalid += part.invalid;
+        if (part.error) {
+          setError(part.error);
+          break;
+        }
       }
+      setResult(total);
+      const seen = { checked: 0, invalid: 0, remaining: 1 };
+      while (seen.remaining > 0) {
+        const part = await verifyPendingContacts();
+        if (part.error || part.checked === 0) break;
+        seen.checked += part.checked;
+        seen.invalid += part.invalid;
+        seen.remaining = part.remaining;
+        setVerify({ ...seen });
+      }
+    } catch {
+      setResult(total);
+      setError(t("ci.interrupted"));
+    } finally {
+      setBusy(false);
     }
-    setResult(total);
-    // Check the new addresses (syntax, mail server, disposable) in slices until none are left or a slice fails.
-    const seen = { checked: 0, invalid: 0, remaining: 1 };
-    while (seen.remaining > 0) {
-      const part = await verifyPendingContacts();
-      if (part.error || part.checked === 0) break;
-      seen.checked += part.checked;
-      seen.invalid += part.invalid;
-      seen.remaining = part.remaining;
-      setVerify({ ...seen });
-    }
-    setBusy(false);
   }
+
+  const valid = preview?.rows.filter((row) => importEmail(row.email)) ?? [];
+  const stage = result ? 3 : preview ? 2 : headers.length ? 1 : 0;
 
   return (
     <div className="flex max-w-2xl flex-col gap-4">
       <PageHeader title={t("ci.title")} />
+      <ol aria-label={t("ci.steps")} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {(["ci.upload", "ci.mapping", "ci.review", "ci.summary"] as const).map((label, index) => (
+          <li key={label} aria-current={index === stage ? "step" : undefined} className={`rounded-lg border px-3 py-2 text-sm ${index === stage ? "border-teal-300 bg-teal-50 font-semibold text-teal-950" : "border-slate-200 text-slate-600"}`}>
+            {t(label)}
+          </li>
+        ))}
+      </ol>
       <Card className="flex flex-col gap-3">
-        <input type="file" accept=".csv,text/csv" onChange={(e) => onFile(e.target.files?.[0])} className="text-sm" />
+        <Field label={t("ci.upload")}>
+          <input type="file" accept=".csv,text/csv" disabled={busy} onChange={(e) => onFile(e.target.files?.[0])} className="text-sm" />
+        </Field>
         <p className="text-xs text-slate-500">{t("ci.hint")}</p>
       </Card>
-      {headers.length > 0 && (
+      {headers.length > 0 && !preview && (
         <Card className="flex flex-col gap-3">
           <h2 className="font-medium">{t("ci.map", { rows: rows.length })}</h2>
           {headers.map((h) => (
             <div key={h} className="grid grid-cols-2 items-center gap-3 text-sm">
               <span className="truncate">{h}</span>
-              <Select value={mapping[h]} onChange={(e) => setMapping({ ...mapping, [h]: e.target.value as ColumnTarget })}>
+              <Select aria-label={h} value={mapping[h]} onChange={(e) => setMapping({ ...mapping, [h]: e.target.value as ColumnTarget })}>
                 {[...CONTACT_FIELDS, "custom", "ignore"].map((o) => (
                   <option key={o} value={o}>
                     {t(LABELS[o as ColumnTarget])}
@@ -98,9 +125,29 @@ export default function ImportPage() {
             </div>
           ))}
           {!hasEmail && <Alert>{t("ci.needEmail")}</Alert>}
-          <Button onClick={run} disabled={!hasEmail || busy || rows.length === 0}>
-            {busy ? t("ci.importing") : t("ci.import")}
+          <Button onClick={() => setPreview(mergeDuplicateContacts(applyMapping(rows, mapping)))} disabled={!hasEmail || rows.length === 0}>
+            {t("ci.review")}
           </Button>
+        </Card>
+      )}
+      {preview && !result && (
+        <Card className="flex flex-col gap-4">
+          <h2 className="font-semibold">{t("ci.review")}</h2>
+          <p className="text-sm text-slate-600">{t("ci.previewCounts", { valid: valid.length, duplicates: preview.skipped, invalid: preview.rows.length - valid.length })}</p>
+          {valid.length > 0 && (
+            <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 px-3 text-sm">
+              {valid.slice(0, 5).map((row) => (
+                <li key={row.email} className="flex flex-wrap justify-between gap-2 py-2">
+                  <span className="break-all">{row.email}</span>
+                  {row.company && <span className="text-slate-600">{row.company}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setPreview(null)} disabled={busy}>{t("ci.mapping")}</Button>
+            <Button onClick={run} disabled={busy || !valid.length}>{busy ? t("ci.importing") : t("ci.import")}</Button>
+          </div>
         </Card>
       )}
       {error && <Alert>{error}</Alert>}

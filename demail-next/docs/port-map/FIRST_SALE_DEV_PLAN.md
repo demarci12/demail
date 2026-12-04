@@ -18,6 +18,8 @@ Next, use Warmbly's campaign and mailbox screens to carry through the pilot work
 
 The mailbox screen follows the account-status hierarchy in Warmbly's `web/src/app/app/emails/page.tsx`. Demail separates sending status from reply readiness, keeps connection actions visible at narrow widths, and shows the same reply transport on the dashboard and through MCP. The operator should check a send-only Resend mailbox, an IMAP mailbox awaiting its first sync, and a mailbox that has synced.
 
+The audience import screen follows the upload, mapping, review, and results order in Warmbly's `web/src/components/app/contacts/ImportWizard.tsx`. Demail previews a small sample and reports duplicate and syntax-invalid entries before writing. Workspace suppression is checked during the import. Verify the preview and final counts with the same CSV used in the MCP acceptance case.
+
 | Order | Work package | Warmbly source | Demail development and exit evidence |
 |---|---|---|---|
 | 0 | Deploy and diagnose | `internal/app/instancecheck`, `internal/jobs`, `internal/jobrun`, `internal/scheduler` | Confirm the Vercel production alias and exact SHA. Compare Demail's migration order with the linked Supabase project and check the deployed RPCs and cron heartbeats. Apply required migrations before promoting new callers. Confirm a known operator can pause sending and diagnose a stale job. Record a rollback target and schema compatibility. |

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { api, ok } from "@/lib/api/handler";
 import { transition } from "@/lib/api/campaign-state";
-import { createContact, getContact, listContacts, updateContact } from "@/lib/api/contacts";
+import { createContact, exportContactsCsv, getContact, listContacts, updateContact } from "@/lib/api/contacts";
 import { stepSchema } from "@/lib/campaign-step-fields";
 import { appendCampaignStep, createCampaignDraft, enrollCampaignDraft, getCampaign, getCampaignOutcomes, inspectCampaignLaunch, listCampaignEnrollments, listCampaignSendsNeedingReview, listCampaigns, listCampaignSenders, listCampaignSteps, replaceCampaignSenders, updateCampaignSettings } from "@/lib/api/campaigns";
 import { hasScope, type Scope } from "@/lib/api/keys";
@@ -72,6 +72,7 @@ const call = z.discriminatedUnion("name", [
   z.object({ name: z.literal("update_campaign_settings"), arguments: updateCampaignArgs }),
   z.object({ name: z.literal("pause_campaign"), arguments: pauseCampaignArgs }),
   z.object({ name: z.literal("list_contacts"), arguments: contactListArgs.optional() }),
+  z.object({ name: z.literal("export_contacts_csv"), arguments: listArgs.optional() }),
   z.object({ name: z.literal("get_contact"), arguments: idArgs }),
   z.object({ name: z.literal("create_contact"), arguments: createContactArgs }),
   z.object({ name: z.literal("import_contacts_csv"), arguments: importContactArgs }),
@@ -101,6 +102,7 @@ const toolScopes: Record<z.infer<typeof call>["name"], Scope> = {
   update_campaign_settings: "campaigns:write",
   pause_campaign: "campaigns:write",
   list_contacts: "contacts:read",
+  export_contacts_csv: "contacts:read",
   get_contact: "contacts:read",
   create_contact: "contacts:write",
   import_contacts_csv: "contacts:write",
@@ -153,6 +155,12 @@ const tools = [
     name: "list_contacts",
     description: "List workspace contacts, optionally filtering to one exact email address. Pass pagination.next_cursor unchanged to continue.",
     inputSchema: z.toJSONSchema(contactListArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "export_contacts_csv",
+    description: "Export a workspace contact page as CSV with the dashboard export columns and spreadsheet formula protection. Pass pagination.next_cursor unchanged to continue. Each page includes the same header.",
+    inputSchema: z.toJSONSchema(listArgs),
     annotations: { readOnlyHint: true },
   },
   {
@@ -403,6 +411,9 @@ const handle = api(null, async ({ body, db, orgId, scopes, runWrite, requestId }
             return ok(assignment);
           });
           result = write.body;
+        } else if (toolRequest.name === "export_contacts_csv") {
+          const args = toolRequest.arguments;
+          result = await exportContactsCsv(db, args?.limit ?? DEFAULT_LIMIT, args?.cursor);
         } else if (toolRequest.name === "list_contacts") {
           const args = toolRequest.arguments;
           result = await listContacts(db, args?.limit ?? DEFAULT_LIMIT, args?.cursor, args?.email);

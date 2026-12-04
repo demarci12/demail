@@ -16,6 +16,7 @@ import { addMailbox, deleteMailbox, revokeConnectLink, setMailboxStatus, setRamp
 import { ConnectLinkForm } from "./connect-link-form";
 import { getT } from "@/lib/i18n/server";
 import { tLabel } from "@/lib/i18n";
+import { describeReplyTransport } from "@/lib/mail/reply-transport";
 const BAND_STYLE: Record<string, string> = {
   healthy: "bg-emerald-100 text-emerald-800",
   watch: "bg-amber-100 text-amber-800",
@@ -27,7 +28,11 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
   const t = await getT();
   const providers = oauthProviders();
   const { supabase, org, canManage } = await getOrgContext();
-  const { data: mailboxes } = await supabase.from("mailboxes").select("*").eq("organization_id", org.id).order("email");
+  const [{ data: mailboxes }, { data: mailServers }] = await Promise.all([
+    supabase.from("mailboxes").select("*").eq("organization_id", org.id).order("email"),
+    supabase.from("mailbox_servers").select("mailbox_id, smtp_host, imap_host").eq("organization_id", org.id),
+  ]);
+  const serversById = new Map((mailServers ?? []).map((server) => [server.mailbox_id, server]));
   const warmable = (mailboxes ?? []).filter((m) => m.provider === "google" || m.provider === "microsoft");
   const now = new Date();
   const warmupIds = warmable.filter((m) => m.warmup_enabled).map((m) => m.id);
@@ -57,7 +62,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
     : { data: null };
   const openLinks = (links ?? []).filter((l) => l.uses < l.max_uses);
   return (
-    <div className="flex max-w-4xl flex-col gap-4">
+    <div className="flex max-w-6xl flex-col gap-4">
       <PageHeader title={t("nav.mailboxes")} />
       <p className="text-sm text-slate-600">
         {t("mb.intro")}
@@ -65,7 +70,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
       {error && <Alert>{error}</Alert>}
       {message && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
       {canManage && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {providers.google && (
             <Link href="/app/mailboxes/connect/google" prefetch={false} className="rounded-md bg-slate-900 px-3 py-2 text-sm text-white">
               {t("mb.connectGoogle")}
@@ -81,14 +86,14 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
           </Link>
         </div>
       )}
-      <Card className="p-0">
-        <table className="w-full text-sm">
-          <thead className="border-b border-slate-200 text-left text-xs text-slate-500">
+      <Card className="overflow-x-auto p-0">
+        <table className="w-full min-w-[46rem] text-sm">
+          <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-600">
             <tr>
               <th className="p-3">{t("mb.sender")}</th>
               <th className="p-3">{t("mb.provider")}</th>
               <th className="p-3">{t("ub.status")}</th>
-              <th className="p-3">{t("mb.lastSync")}</th>
+              <th className="p-3">{t("mb.replyStatus")}</th>
               <th className="p-3">{t("mb.dailyLimit")}</th>
               <th className="p-3">{t("mb.minGap")}</th>
               <th className="p-3" />
@@ -98,6 +103,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
             {(mailboxes ?? []).map((m) => {
               const h = healthById.get(m.id);
               const band = (h?.band ?? "healthy") as Band;
+              const { transport, nextAction } = describeReplyTransport({ ...m, mailbox_servers: serversById.get(m.id) ?? null });
               const dayStart = localDayStart(now, m.timezone).getTime();
               const sentToday = (recent ?? []).filter((x) => x.sender_mailbox_id === m.id && new Date(x.sent_at).getTime() >= dayStart).length;
               return (
@@ -109,10 +115,18 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                 </td>
                 <td className="p-3">{m.provider}</td>
                 <td className="p-3">
-                  {tLabel(t, "st", m.status)}
+                  <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${m.status === "active" ? "bg-emerald-100 text-emerald-900" : m.status === "disconnected" ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-700"}`}>{tLabel(t, "st", m.status)}</span>
                   {m.last_error && <div className="text-xs text-red-600">{m.last_error}</div>}
                 </td>
-                <td className="p-3 text-slate-500">{m.provider === "resend" ? t("mb.na") : m.last_synced_at ? new Date(m.last_synced_at).toLocaleString() : t("mb.never")}</td>
+                <td className="p-3 text-slate-600">
+                  {transport === "none"
+                    ? t(nextAction === "configure_resend_inbound" ? "mb.resendInboundNeeded" : "mb.sendOnly")
+                    : transport === "resend_webhook"
+                      ? t("mb.resendReplyTest")
+                      : m.last_synced_at
+                        ? new Date(m.last_synced_at).toLocaleString()
+                        : t("mb.replySyncPending")}
+                </td>
                 <td className="p-3">{m.daily_limit}</td>
                 <td className="p-3">{m.min_gap_seconds}</td>
                 <td className="flex justify-end gap-2 p-3">

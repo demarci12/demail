@@ -16,6 +16,8 @@ Start the design port with the workspace shell. Warmbly's `web/src/components/la
 
 Next, use Warmbly's campaign and mailbox screens to carry through the pilot workflow in order. Connect a sender, import an audience, configure the sequence, review and approve launch, then inspect the inbox and results. Check each screen with the same workspace and campaign through the dashboard and MCP. Verify the navigation and forms at desktop and mobile widths, and exercise read-only and owner views.
 
+The mailbox screen follows the account-status hierarchy in Warmbly's `web/src/app/app/emails/page.tsx`. Demail separates sending status from reply readiness, keeps connection actions visible at narrow widths, and shows the same reply transport on the dashboard and through MCP. The operator should check a send-only Resend mailbox, an IMAP mailbox awaiting its first sync, and a mailbox that has synced.
+
 | Order | Work package | Warmbly source | Demail development and exit evidence |
 |---|---|---|---|
 | 0 | Deploy and diagnose | `internal/app/instancecheck`, `internal/jobs`, `internal/jobrun`, `internal/scheduler` | Confirm the Vercel production alias and exact SHA. Compare Demail's migration order with the linked Supabase project and check the deployed RPCs and cron heartbeats. Apply required migrations before promoting new callers. Confirm a known operator can pause sending and diagnose a stale job. Record a rollback target and schema compatibility. |

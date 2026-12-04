@@ -1,5 +1,5 @@
-import { mailEnv, oauthProviders, webhookEnv } from "@/lib/env";
-import { parseAddress } from "@/lib/mail/mime";
+import { mailEnv, oauthProviders } from "@/lib/env";
+import { describeReplyTransport } from "@/lib/mail/reply-transport";
 import { dbFail } from "./handler";
 import type { ScopedDb } from "./scope";
 
@@ -36,32 +36,18 @@ export async function readMailboxReadiness(db: ScopedDb, orgId: string) {
     reply_to: string | null;
     mailbox_servers: MailboxServers | MailboxServers[] | null;
   }[];
-  const isSmtp = connectedMailbox?.provider === "smtp";
-  const joined = connectedMailbox?.mailbox_servers;
-  const servers = Array.isArray(joined) ? joined[0] : joined;
-  const isResend = isSmtp && servers?.smtp_host === "smtp.resend.com";
-  const receivingAddress = process.env.RESEND_INBOUND_ADDRESS?.trim().toLowerCase();
-  const webhookConfigured = Boolean(isResend && receivingAddress &&
-    connectedMailbox.email.toLowerCase() === receivingAddress &&
-    parseAddress(connectedMailbox.reply_to || connectedMailbox.email).address.toLowerCase() === receivingAddress &&
-    process.env.RESEND_INBOUND_API_KEY?.trim() && webhookEnv().RESEND_WEBHOOK_SECRET);
-  const replyTransport = !connectedMailbox ? null : !isSmtp ? "provider_sync" : servers?.imap_host ? "imap"
-    : webhookConfigured ? "resend_webhook" : "none";
-  const replyAction = replyTransport === "none"
-    ? isResend ? "configure_resend_inbound" : "connect_imap"
-    : replyTransport === "resend_webhook" || connectedMailbox?.last_synced_at
-      ? "verify_reply_with_controlled_inbox" : "check_mailbox_sync";
+  const reply = connectedMailbox ? describeReplyTransport(connectedMailbox) : null;
   const connectedMailboxAvailable = Boolean(connectedMailbox);
   return {
     ...mailboxReadiness(Boolean(active.data?.length), Boolean(existing.data?.length)),
     workspace_id: orgId,
     active_connected_mailbox_available: connectedMailboxAvailable,
-    reply_sync_evidence: connectedMailbox ? {
+    reply_sync_evidence: connectedMailbox && reply ? {
       mailbox_id: connectedMailbox.id,
       provider: connectedMailbox.provider,
-      transport: replyTransport,
+      transport: reply.transport,
       last_successful_sync_at: connectedMailbox.last_synced_at,
-      next_action: replyAction,
+      next_action: reply.nextAction,
     } : null,
     connection_methods: methods,
     connection_handoff: connectedMailboxAvailable ? null : {

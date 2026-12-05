@@ -37,5 +37,7 @@ export async function setOrgCookie(id: string) {
 
 // Only same-site paths are accepted as a post-login destination.
 export function safeNext(value: FormDataEntryValue | string | null | undefined, fallback = "/app") {
-  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//") ? value : fallback;
+  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return fallback;
+  if ([...value].some((char) => char === "\\" || char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return fallback;
+  return value;
 }

@@ -21,6 +21,8 @@ The public landing page at commit `e985b6774` rendered locally in Chromium at 39
 
 Check the centered sign-in and signup forms at the same widths. Verify locale switching, password-manager field labels, inline notices, and the return to the requested workspace route after sign-in.
 
+Open a protected campaign or inbox URL while signed out. The sign-in form should retain the original local route and its filters. Use an account with workspace access to verify that signing in opens the requested page.
+
 The local Chromium check rendered sign-in at 390 pixels and signup at 1440 pixels without horizontal overflow. Both displayed the expected heading and password autocomplete hint. The sign-in form retained the requested campaign route. The check used placeholder Supabase configuration and did not submit either form.
 
 1. Use desktop and mobile widths in one disposable workspace. As owner, open mailbox setup, import a controlled CSV, open the campaign launch review, and inspect results and inbox. Keep the campaign in draft during this check. Compare the saved email preview and missing-field warnings against MCP for the same campaign.

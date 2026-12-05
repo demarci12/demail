@@ -31,6 +31,9 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
+    if (path !== "/app" || request.nextUrl.search) {
+      url.searchParams.set("next", path + request.nextUrl.search);
+    }
     return NextResponse.redirect(url);
   }
   // Own-read marker so webmail opens of sent mail in this browser are not counted; browsers that block third-party cookies send nothing.

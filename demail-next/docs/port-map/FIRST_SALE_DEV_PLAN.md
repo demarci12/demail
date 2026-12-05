@@ -16,6 +16,8 @@ Start the design port with the workspace shell. Warmbly's `web/src/components/la
 
 The collapsed mobile navigation shows the active destination. Escape closes the expanded menu and returns focus to its toggle. Verify both on a nested campaign or inbox route.
 
+The workspace provides a keyboard skip link before the navigation. Verify that activating it moves focus to the main dashboard content.
+
 The shared Demail page header adapts Warmbly's wrapping action group from `web/src/components/layout/Page.tsx`. Long titles and multiple actions can move onto separate lines at narrow widths. Verify this with a long campaign name and the review and pause actions.
 
 Next, use Warmbly's campaign and mailbox screens to carry through the pilot workflow in order. Connect a sender, import an audience, configure the sequence, review and approve launch, then inspect the inbox and results. Check each screen with the same workspace and campaign through the dashboard and MCP. Verify the navigation and forms at desktop and mobile widths, and exercise read-only and owner views.

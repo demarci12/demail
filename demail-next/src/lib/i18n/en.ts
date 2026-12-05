@@ -20,6 +20,7 @@ export const en = {
   "onb.err.create": "Could not create the workspace.",
   "nav.workspace": "Workspace",
   "nav.navigation": "Workspace navigation",
+  "nav.skipToContent": "Skip to workspace content",
   "nav.overview": "Overview",
   "nav.groupOutreach": "Outreach",
   "nav.groupAudience": "Audience",

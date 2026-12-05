@@ -21,6 +21,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "onb.err.create": "A munkaterületet nem sikerült létrehozni.",
   "nav.workspace": "Munkaterület",
   "nav.navigation": "Munkaterület navigációja",
+  "nav.skipToContent": "Ugrás a munkaterület tartalmára",
   "nav.overview": "Áttekintés",
   "nav.groupOutreach": "Kampánykezelés",
   "nav.groupAudience": "Közönség",

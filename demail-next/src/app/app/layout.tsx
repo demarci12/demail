@@ -87,6 +87,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-screen flex-col bg-white md:flex-row">
+      <a href="#workspace-content"
+        className="sr-only z-50 rounded-md bg-teal-900 px-4 py-2 text-sm font-medium text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
+        {t("nav.skipToContent")}
+      </a>
       <aside className="flex shrink-0 flex-col gap-4 border-b border-slate-200 bg-slate-50/80 px-4 py-4 md:sticky md:top-0 md:h-dvh md:w-60 md:overflow-y-auto md:border-r md:border-b-0 md:px-4 md:py-5">
         {brand ? (
           <Link
@@ -155,7 +159,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         )}
       </aside>
-      <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-9 lg:py-8">
+      <main id="workspace-content" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-9 lg:py-8">
         {!canWrite && gate === "ok" && <p className="mb-4 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800">{t("ro.banner")}</p>}
         {gate === "ok" ? children : <MfaPanel mode={gate} />}
       </main>

@@ -276,6 +276,8 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "sg.or": " vagy ",
   "cp.new": "Új kampány",
   "cp.none": "Még nincs kampány",
+  "cp.noneFiltered": "Nincs ilyen állapotú kampány",
+  "cp.loadError": "A kampányokat nem sikerült betölteni. Frissítsd az oldalt az újrapróbálkozáshoz.",
   "cp.first": "Hozza létre az első kampányt",
   "cp.noneText": "A kampány e-mailek sorozatát küldi a névjegyeinek a csatlakoztatott postafiókokból. Előbb csatlakoztasson egy postafiókot, és adjon hozzá névjegyeket.",
   "cp.create": "Kampány létrehozása",

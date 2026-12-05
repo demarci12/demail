@@ -275,6 +275,8 @@ export const en = {
   "sg.or": " or ",
   "cp.new": "New campaign",
   "cp.none": "No campaigns yet",
+  "cp.noneFiltered": "No campaigns with this status",
+  "cp.loadError": "Campaigns could not be loaded. Refresh to try again.",
   "cp.first": "Create your first campaign",
   "cp.noneText": "A campaign sends a sequence of emails to your contacts from your connected mailboxes. Connect a mailbox and add contacts first.",
   "cp.create": "Create campaign",

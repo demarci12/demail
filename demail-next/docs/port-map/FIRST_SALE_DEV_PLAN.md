@@ -28,6 +28,8 @@ The Contacts list keeps selection, contact identity, subscription and verificati
 
 The campaign review uses Warmbly's `web/src/components/app/campaigns/review/CampaignReviewView.tsx` as the reference for keeping checks visible when the operator approves launch. Demail places the launch decision alongside sender, merge field, and audience findings on wider screens. A read-only session can inspect the findings and a failed check load requires a refresh before approval.
 
+The campaign list follows the status cues and filtering in Warmbly's `web/src/app/app/campaigns/page.tsx`. Demail keeps campaign names readable next to their status and distinguishes an empty filter from a load failure. Verify the list with long names and owner and viewer sessions.
+
 The conversation view draws on Warmbly's `web/src/app/app/unibox/page.tsx` and `web/src/lib/uniboxLayout.ts`. On wide screens a conversation rail stays beside the selected thread. Narrow screens use one pane and provide a link back to the current inbox or archive. Unibox mutations require workspace write access.
 
 The Demail inbox follows Warmbly's date-and-ID ordering from `GetIncoming` in `internal/repository/pg_unibox.go`. The Older link retains workspace filters and includes a tie-breaker so threads with the same timestamp remain reachable across pages. Verify with a fixture spanning a page boundary. MCP `list_campaign_reply_threads` shares that ordering and requires `campaigns:read`. It returns workspace-scoped inbox thread metadata without subjects, snippets or message bodies. Verify a controlled reply against the matching inbox thread and repeat with a key from a different workspace.

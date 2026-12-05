@@ -27,7 +27,7 @@ export default async function UniboxPage({ searchParams }: { searchParams: Promi
   const status = sp.status === "archived" ? "archived" : sp.status === "open" || !campaignId ? "open" : "all";
   const { data: boxes } = await supabase.from("mailboxes").select("id, email, provider, status").eq("organization_id", org.id).order("email");
   const mailboxes = boxes ?? [];
-  const oauth = mailboxes.filter((m) => m.provider !== "resend");
+  const inboxMailboxes = mailboxes.filter((m) => m.provider !== "resend");
   const before = sp.before && !Number.isNaN(Date.parse(sp.before)) ? sp.before : null;
   let cursor: ReturnType<typeof decodeCursor> | null = null;
   if (sp.cursor) {
@@ -49,7 +49,7 @@ export default async function UniboxPage({ searchParams }: { searchParams: Promi
   } else if (before) {
     q = q.lt("last_message_at", before);
   }
-  const { data } = await q;
+  const { data, error: threadsError } = await q;
   const rows = data ?? [];
   const threads = rows.slice(0, PAGE);
   const contactIds = [...new Set(threads.map((t) => t.contact_id).filter((v): v is string => !!v))];
@@ -105,7 +105,7 @@ export default async function UniboxPage({ searchParams }: { searchParams: Promi
         </Select>
         <Select name="mailbox" defaultValue={sp.mailbox ?? ""} className="w-56" aria-label={tr("cm.mailbox")}>
           <option value="">{tr("ub.allMailboxes")}</option>
-          {oauth.map((m) => (
+          {inboxMailboxes.map((m) => (
             <option key={m.id} value={m.id}>
               {m.email}
             </option>
@@ -126,7 +126,7 @@ export default async function UniboxPage({ searchParams }: { searchParams: Promi
           {tr("contacts.filter")}
         </Button>
       </form>
-      <Card className="p-0">
+      {threadsError ? <Alert>{tr("ub.loadError")}</Alert> : <Card className="p-0">
         <ul>
           {threads.map((t) => {
             const c = t.contact_id ? contacts.get(t.contact_id) : undefined;
@@ -153,9 +153,9 @@ export default async function UniboxPage({ searchParams }: { searchParams: Promi
           })}
           {threads.length === 0 && (
             <li className="p-4 text-sm text-slate-500">
-              {campaignId ? tr("ub.noCampaignReplies") : oauth.length === 0 ? (
+              {campaignId ? tr("ub.noCampaignReplies") : inboxMailboxes.length === 0 ? (
                 <>
-                  {tr("ub.noMailbox")} <Link href="/app/mailboxes" className="underline">{tr("ub.connectOne")}</Link> {tr("ub.toRead")}
+                  {tr("ub.noMailbox")} <Link href="/app/mailboxes" className="underline">{tr("ub.connectOne")}</Link>
                 </>
               ) : (
                 tr("ub.empty")
@@ -163,7 +163,7 @@ export default async function UniboxPage({ searchParams }: { searchParams: Promi
             </li>
           )}
         </ul>
-      </Card>
+      </Card>}
       {rows.length > PAGE && (
         <Link href={`/app/unibox?${nextParams.toString()}`} className="self-start text-sm text-sky-700 underline">
           {tr("ub.older")}

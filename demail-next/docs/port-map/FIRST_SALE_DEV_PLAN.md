@@ -32,6 +32,8 @@ The campaign list follows the status cues and filtering in Warmbly's `web/src/ap
 
 The conversation view draws on Warmbly's `web/src/app/app/unibox/page.tsx` and `web/src/lib/uniboxLayout.ts`. On wide screens a conversation rail stays beside the selected thread. Narrow screens use one pane and provide a link back to the current inbox or archive. Unibox mutations require workspace write access.
 
+The inbox distinguishes a failed conversation read from an empty list. The no-mailbox prompt opens Mailboxes for any supported connection method.
+
 The Demail inbox follows Warmbly's date-and-ID ordering from `GetIncoming` in `internal/repository/pg_unibox.go`. The Older link retains workspace filters and includes a tie-breaker so threads with the same timestamp remain reachable across pages. Verify with a fixture spanning a page boundary. MCP `list_campaign_reply_threads` shares that ordering and requires `campaigns:read`. It returns workspace-scoped inbox thread metadata without subjects, snippets or message bodies. Verify a controlled reply against the matching inbox thread and repeat with a key from a different workspace.
 
 The campaign results panel follows the metric hierarchy in Warmbly's `web/src/app/app/analytics/page.tsx`. Demail shows lifetime sends and engagement above the step and mailbox breakdowns, with denominators beside open and click rates. Data errors have explicit states. The campaign screen sends the operator through the approval review before starting a draft or resuming a paused campaign.

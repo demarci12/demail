@@ -23,6 +23,18 @@ export interface PlaceProvider {
 export const MAX_RESULTS = 100;
 export const MAX_RADIUS_M = 25000;
 
+export const LEAD_CATEGORY_OPTIONS = [
+  ["shops", "Shops"],
+  ["shop=bakery", "Bakeries"],
+  ["restaurants", "Restaurants and cafés"],
+  ["offices", "Offices"],
+  ["craft", "Trades and crafts"],
+  ["healthcare", "Healthcare"],
+  ["hotels", "Hotels and accommodation"],
+  ["beauty", "Beauty and hair salons"],
+  ["automotive", "Automotive"],
+] as const;
+
 export function isWithinSearchRadius(query: PlaceQuery, place: Place): boolean {
   const { latitude, longitude } = place;
   if (latitude === null || longitude === null || !(Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180)) return false;
@@ -50,7 +62,7 @@ const FILTER = /^[a-z_:]{1,40}(=[a-z0-9_:;-]{1,60})?$/;
 // A category is a preset name or one custom "key" or "key=value" filter; anything else is refused.
 export function categoryFilters(category: string): string[] | null {
   const c = category.trim().toLowerCase();
-  if (CATEGORY_PRESETS[c]) return CATEGORY_PRESETS[c];
+  if (Object.hasOwn(CATEGORY_PRESETS, c)) return CATEGORY_PRESETS[c];
   return FILTER.test(c) ? [c] : null;
 }
 

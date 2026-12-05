@@ -66,7 +66,7 @@
 
 The [full component scope](WARMBLY_COMPONENT_SCOPE.md) records the rest of the takeover requirements.
 
-For WB-029, MCP clients with `leads:read` can call `lead_provider_readiness` to see the workspace's stored search limits, provider configuration, cost confirmation requirements and setup path. The read does not probe providers or run a search. Verify discovery, scope denial and limits using two workspaces before counting the MCP path as deployed evidence.
+For WB-029, MCP clients with `leads:read` can call `lead_provider_readiness` to see the workspace's stored search limits, provider configuration, cost confirmation requirements and setup path. Following Warmbly's category selection in `web/src/app/app/leads/page.tsx`, the tool shares Demail's dashboard category options and reports each provider's custom category format and the supported radius. The read does not probe providers or run a search. Verify discovery, scope denial and limits using two workspaces before counting the MCP path as deployed evidence.
 
 ## Next implementation dependency
 

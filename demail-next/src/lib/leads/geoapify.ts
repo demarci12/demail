@@ -13,7 +13,8 @@ const categories: Record<string, string> = {
 };
 
 export function geoapifyCategories(category: string): string | undefined {
-  return categories[category.trim().toLowerCase()];
+  const key = category.trim().toLowerCase();
+  return Object.hasOwn(categories, key) ? categories[key] : undefined;
 }
 
 function text(value: unknown, limit: number): string | null {

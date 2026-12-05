@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { api, dbFail, ok } from "@/lib/api/handler";
 import { leadProviders } from "@/lib/leads/providers";
+import { LEAD_CATEGORY_OPTIONS, MAX_RADIUS_M } from "@/lib/leads/places";
 import { transition } from "@/lib/api/campaign-state";
 import { createContact, exportContactsCsv, getContact, listContacts, updateContact } from "@/lib/api/contacts";
 import { stepSchema } from "@/lib/campaign-step-fields";
@@ -369,6 +370,9 @@ const handle = api(null, async ({ body, db, orgId, keyId, scopes, runWrite, requ
           result = {
             basis: "stored_configuration",
             providers: leadProviders(settings?.google_enabled ?? false),
+            categories: LEAD_CATEGORY_OPTIONS.map(([id, label]) => ({ id, label })),
+            custom_category_formats: { overpass: "osm_tag", geoapify: null, google: "business_description" },
+            radius_m: { min: 100, max: MAX_RADIUS_M },
             daily_search_limit: settings?.daily_search_limit ?? 30,
             google_daily_limit: settings?.google_daily_limit ?? 20,
             setup_path: "/app/leads",

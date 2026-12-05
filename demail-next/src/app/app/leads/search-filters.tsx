@@ -2,19 +2,7 @@
 
 import { useState } from "react";
 import { Field, Input, Select } from "@/components/ui/input";
-import { GOOGLE_COST_CENTS } from "@/lib/leads/places";
-
-const categories = [
-  ["shops", "Shops"],
-  ["shop=bakery", "Bakeries"],
-  ["restaurants", "Restaurants and cafés"],
-  ["offices", "Offices"],
-  ["craft", "Trades and crafts"],
-  ["healthcare", "Healthcare"],
-  ["hotels", "Hotels and accommodation"],
-  ["beauty", "Beauty and hair salons"],
-  ["automotive", "Automotive"],
-] as const;
+import { GOOGLE_COST_CENTS, LEAD_CATEGORY_OPTIONS } from "@/lib/leads/places";
 
 export function SearchFilters({ initialCategory, initialProvider, geoapifyEnabled, googleEnabled }: {
   initialCategory: string;
@@ -22,7 +10,7 @@ export function SearchFilters({ initialCategory, initialProvider, geoapifyEnable
   geoapifyEnabled: boolean;
   googleEnabled: boolean;
 }) {
-  const hasPreset = categories.some(([value]) => value === initialCategory);
+  const hasPreset = LEAD_CATEGORY_OPTIONS.some(([value]) => value === initialCategory);
   const [category, setCategory] = useState(hasPreset ? initialCategory : "custom");
   const [provider, setProvider] = useState(() => {
     if (initialProvider === "google" && googleEnabled) return "google";
@@ -39,7 +27,7 @@ export function SearchFilters({ initialCategory, initialProvider, geoapifyEnable
           setCategory(value);
           if (value === "custom" && provider === "geoapify") setProvider("overpass");
         }}>
-          {categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          {LEAD_CATEGORY_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           <option value="custom">Other category</option>
         </Select>
       </Field>

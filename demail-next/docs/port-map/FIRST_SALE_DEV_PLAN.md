@@ -50,6 +50,8 @@ The workspace overview carries over the current-step emphasis from Warmbly's `we
 
 The setup action and accessible progress indicator appear before activity totals. This keeps first-run setup above the fold on smaller screens and gives keyboard users the same reading order.
 
+Members who can edit campaigns see an owner or admin handoff for mailbox connection, with a link to inspect existing mailboxes. Verify the setup card as a member and as an owner.
+
 The saved-step preview follows Warmbly's `PreviewCampaignTemplate` in `internal/api/handler/campaign.go`. Demail's dashboard and `preview_campaign_email` share the merge preview. MCP uses a synthetic contact by default and requires `contacts:read` to use a real contact. It returns plain text and any missing fields without sending.
 
 MCP launch review also reports aggregate personalization warnings for each affected email step and active variant. It shares required-field parsing and the audience check with the dashboard. The report contains counts only. The operator can inspect the individual contact issues in the dashboard before approving launch.

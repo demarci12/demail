@@ -57,6 +57,7 @@ export const en = {
   "nav.powered": "Powered by Demail",
   "home.mailbox.title": "Connect a mailbox",
   "home.mailbox.text": "Connect your Google, Microsoft or SMTP sender for campaigns.",
+  "home.mailbox.memberText": "Ask a workspace owner or admin to connect a sender for campaigns.",
   "home.mailbox.cta": "Connect a mailbox",
   "home.contacts.title": "Add contacts",
   "home.contacts.text": "Import a CSV or add people one by one.",

@@ -58,6 +58,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "nav.powered": "Működteti: Demail",
   "home.mailbox.title": "Postafiók csatlakoztatása",
   "home.mailbox.text": "Kapcsolja össze Google-, Microsoft- vagy SMTP-feladóját a kampányaihoz.",
+  "home.mailbox.memberText": "Kérje meg a munkaterület tulajdonosát vagy egy adminisztrátort, hogy csatlakoztasson egy feladót a kampányokhoz.",
   "home.mailbox.cta": "Postafiók csatlakoztatása",
   "home.contacts.title": "Kapcsolatok hozzáadása",
   "home.contacts.text": "Importáljon CSV-fájlt, vagy vegye fel a címzetteket egyenként.",

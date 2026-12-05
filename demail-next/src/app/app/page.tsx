@@ -27,7 +27,14 @@ export default async function WorkspaceHome() {
     .every(({ job, everySeconds }) => jobState(beat.data?.find((row) => row.job === job), everySeconds) === "ok");
 
   const steps: Step[] = [
-    { key: "mailbox", title: t("home.mailbox.title"), text: t("home.mailbox.text"), href: "/app/mailboxes", cta: t("home.mailbox.cta"), done: (mailboxes.count ?? 0) > 0 },
+    {
+      key: "mailbox",
+      title: t("home.mailbox.title"),
+      text: t(canManage ? "home.mailbox.text" : "home.mailbox.memberText"),
+      href: "/app/mailboxes",
+      cta: t(canManage ? "home.mailbox.cta" : "nav.mailboxes"),
+      done: (mailboxes.count ?? 0) > 0,
+    },
     { key: "contacts", title: t("home.contacts.title"), text: t("home.contacts.text"), href: "/app/contacts/import", cta: t("home.contacts.cta"), done: (contacts.count ?? 0) > 0 },
     { key: "campaign", title: t("home.campaign.title"), text: t("home.campaign.text"), href: "/app/campaigns/new", cta: t("home.campaign.cta"), done: (campaigns.count ?? 0) > 0 },
     ...(canManage

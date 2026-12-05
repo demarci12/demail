@@ -16,6 +16,8 @@ Start the design port with the workspace shell. Warmbly's `web/src/components/la
 
 The collapsed mobile navigation shows the active destination. Escape closes the expanded menu and returns focus to its toggle. Verify both on a nested campaign or inbox route.
 
+The shared Demail page header adapts Warmbly's wrapping action group from `web/src/components/layout/Page.tsx`. Long titles and multiple actions can move onto separate lines at narrow widths. Verify this with a long campaign name and the review and pause actions.
+
 Next, use Warmbly's campaign and mailbox screens to carry through the pilot workflow in order. Connect a sender, import an audience, configure the sequence, review and approve launch, then inspect the inbox and results. Check each screen with the same workspace and campaign through the dashboard and MCP. Verify the navigation and forms at desktop and mobile widths, and exercise read-only and owner views.
 
 The mailbox screen follows the account-status hierarchy in Warmbly's `web/src/app/app/emails/page.tsx`. Demail separates sending status from reply readiness, keeps connection actions visible at narrow widths, and shows the same reply transport on the dashboard and through MCP. The operator should check a send-only Resend mailbox, an IMAP mailbox awaiting its first sync, and a mailbox that has synced.

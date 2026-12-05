@@ -4,10 +4,10 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 }
 export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex items-center justify-between gap-3">
-      <h1 className="text-xl font-semibold">{title}</h1>
-      <div className="flex items-center gap-2">{actions}</div>
-    </div>
+    <header className="mb-6 flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <h1 className="min-w-0 max-w-full text-xl font-semibold tracking-tight [overflow-wrap:anywhere]">{title}</h1>
+      {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>}
+    </header>
   );
 }
 export function Alert({ children, tone = "error" }: { children: ReactNode; tone?: "error" | "info" }) {

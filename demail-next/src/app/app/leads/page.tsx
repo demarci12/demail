@@ -55,10 +55,15 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       <PageHeader title="Lead finder" />
       {sp.error && <Alert>{sp.error}</Alert>}
       {sp.msg && <Alert tone="info">{sp.msg}</Alert>}
+      <nav aria-label="Lead finder sections" className="flex flex-wrap gap-2 text-sm lg:hidden">
+        <a href="#lead-search" className="rounded-md border border-slate-300 px-3 py-1.5">Search controls</a>
+        <a href="#lead-map" className="rounded-md border border-slate-300 px-3 py-1.5">Map</a>
+        {current && <a href="#lead-results" className="rounded-md border border-slate-300 px-3 py-1.5">Results</a>}
+      </nav>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
         <aside aria-label="Search controls and history" className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1">
           <Card>
-            <form id="lead-search" action={searchLeads} className="flex flex-col gap-3">
+            <form id="lead-search" action={searchLeads} className="flex scroll-mt-4 flex-col gap-3" tabIndex={-1}>
               <Field label="Place or lat,lng">
                 <Input name="place" required minLength={2} maxLength={200} placeholder="Szeged, or 46.25,20.15" defaultValue={current?.place ?? ""} />
               </Field>
@@ -84,7 +89,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
               <ul className="flex flex-col gap-1 text-sm">
                 {list.map((s) => (
                   <li key={s.id}>
-                    <Link href={`/app/leads?s=${s.id}`} className={`block rounded px-2 py-1 hover:bg-slate-100 ${s.id === sel ? "bg-slate-100 font-medium" : ""}`}>
+                    <Link href={`/app/leads?s=${s.id}#lead-map`} aria-current={s.id === sel ? "true" : undefined}
+                      className={`block rounded px-2 py-1 hover:bg-slate-100 ${s.id === sel ? "bg-slate-100 font-medium" : ""}`}>
                       {s.saved && s.name ? `★ ${s.name}` : `${s.place}, ${s.category}`}
                       <span className="ml-1 text-xs text-slate-500">{s.result_count} places</span>
                     </Link>
@@ -124,7 +130,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
           <Card className="overflow-hidden p-0">
             <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-4 py-3">
-              <h2 className="font-semibold">{current?.place ?? "Search map"}</h2>
+              <h2 id="lead-map" tabIndex={-1} className="scroll-mt-4 font-semibold">{current?.place ?? "Search map"}</h2>
               {current && <span className="text-sm text-slate-600">{current.radius_m / 1000} km radius · {pins.length} on map</span>}
             </div>
             <LeadMap pins={pins} center={current ? [current.latitude, current.longitude] : [47.16, 19.5]}
@@ -137,6 +143,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           ) : (
             <>
               <Card className="flex flex-col gap-3">
+                <h2 id="lead-results" tabIndex={-1} className="scroll-mt-4 font-semibold">Search results</h2>
                 <form className="flex flex-wrap items-end gap-2">
                   <input type="hidden" name="s" value={current.id} />
                   <Field label="Min score">

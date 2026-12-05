@@ -105,12 +105,19 @@ export function LeadMap({ pins, center, radiusM, searchFormId, savedPlace }: {
   }, [pins, center, radiusM, searchFormId, savedPlace]);
   return (
     <>
-      <div ref={ref} className="h-72 w-full bg-slate-100 lg:h-[28rem]" role="region" aria-label="Lead search map" />
-      {searchFormId && (
+      <div className="relative isolate">
+        <div ref={ref} className="h-72 w-full bg-slate-100 lg:h-[28rem]" role="region" aria-label="Lead search map" />
+        {mapStatus !== "ready" && (
+          <div role="status" className="pointer-events-none absolute inset-0 grid place-items-center px-4 text-center text-sm text-slate-600">
+            {mapStatus === "loading" ? "Loading map…" : "Map unavailable. You can still use the search form and results."}
+          </div>
+        )}
+      </div>
+      {searchFormId && mapStatus === "ready" && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-4 py-2 text-sm">
-          <span className="text-slate-600">{mapStatus === "unavailable" ? "Map unavailable. Enter a place in the search form." : "Pan the map to choose a search center."}</span>
-          <button type="button" disabled={mapStatus !== "ready"} onClick={() => pickCenter.current?.()}
-            className="rounded-md border border-slate-300 px-3 py-1.5 font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50">
+          <span className="text-slate-600">Pan the map to choose a search center.</span>
+          <button type="button" onClick={() => pickCenter.current?.()}
+            className="rounded-md border border-slate-300 px-3 py-1.5 font-medium text-slate-800 hover:bg-slate-50">
             Use map center
           </button>
         </div>

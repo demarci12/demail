@@ -26,6 +26,8 @@ The audience import screen follows the upload, mapping, review, and results orde
 
 The Contacts list keeps selection, contact identity, subscription and verification visible on narrow screens. Verify long addresses, select-all behavior, and pagination after importing the controlled CSV.
 
+The CSV wizard keeps column labels readable on phones, moves focus to the current step heading, and links the results directly to Contacts. Verify keyboard focus and the results link with the same controlled CSV.
+
 The campaign review uses Warmbly's `web/src/components/app/campaigns/review/CampaignReviewView.tsx` as the reference for keeping checks visible when the operator approves launch. Demail places the launch decision alongside sender, merge field, and audience findings on wider screens. A read-only session can inspect the findings and a failed check load requires a refresh before approval.
 
 The campaign list follows the status cues and filtering in Warmbly's `web/src/app/app/campaigns/page.tsx`. Demail keeps campaign names readable next to their status and distinguishes an empty filter from a load failure. Verify the list with long names and owner and viewer sessions.

@@ -66,6 +66,8 @@
 
 The [full component scope](WARMBLY_COMPONENT_SCOPE.md) records the rest of the takeover requirements.
 
+The WB-029 lead finder layout takes its cues from Warmbly's map workspace in `web/src/app/app/leads/page.tsx`. Demail gives the map the main desktop column, groups search settings and history alongside it, and draws the radius of a saved search around its original center. Before submitting, users can set the center from the map or enter coordinates and preview the radius. Place names still resolve on submission. Signed-in checks at desktop and mobile widths remain open.
+
 The WB-029 readiness operation is also available as `GET /api/v1/leads/readiness`. REST and MCP both require `leads:read` and return the same workspace configuration.
 
 Google Places readiness reports `enabled` separately from `configured`. Configuration requires the workspace toggle and a stored key the server can decrypt through the same reader used by search. Neither the key nor its hint is returned. A live provider request is still required to establish that Google accepts the key.

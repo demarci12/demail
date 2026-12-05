@@ -55,10 +55,10 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       <PageHeader title="Lead finder" />
       {sp.error && <Alert>{sp.error}</Alert>}
       {sp.msg && <Alert tone="info">{sp.msg}</Alert>}
-      <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
-        <div className="flex flex-col gap-4">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
+        <aside aria-label="Search controls and history" className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1">
           <Card>
-            <form action={searchLeads} className="flex flex-col gap-3">
+            <form id="lead-search" action={searchLeads} className="flex flex-col gap-3">
               <Field label="Place or lat,lng">
                 <Input name="place" required minLength={2} maxLength={200} placeholder="Szeged, or 46.25,20.15" defaultValue={current?.place ?? ""} />
               </Field>
@@ -95,38 +95,47 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
           </Card>
           {canManage && (
             <Card>
-              <form action={saveLeadSettings} className="flex flex-col gap-2 text-sm">
-                <h2 className="text-sm font-medium">Caps and Google Places</h2>
-                <Field label="Searches per day">
-                  <Input name="daily_search_limit" type="number" min="1" max="1000" defaultValue={cfg.daily_search_limit} />
-                </Field>
-                <Field label="Websites read per day">
-                  <Input name="daily_site_limit" type="number" min="1" max="5000" defaultValue={cfg.daily_site_limit} />
-                </Field>
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" name="google_enabled" defaultChecked={cfg.google_enabled} /> Allow Google Places (off by default)
-                </label>
-                <Field label="Google searches per day">
-                  <Input name="google_daily_limit" type="number" min="1" max="500" defaultValue={cfg.google_daily_limit} />
-                </Field>
-                <Field label="Google Places API key (stored sealed, leave empty to keep)">
-                  <Input name="google_key" type="password" autoComplete="off" maxLength={500} />
-                </Field>
-                <Button type="submit" variant="secondary">
-                  Save settings
-                </Button>
-              </form>
+              <details>
+                <summary className="cursor-pointer text-sm font-medium">Caps and Google Places</summary>
+                <form action={saveLeadSettings} className="mt-3 flex flex-col gap-2 text-sm">
+                  <Field label="Searches per day">
+                    <Input name="daily_search_limit" type="number" min="1" max="1000" defaultValue={cfg.daily_search_limit} />
+                  </Field>
+                  <Field label="Websites read per day">
+                    <Input name="daily_site_limit" type="number" min="1" max="5000" defaultValue={cfg.daily_site_limit} />
+                  </Field>
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" name="google_enabled" defaultChecked={cfg.google_enabled} /> Allow Google Places (off by default)
+                  </label>
+                  <Field label="Google searches per day">
+                    <Input name="google_daily_limit" type="number" min="1" max="500" defaultValue={cfg.google_daily_limit} />
+                  </Field>
+                  <Field label="Google Places API key (stored sealed, leave empty to keep)">
+                    <Input name="google_key" type="password" autoComplete="off" maxLength={500} />
+                  </Field>
+                  <Button type="submit" variant="secondary">
+                    Save settings
+                  </Button>
+                </form>
+              </details>
             </Card>
           )}
-        </div>
-        <div className="flex flex-col gap-4">
+        </aside>
+        <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
+          <Card className="overflow-hidden p-0">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-4 py-3">
+              <h2 className="font-semibold">{current?.place ?? "Search map"}</h2>
+              {current && <span className="text-sm text-slate-600">{current.radius_m / 1000} km radius · {pins.length} on map</span>}
+            </div>
+            <LeadMap pins={pins} center={current ? [current.latitude, current.longitude] : [47.16, 19.5]}
+              radiusM={current?.radius_m} searchFormId={canWrite ? "lead-search" : undefined} savedPlace={current?.place} />
+          </Card>
           {!current ? (
             <Card>
               <EmptyState title="Find local businesses">Search a place and a category. Websites are read only when you click Read websites, and only up to your daily cap.</EmptyState>
             </Card>
           ) : (
             <>
-              <LeadMap pins={pins} center={[current.latitude, current.longitude]} />
               <Card className="flex flex-col gap-3">
                 <form className="flex flex-wrap items-end gap-2">
                   <input type="hidden" name="s" value={current.id} />

@@ -23,6 +23,14 @@ export interface PlaceProvider {
 export const MAX_RESULTS = 100;
 export const MAX_RADIUS_M = 25000;
 
+export function parseSearchCoordinates(place: string): [number, number] | null {
+  const match = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(place);
+  if (!match) return null;
+  const latitude = Number(match[1]);
+  const longitude = Number(match[2]);
+  return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? [latitude, longitude] : null;
+}
+
 export const LEAD_CATEGORY_OPTIONS = [
   ["shops", "Shops"],
   ["shop=bakery", "Bakeries"],

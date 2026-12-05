@@ -20,6 +20,8 @@ The mailbox screen follows the account-status hierarchy in Warmbly's `web/src/ap
 
 The shared reply-transport check now distinguishes a Resend operator setup issue from a mailbox or reply-to address mismatch. The Mailboxes page displays the corresponding instruction and `mailbox_readiness` exposes the same issue under `reply_sync_evidence.resend_setup_issue` when applicable. Run readiness again after correcting the configuration, then verify receipt of a controlled reply.
 
+On narrow screens the Mailboxes page stacks sender identity, sending and reply status, limits, and authorized actions. Wider screens keep the comparison table. Verify both layouts with a long address and each reply transport.
+
 The audience import screen follows the upload, mapping, review, and results order in Warmbly's `web/src/components/app/contacts/ImportWizard.tsx`. Demail previews a small sample and reports duplicate and syntax-invalid entries before writing. Workspace suppression is checked during the import. Verify the preview and final counts with the same CSV used in the MCP acceptance case.
 
 The campaign review uses Warmbly's `web/src/components/app/campaigns/review/CampaignReviewView.tsx` as the reference for keeping checks visible when the operator approves launch. Demail places the launch decision alongside sender, merge field, and audience findings on wider screens. A read-only session can inspect the findings and a failed check load requires a refresh before approval.

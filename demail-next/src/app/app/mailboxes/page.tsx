@@ -87,9 +87,9 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
         </div>
       )}
       <Card className="overflow-x-auto p-0">
-        <table className="w-full min-w-[46rem] text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-600">
-            <tr>
+        <table role="table" className="block w-full text-sm lg:table">
+          <thead className="sr-only border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-600 lg:not-sr-only lg:table-header-group">
+            <tr role="row">
               <th className="p-3">{t("mb.sender")}</th>
               <th className="p-3">{t("mb.provider")}</th>
               <th className="p-3">{t("ub.status")}</th>
@@ -99,7 +99,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
               <th className="p-3" />
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup" className="block lg:table-row-group">
             {(mailboxes ?? []).map((m) => {
               const h = healthById.get(m.id);
               const band = (h?.band ?? "healthy") as Band;
@@ -108,17 +108,18 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
               const sentToday = (recent ?? []).filter((x) => x.sender_mailbox_id === m.id && new Date(x.sent_at).getTime() >= dayStart).length;
               return (
               <Fragment key={m.id}>
-              <tr className={m.provider === "resend" ? "border-b border-slate-100 last:border-0" : "border-slate-100"}>
-                <td className="p-3">
+              <tr role="row" className={`grid grid-cols-2 gap-x-3 px-3 py-2 lg:table-row lg:p-0 ${m.provider === "resend" ? "border-b border-slate-100 last:border-0" : "border-slate-100"}`}>
+                <td role="cell" className="col-span-2 break-all py-1 font-medium lg:p-3">
                   {m.from_name ? `${m.from_name} ` : ""}
                   <span className="text-slate-500">{m.email}</span>
                 </td>
-                <td className="p-3">{m.provider}</td>
-                <td className="p-3">
+                <td role="cell" className="py-1 lg:p-3">{m.provider}</td>
+                <td role="cell" className="py-1 lg:p-3">
                   <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${m.status === "active" ? "bg-emerald-100 text-emerald-900" : m.status === "disconnected" ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-700"}`}>{tLabel(t, "st", m.status)}</span>
                   {m.last_error && <div className="text-xs text-red-600">{m.last_error}</div>}
                 </td>
-                <td className="p-3 text-slate-600">
+                <td role="cell" className="col-span-2 py-1 text-slate-600 lg:p-3">
+                  <span className="mr-2 font-medium lg:hidden">{t("mb.replyStatus")}</span>
                   {transport === "none"
                     ? t(resendSetupIssue === "mailbox_address_mismatch" ? "mb.resendInboundMismatch"
                       : resendSetupIssue ? "mb.resendInboundNeeded" : "mb.sendOnly")
@@ -128,11 +129,11 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                         ? new Date(m.last_synced_at).toLocaleString()
                         : t("mb.replySyncPending")}
                 </td>
-                <td className="p-3">{m.daily_limit}</td>
-                <td className="p-3">{m.min_gap_seconds}</td>
-                <td className="flex justify-end gap-2 p-3">
+                <td role="cell" className="py-1 lg:p-3"><span className="mr-2 text-slate-600 lg:hidden">{t("mb.dailyLimit")}</span>{m.daily_limit}</td>
+                <td role="cell" className="py-1 lg:p-3"><span className="mr-2 text-slate-600 lg:hidden">{t("mb.minGap")}</span>{m.min_gap_seconds}</td>
+                <td role="cell" className="col-span-2 py-1 lg:p-3">
                   {canManage && (
-                    <>
+                    <div className="flex flex-wrap gap-2 lg:justify-end">
                       {m.provider !== "resend" && m.status === "disconnected" ? (
                         <Link href={`/app/mailboxes/connect/${m.provider}`} prefetch={false} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm">
                           {t("mb.reconnect")}
@@ -149,13 +150,13 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                           {t("fm.remove")}
                         </Button>
                       </form>
-                    </>
+                    </div>
                   )}
                 </td>
               </tr>
               {(m.provider === "google" || m.provider === "microsoft") && (
-                <tr className="border-b border-slate-100 last:border-0">
-                  <td colSpan={7} className="flex flex-col gap-2 px-3 pb-3 text-xs text-slate-600">
+                <tr role="row" className="block border-b border-slate-100 last:border-0 lg:table-row">
+                  <td role="cell" colSpan={7} className="block space-y-2 px-3 pb-3 text-xs text-slate-600 lg:table-cell">
                     <div className="flex flex-wrap items-center gap-3">
                       <span className={`rounded-full px-2 py-0.5 font-medium ${BAND_STYLE[band]}`}>{tLabel(t, "hb", band)}</span>
                       <span>{m.warmup_enabled ? t("mb.warmupOn") : t("mb.warmupOff")}</span>
@@ -212,8 +213,8 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                   </td>
                 </tr>
               )}
-              <tr className="border-b border-slate-100 last:border-0">
-                <td colSpan={7} className="flex flex-col gap-2 px-3 pb-3 text-xs text-slate-600">
+              <tr role="row" className="block border-b border-slate-100 last:border-0 lg:table-row">
+                <td role="cell" colSpan={7} className="block space-y-2 px-3 pb-3 text-xs text-slate-600 lg:table-cell">
                   <div>
                     {m.ramp_enabled ? t("mb.rampOn", { now: rampLimit({ enabled: true, start: m.ramp_start, step: m.ramp_step, startedAt: m.ramp_started_at }, coldCeilings.get(m.id) ?? m.daily_limit, now), max: m.daily_limit }) : t("mb.rampOff")}
                   </div>

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { api, ok } from "@/lib/api/handler";
+import { api, dbFail, ok } from "@/lib/api/handler";
+import { leadProviders } from "@/lib/leads/providers";
 import { transition } from "@/lib/api/campaign-state";
 import { createContact, exportContactsCsv, getContact, listContacts, updateContact } from "@/lib/api/contacts";
 import { stepSchema } from "@/lib/campaign-step-fields";
@@ -64,6 +65,7 @@ const senderArgs = idArgs.extend({ limit: z.number().int().min(1).max(MAX_LIMIT)
 const appendStepArgs = idArgs.extend({ idempotency_key: idempotencyKey, type: z.enum(["email", "wait"]), step: stepSchema });
 const call = z.discriminatedUnion("name", [
   z.object({ name: z.literal("mailbox_readiness"), arguments: readinessArgs.optional() }),
+  z.object({ name: z.literal("lead_provider_readiness"), arguments: readinessArgs.optional() }),
   z.object({ name: z.literal("list_mailboxes"), arguments: listArgs.optional() }),
   z.object({ name: z.literal("list_campaigns"), arguments: listArgs.optional() }),
   z.object({ name: z.literal("get_campaign_outcomes"), arguments: outcomesArgs }),
@@ -97,6 +99,7 @@ const call = z.discriminatedUnion("name", [
 ]);
 const toolScopes: Record<z.infer<typeof call>["name"], Scope> = {
   mailbox_readiness: "mailboxes:read",
+  lead_provider_readiness: "leads:read",
   list_mailboxes: "mailboxes:read",
   list_campaigns: "campaigns:read",
   get_campaign: "campaigns:read",
@@ -134,6 +137,12 @@ const tools = [
     description: "Import up to 500 CSV rows into this workspace, using recognized headers such as email, first_name and company. Merges duplicates, skips suppressed addresses, preserves subscription status, and returns counts. Reuse the idempotency key and CSV for retries.",
     inputSchema: z.toJSONSchema(importContactArgs, { io: "input" }),
     annotations: { readOnlyHint: false, destructiveHint: false },
+  },
+  {
+    name: "lead_provider_readiness",
+    description: "Inspect configured lead sources, search limits, and cost confirmation requirements without running a search.",
+    inputSchema: z.toJSONSchema(readinessArgs),
+    annotations: { readOnlyHint: true },
   },
   {
     name: "mailbox_readiness",
@@ -354,7 +363,17 @@ const handle = api(null, async ({ body, db, orgId, keyId, scopes, runWrite, requ
       if (!hasScope(scopes, toolScopes[toolRequest.name])) return rpcError(id, -32000, "Tool permission denied");
       try {
         let result;
-        if (toolRequest.name === "mailbox_readiness") {
+        if (toolRequest.name === "lead_provider_readiness") {
+          const { data: settings, error } = await db.leadSettings();
+          if (error) dbFail(error);
+          result = {
+            basis: "stored_configuration",
+            providers: leadProviders(settings?.google_enabled ?? false),
+            daily_search_limit: settings?.daily_search_limit ?? 30,
+            google_daily_limit: settings?.google_daily_limit ?? 20,
+            setup_path: "/app/leads",
+          };
+        } else if (toolRequest.name === "mailbox_readiness") {
           result = await readMailboxReadiness(db, orgId);
         } else if (toolRequest.name === "inspect_campaign_launch") {
           result = await inspectCampaignLaunch(db, toolRequest.arguments.id, orgId);

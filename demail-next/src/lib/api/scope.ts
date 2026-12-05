@@ -16,6 +16,8 @@ export function scopedDb(client: SupabaseClient, orgId: string) {
     return rest;
   };
   return {
+    leadSettings: () => client.from("lead_settings")
+      .select("google_enabled, daily_search_limit, google_daily_limit").eq("organization_id", orgId).maybeSingle(),
     importContactBatch: (rows: ImportRow[]) =>
       client.rpc("import_contact_batch", { p_org: orgId, p_rows: rows }),
     campaignAudienceReadiness: (campaignId: string) =>

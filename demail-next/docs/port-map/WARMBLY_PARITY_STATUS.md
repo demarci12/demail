@@ -66,6 +66,8 @@
 
 The [full component scope](WARMBLY_COMPONENT_SCOPE.md) records the rest of the takeover requirements.
 
+For WB-029, MCP clients with `leads:read` can call `lead_provider_readiness` to see the workspace's stored search limits, provider configuration, cost confirmation requirements and setup path. The read does not probe providers or run a search. Verify discovery, scope denial and limits using two workspaces before counting the MCP path as deployed evidence.
+
 ## Next implementation dependency
 
 Start with WB-006 and WB-009 together. Trace public link lookup and claim handling, share the existing SMTP/IMAP validator and credential sealing, and verify that failed connections release capacity without consuming a use. Record the setup actions an MCP client may perform and the consent or credential steps that need the mailbox owner. Follow with WB-010 and the administrative bulk entry point in WB-013 before introducing partner provisioning.

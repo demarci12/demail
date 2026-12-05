@@ -10,6 +10,7 @@ export const SCOPES = [
   "suppression:read",
   "suppression:write",
   "mailboxes:read",
+  "leads:read",
 ] as const;
 export type Scope = (typeof SCOPES)[number];
 

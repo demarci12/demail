@@ -4,6 +4,7 @@ import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { reachability, type Reach } from "@/lib/leads/score";
+import { leadProviders } from "@/lib/leads/providers";
 import { LeadMap } from "./lead-map";
 import { SearchFilters } from "./search-filters";
 import { addLeadsToContacts, deleteSearch, readSites, saveLeadSettings, saveSearch, searchLeads } from "./actions";
@@ -46,7 +47,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const leads = all.filter((l) => l.score >= min && (!reachFilter || reachability({ email: l.email, emailStatus: l.email_status, phone: l.phone }) === reachFilter));
   const pins = leads.filter((l) => l.latitude !== null && l.longitude !== null).map((l) => ({ id: l.id, name: l.name, lat: l.latitude as number, lng: l.longitude as number, score: l.score }));
   const pending = all.filter((l) => l.site_status === "pending").length;
-  const geoapifyEnabled = Boolean(process.env.GEOAPIFY_API_KEY?.trim());
+  const providers = leadProviders(cfg.google_enabled);
+  const geoapifyEnabled = providers.geoapify.configured;
 
   return (
     <div className="flex max-w-6xl flex-col gap-4">
@@ -64,7 +66,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                 <Input name="radius_km" type="number" step="0.1" min="0.1" max="25" defaultValue={current ? current.radius_m / 1000 : 2} required />
               </Field>
               <SearchFilters key={current?.id ?? "new"} initialCategory={current?.category ?? "shops"}
-                initialProvider={current?.provider} geoapifyEnabled={geoapifyEnabled} googleEnabled={cfg.google_enabled} />
+                initialProvider={current?.provider} geoapifyEnabled={geoapifyEnabled} googleEnabled={providers.google.enabled} />
               <Button type="submit" disabled={!canWrite}>
                 Search
               </Button>

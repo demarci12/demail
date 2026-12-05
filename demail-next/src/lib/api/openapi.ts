@@ -58,6 +58,16 @@ export function openApiDocument(serverUrl: string) {
         get: { summary: "Get a campaign", "x-scope": "campaigns:read", parameters: [idParam], responses: { "200": { description: "The campaign" }, ...errors("401", "403", "404", "429") } },
         patch: { summary: "Update campaign settings", "x-scope": "campaigns:write", parameters: [idParam, idem], requestBody: body(campaignUpdate), responses: { "200": { description: "The updated campaign" }, ...errors("400", "401", "403", "404", "409", "422", "429") } },
       },
+      "/api/v1/campaigns/{id}/reply-threads": {
+        get: {
+          ...list("List campaign reply threads", "campaigns:read", [idParam]),
+          description: "Returns open and archived thread IDs, mailbox IDs, status, reply intent, unread state, and last message timestamp. Pass the next cursor unchanged to continue.",
+          responses: {
+            "200": { description: "A page of reply-thread metadata in data, with pagination. Includes no message bodies, subjects, or snippets." },
+            ...errors("400", "401", "403", "404", "429"),
+          },
+        },
+      },
       "/api/v1/campaigns/{id}/pause": { post: { summary: "Pause an active campaign", "x-scope": "campaigns:write", parameters: [idParam, idem], responses: { "200": { description: "The campaign" }, ...errors("401", "403", "404", "409", "429") } } },
       "/api/v1/campaigns/{id}/send-review/{messageId}": {
         post: {

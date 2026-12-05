@@ -53,6 +53,8 @@ Packages 1–3 can be implemented independently after the production baseline is
 
 The campaign results link opens a filtered inbox for the same campaign. Like Warmbly's campaign filter in `internal/app/unibox/search.go`, the dashboard validates campaign ownership before listing threads. Open and archived threads are included by default, matching the MCP view. Verify both views against the same controlled reply.
 
+REST clients can use `GET /api/v1/campaigns/{id}/reply-threads` with `campaigns:read`. The route calls the same workspace-scoped operation as MCP and accepts the same page limit and cursor. The OpenAPI document describes the response and scope.
+
 1. Production was verified at `d470708dc` on December 4, 2026. Supabase had 78 migrations through `20260101007400`, fresh successful send and reply-sync heartbeats, and campaign dispatch enabled.
 2. The production SMTP test accepted three sends and an inbox owner confirmed receipt. The production MCP run covered 29 tools, including workspace isolation, import and export, sender assignment, enrollment, and operator-confirmed recovery with disposable records.
 3. Review the Warmbly-inspired design build and new preview tool in a signed-in workspace. Exercise owner and read-only views. The Vercel Preview build is ready, and the production tool verification applies to its earlier production revision.

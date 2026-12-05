@@ -68,6 +68,6 @@ describe("openapi", () => {
     expect(schema.required).toContain("email");
     expect(doc.paths["/api/v1/mailboxes/readiness"].get["x-scope"]).toBe("mailboxes:read");
     expect(doc.paths["/api/v1/campaigns/{id}/send-review/{messageId}"].post["x-scope"]).toBe("campaigns:write");
-    expect(Object.keys(doc.paths)).toHaveLength(12);
+    expect(Object.keys(doc.paths)).toHaveLength(13);
   });
 });

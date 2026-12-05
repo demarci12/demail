@@ -55,6 +55,8 @@ Both job counters should advance and both latest runs should report success. The
 
 Give the pilot operator the [customer quickstart](../FIRST_PILOT_QUICKSTART.md) with the signed scope, workspace invitation, and support contact after the controlled run passes.
 
+The local MCP route probe for Preview commit `9beeab7bb` observed tool discovery with `campaigns:read`, two pages of equal-timestamp thread metadata, a tool-level error for a foreign campaign, and a JSON-RPC permission error for a key without the required scope. The probe used a mock database response. Record signed-in and provider-backed results separately during the controlled run.
+
 ## Release decision
 
 Proceed when each step has recorded evidence, database and scheduler checks are green, and the customer has a verified mailbox, agreed price and scope, and support contact. Invoice and provision the pilot only with the agreed customer terms. Use the [release checklist](RELEASE_QUALITY.md) for known open cases and [development plan](FIRST_SALE_DEV_PLAN.md) for the corresponding Warmbly source paths.

@@ -156,7 +156,7 @@ async function Preview({ subject: subjectTemplate, body: bodyTemplate, html, dat
   const t = await getT();
   const { subject, body, missing } = renderEmailPreview(subjectTemplate, bodyTemplate, data, html);
   return (
-    <div className="mt-3 rounded-md bg-slate-50 p-3 text-sm">
+    <div className="mt-3 rounded-md bg-slate-50 p-3 text-sm [overflow-wrap:anywhere]">
       <p className="mb-1 text-xs font-medium uppercase text-slate-500">{t("cm.previewFor", { to })}</p>
       {missing.length === 0 ? (
         <>
@@ -366,9 +366,17 @@ export default async function CampaignPage({
       />
       {sp.error && <Alert>{sp.error}</Alert>}
       {sp.msg && <Alert tone="info">{sp.msg}</Alert>}
+      <nav aria-label={t("nav.campaigns")} className="flex flex-wrap gap-2 text-sm lg:hidden">
+        {([
+          ["campaign-results", "cm.results"], ["campaign-steps", "cm.steps"], ["campaign-senders", "cm.senders"],
+          ["campaign-contacts", "nav.contacts"], ["campaign-settings", "cm.settings"],
+        ] as const).map(([section, label]) => (
+          <a key={section} href={`#${section}`} className="rounded-md border border-slate-300 px-3 py-1.5 hover:bg-slate-50">{t(label)}</a>
+        ))}
+      </nav>
       <Card>
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-semibold">{t("cm.results")}</h2>
+          <h2 id="campaign-results" tabIndex={-1} className="scroll-mt-4 font-semibold">{t("cm.results")}</h2>
           <div className="flex flex-wrap items-baseline gap-3 text-xs">
             <span className="text-slate-600">{t("cm.resultsAllTime")}</span>
             <Link href={`/app/unibox?campaign=${id}`} className="font-medium text-sky-700 underline">{t("ub.campaignReplies")}</Link>
@@ -399,7 +407,7 @@ export default async function CampaignPage({
         <p className="mt-3 text-xs text-slate-500">{t("cm.opensNote")}</p>
       </Card>
       <Card>
-        <h2 className="mb-3 font-medium">{t("cm.steps")}</h2>
+        <h2 id="campaign-steps" tabIndex={-1} className="mb-3 scroll-mt-4 font-medium">{t("cm.steps")}</h2>
         {locked && <p className="mb-3 text-sm text-slate-500">{t("cm.pauseToChange")}</p>}
         <div className="flex flex-col gap-4">
           {(steps ?? []).map((s, i) => {
@@ -409,11 +417,11 @@ export default async function CampaignPage({
             const threadHint = t("cm.threadHint");
             return (
               <div key={s.id} className="rounded-md border border-slate-200 p-3">
-                <div className="mb-2 flex items-center justify-between text-xs font-medium uppercase text-slate-500">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-medium uppercase text-slate-500">
                   <span>
                     {i + 1}. {typeName(s, t)}
                   </span>
-                  <span className="flex gap-1">
+                  <span className="flex flex-wrap gap-1">
                     <form action={moveStep.bind(null, id, s.id, "up")}>
                       <Button type="submit" variant="secondary" className="h-7 px-2" disabled={locked || i === 0}>
                         {t("cm.up")}
@@ -660,7 +668,7 @@ export default async function CampaignPage({
         </div>
       </Card>
       <Card>
-        <h2 className="mb-3 font-medium">{t("cm.senders")}</h2>
+        <h2 id="campaign-senders" tabIndex={-1} className="mb-3 scroll-mt-4 font-medium">{t("cm.senders")}</h2>
         <form action={saveSenders.bind(null, id)} className="flex flex-col gap-2 text-sm">
           {(mailboxes ?? []).map((m) => (
             <label key={m.id} className="flex items-center gap-2">
@@ -681,7 +689,7 @@ export default async function CampaignPage({
         </form>
       </Card>
       <Card>
-        <h2 className="mb-3 font-medium">{t("nav.contacts")}</h2>
+        <h2 id="campaign-contacts" tabIndex={-1} className="mb-3 scroll-mt-4 font-medium">{t("nav.contacts")}</h2>
         <p className="mb-3 text-sm text-slate-600">
           {Object.keys(counts).length === 0 ? t("cm.noEnrolled") : Object.entries(counts).map(([k, v]) => `${v} ${tLabel(t, "st", k)}`).join(", ")}
         </p>
@@ -701,7 +709,7 @@ export default async function CampaignPage({
       </Card>
       <RulesCard campaignId={id} rules={ruleRows ?? []} targets={ruleTargets} moveCounts={moveCounts} aiOn={aiSettings?.enabled === true} />
       <Card>
-        <h2 className="mb-3 font-medium">{t("cm.settings")}</h2>
+        <h2 id="campaign-settings" tabIndex={-1} className="mb-3 scroll-mt-4 font-medium">{t("cm.settings")}</h2>
         <form action={updateCampaign.bind(null, id)} className="flex flex-col gap-3">
           <CampaignFields values={campaign} />
           <Button type="submit" variant="secondary" className="self-start">

@@ -57,7 +57,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
               <Field label="Radius (km)">
                 <Input name="radius_km" type="number" step="0.1" min="0.1" max="25" defaultValue={current ? current.radius_m / 1000 : 2} required />
               </Field>
-              <SearchFilters key={current?.id ?? "new"} initialCategory={current?.category ?? "shops"} geoapifyEnabled={geoapifyEnabled} googleEnabled={cfg.google_enabled} />
+              <SearchFilters key={current?.id ?? "new"} initialCategory={current?.category ?? "shops"}
+                initialProvider={current?.provider} geoapifyEnabled={geoapifyEnabled} googleEnabled={cfg.google_enabled} />
               <Button type="submit" disabled={!canWrite}>
                 Search
               </Button>

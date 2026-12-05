@@ -23,6 +23,17 @@ export interface PlaceProvider {
 export const MAX_RESULTS = 100;
 export const MAX_RADIUS_M = 25000;
 
+export function isWithinSearchRadius(query: PlaceQuery, place: Place): boolean {
+  const { latitude, longitude } = place;
+  if (latitude === null || longitude === null || !(Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180)) return false;
+  const radians = Math.PI / 180;
+  const latitudeDelta = (latitude - query.latitude) * radians;
+  const longitudeDelta = (longitude - query.longitude) * radians;
+  const haversine = Math.sin(latitudeDelta / 2) ** 2 +
+    Math.cos(query.latitude * radians) * Math.cos(latitude * radians) * Math.sin(longitudeDelta / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(haversine))) <= query.radiusM;
+}
+
 // Category presets map to OpenStreetMap tag filters; "key=value" is accepted as a custom category.
 export const CATEGORY_PRESETS: Record<string, string[]> = {
   restaurants: ["amenity=restaurant", "amenity=cafe", "amenity=bar"],

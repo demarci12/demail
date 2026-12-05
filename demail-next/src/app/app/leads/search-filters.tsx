@@ -16,14 +16,19 @@ const categories = [
   ["automotive", "Automotive"],
 ] as const;
 
-export function SearchFilters({ initialCategory, geoapifyEnabled, googleEnabled }: {
+export function SearchFilters({ initialCategory, initialProvider, geoapifyEnabled, googleEnabled }: {
   initialCategory: string;
+  initialProvider?: string;
   geoapifyEnabled: boolean;
   googleEnabled: boolean;
 }) {
   const hasPreset = categories.some(([value]) => value === initialCategory);
   const [category, setCategory] = useState(hasPreset ? initialCategory : "custom");
-  const [provider, setProvider] = useState(geoapifyEnabled && hasPreset ? "geoapify" : "overpass");
+  const [provider, setProvider] = useState(() => {
+    if (initialProvider === "google" && googleEnabled) return "google";
+    if (initialProvider === "overpass") return "overpass";
+    return geoapifyEnabled && hasPreset ? "geoapify" : "overpass";
+  });
   const custom = category === "custom";
 
   return (

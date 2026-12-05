@@ -11,6 +11,10 @@ Use the existing Demail Supabase project, a disposable workspace and inboxes tha
 
 ## Verify the signed-in design
 
+On Preview commit `ed9d78187`, `/api/v1/openapi.json` returned HTTP 200 and documented the reply-thread endpoint, cursor and `campaigns:read` scope. The endpoint returned Demail's JSON HTTP 401 without a key. The inbox returned HTTP 500 and the deployment logs identified missing Supabase URL or key configuration. This confirms route deployment and credential enforcement. Signed-in dashboard and scoped API reads still need a configured deployment.
+
+After adding the linked Supabase project's public URL and publishable key to `first-sale-preview`, Vercel rebuilt the same commit and the inbox reached Demail's sign-in page. The owner and viewer checks still require authenticated sessions. Scoped REST and MCP reads also require a server-side database connection.
+
 1. Use desktop and mobile widths in one disposable workspace. As owner, open mailbox setup, import a controlled CSV, open the campaign launch review, and inspect results and inbox. Keep the campaign in draft during this check. Compare the saved email preview and missing-field warnings against MCP for the same campaign.
 2. Sign in with a separate user assigned the viewer role in the same workspace. Confirm they can inspect the campaign and results. Check that mailbox connection, contact import, campaign approval and inbox reply actions are unavailable. Verify that directly opening the SMTP connection page returns the viewer to Mailboxes.
 3. Switch to an independent workspace and open the disposable campaign URL. Record the outcome with the served SHA, role and viewport width.

@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { canSeal, openFor, sealFor } from "@/lib/crypto/secretbox";
 import { verifyEmails } from "@/lib/verify/check";
 import { publicEnv } from "@/lib/env";
-import { MAX_RADIUS_M, categoryFilters, googleProvider, type Fetcher, type Place, type PlaceProvider, type PlaceQuery } from "./places";
+import { MAX_RADIUS_M, categoryFilters, googleProvider, isWithinSearchRadius, type Fetcher, type Place, type PlaceProvider, type PlaceQuery } from "./places";
 import { overpassProvider } from "./overpass";
 import { geoapifyCategories, geoapifyGeocode, geoapifyProvider } from "./geoapify";
 import { readSite } from "./site";
@@ -140,6 +140,7 @@ export async function runSearch(org: string, userId: string, input: SearchInput)
     console.error("lead search failed", e instanceof Error ? e.message : e);
     return { ok: false, message: "The place service did not answer. Try again in a minute." };
   }
+  places = places.filter((place) => isWithinSearchRadius(q, place));
   const { data: search, error } = await admin
     .from("lead_searches")
     .insert({ organization_id: org, provider: provider.id, place: input.place.slice(0, 200), category: input.category.slice(0, 120), latitude: where.latitude, longitude: where.longitude, radius_m: input.radiusM, result_count: places.length, created_by: userId })
@@ -150,7 +151,9 @@ export async function runSearch(org: string, userId: string, input: SearchInput)
     const { error: e } = await admin.from("leads").upsert(places.map((p) => leadRow(org, search.id, p)), { onConflict: "search_id,source_id", ignoreDuplicates: true });
     if (e) return { ok: false, message: "Could not store the results." };
   }
-  return { ok: true, searchId: search.id, message: `Found ${places.length} places.` };
+  return { ok: true, searchId: search.id, message: places.length
+    ? `Found ${places.length} places within the selected radius.`
+    : "This source returned no places within the selected radius." };
 }
 
 async function pool<T>(items: T[], deadline: number, fn: (item: T) => Promise<void>) {

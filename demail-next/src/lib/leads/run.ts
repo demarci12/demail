@@ -2,7 +2,8 @@ import "server-only";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { canSeal, openFor, sealFor } from "@/lib/crypto/secretbox";
+import { sealFor } from "@/lib/crypto/secretbox";
+import { readGooglePlacesKey } from "./providers";
 import { verifyEmails } from "@/lib/verify/check";
 import { publicEnv } from "@/lib/env";
 import { MAX_RADIUS_M, categoryFilters, googleProvider, isWithinSearchRadius, type Fetcher, type Place, type PlaceProvider, type PlaceQuery } from "./places";
@@ -68,16 +69,6 @@ export async function resolvePlace(admin: Db, place: string, geoapifyKey?: strin
 
 export type SearchInput = { place: string; radiusM: number; category: string; provider: PlaceProvider["id"]; acceptCost: boolean };
 
-async function googleKey(admin: Db, org: string): Promise<string | null> {
-  if (!canSeal()) return null;
-  const { data } = await admin.from("lead_credentials").select("ciphertext").eq("organization_id", org).maybeSingle();
-  try {
-    return data ? openFor("leads-key", data.ciphertext) : null;
-  } catch {
-    return null;
-  }
-}
-
 function leadRow(org: string, searchId: string, p: Place) {
   return {
     organization_id: org,
@@ -110,7 +101,7 @@ export async function runSearch(org: string, userId: string, input: SearchInput)
     provider = geoapifyProvider(geoapifyKey);
   }
   if (input.provider === "google") {
-    const key = await googleKey(admin, org);
+    const key = await readGooglePlacesKey(admin, org);
     if (!key) return { ok: false, message: "Google Places is not set up. An owner or admin can add a key on this page." };
     provider = googleProvider(key);
     if (!input.acceptCost) return { ok: false, message: `Tick the box to accept the estimated cost of about ${provider.estimateCostCents()} US cents.` };

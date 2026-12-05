@@ -3,6 +3,7 @@ import type { campaignSendResolution } from "./schemas";
 import type { Database } from "@/lib/database.types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ImportRow } from "@/lib/csv";
+import { readGooglePlacesKey } from "@/lib/leads/providers";
 
 export const API_TABLES = ["contacts", "labels", "contact_labels", "campaigns", "suppressed_recipients", "mailboxes", "campaign_steps", "campaign_mailboxes", "campaign_contacts", "messages", "threads"] as const;
 export type ApiTable = (typeof API_TABLES)[number];
@@ -16,6 +17,7 @@ export function scopedDb(client: SupabaseClient, orgId: string) {
     return rest;
   };
   return {
+    hasUsableGooglePlacesKey: async () => Boolean(await readGooglePlacesKey(client, orgId)),
     leadSettings: () => client.from("lead_settings")
       .select("google_enabled, daily_search_limit, google_daily_limit").eq("organization_id", orgId).maybeSingle(),
     importContactBatch: (rows: ImportRow[]) =>

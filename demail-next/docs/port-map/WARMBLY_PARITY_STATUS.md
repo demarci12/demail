@@ -68,6 +68,10 @@ The [full component scope](WARMBLY_COMPONENT_SCOPE.md) records the rest of the t
 
 The WB-029 readiness operation is also available as `GET /api/v1/leads/readiness`. REST and MCP both require `leads:read` and return the same workspace configuration.
 
+Google Places readiness reports `enabled` separately from `configured`. Configuration requires the workspace toggle and a stored key the server can decrypt through the same reader used by search. Neither the key nor its hint is returned. A live provider request is still required to establish that Google accepts the key.
+
+Verification for commit `43cfc7af2`: the deployed OpenAPI document listed the endpoint and scope, and REST returned 401 without a bearer key. A local handler check with mock database responses returned identical REST and MCP payloads for two workspace keys with different limits, and both handlers rejected a key lacking `leads:read` before reading workspace settings. Authenticated checks on the deployed Preview remain open.
+
 For WB-029, MCP clients with `leads:read` can call `lead_provider_readiness` to see the workspace's stored search limits, provider configuration, cost confirmation requirements and setup path. Following Warmbly's category selection in `web/src/app/app/leads/page.tsx`, the tool shares Demail's dashboard category options and reports each provider's custom category format and the supported radius. The read does not probe providers or run a search. Verify discovery, scope denial and limits using two workspaces before counting the MCP path as deployed evidence.
 
 ## Next implementation dependency

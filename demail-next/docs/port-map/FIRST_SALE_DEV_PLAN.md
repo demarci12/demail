@@ -42,6 +42,8 @@ The Demail inbox follows Warmbly's date-and-ID ordering from `GetIncoming` in `i
 
 The campaign results panel follows the metric hierarchy in Warmbly's `web/src/app/app/analytics/page.tsx`. Demail shows lifetime sends and engagement above the step and mailbox breakdowns, with denominators beside open and click rates. Data errors have explicit states. The campaign screen sends the operator through the approval review before starting a draft or resuming a paused campaign.
 
+On phones, each step and mailbox breakdown displays its metric labels beside the corresponding counts and rates. Wider screens keep the comparison tables. Verify with a campaign containing multiple steps, a variant, and a long sender address.
+
 The workspace overview carries over the current-step emphasis from Warmbly's `web/src/app/onboarding/page.tsx`. Demail shows the next unfinished setup action next to the checklist and validates send and reply-sync scheduler heartbeats for managers. A read-only session can view workspace totals.
 
 The saved-step preview follows Warmbly's `PreviewCampaignTemplate` in `internal/api/handler/campaign.go`. Demail's dashboard and `preview_campaign_email` share the merge preview. MCP uses a synthetic contact by default and requires `contacts:read` to use a real contact. It returns plain text and any missing fields without sending.

@@ -184,30 +184,34 @@ function countPct(n: number, sent: number) {
 }
 async function StatsTable({ title, first, lines }: { title: string; first: string; lines: StatLine[] }) {
   const t = await getT();
+  const columns = [
+    { label: t("cm.sent"), value: (stat: Stat) => stat.sent },
+    { label: t("cm.opened"), value: (stat: Stat) => countPct(stat.opened, stat.sent) },
+    { label: t("cm.clicked"), value: (stat: Stat) => countPct(stat.clicked, stat.sent) },
+    { label: t("cm.replied"), value: (stat: Stat) => countPct(stat.replied, stat.sent) },
+    { label: t("cm.bounced"), value: (stat: Stat) => stat.bounced },
+  ];
   return (
     <div className="mt-4">
       <h3 className="mb-2 text-sm font-medium">{title}</h3>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 text-left text-slate-500">
-              <th className="py-1.5 pr-3 font-normal">{first}</th>
-              <th className="py-1.5 pr-3 text-right font-normal">{t("cm.sent")}</th>
-              <th className="py-1.5 pr-3 text-right font-normal">{t("cm.opened")}</th>
-              <th className="py-1.5 pr-3 text-right font-normal">{t("cm.clicked")}</th>
-              <th className="py-1.5 pr-3 text-right font-normal">{t("cm.replied")}</th>
-              <th className="py-1.5 text-right font-normal">{t("cm.bounced")}</th>
+        <table role="table" aria-label={title} className="block w-full border-collapse text-sm lg:table">
+          <thead role="rowgroup" className="sr-only lg:not-sr-only lg:table-header-group">
+            <tr role="row" className="border-b border-slate-200 text-left text-slate-500">
+              <th scope="col" className="py-1.5 pr-3 font-normal">{first}</th>
+              {columns.map(({ label }) => <th key={label} scope="col" className="py-1.5 pr-3 text-right font-normal">{label}</th>)}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup" className="grid gap-2 lg:table-row-group">
             {lines.map((l) => (
-              <tr key={l.key} className={`border-b border-slate-100 ${l.sub ? "text-slate-600" : ""}`}>
-                <td className={`py-1.5 pr-3 ${l.sub ? "pl-4" : "font-medium"}`}>{l.label}</td>
-                <td className="py-1.5 pr-3 text-right">{l.stat.sent}</td>
-                <td className="py-1.5 pr-3 text-right">{countPct(l.stat.opened, l.stat.sent)}</td>
-                <td className="py-1.5 pr-3 text-right">{countPct(l.stat.clicked, l.stat.sent)}</td>
-                <td className="py-1.5 pr-3 text-right">{countPct(l.stat.replied, l.stat.sent)}</td>
-                <td className="py-1.5 text-right">{l.stat.bounced}</td>
+              <tr key={l.key} role="row" className={`grid grid-cols-2 gap-x-3 rounded-lg border border-slate-200 px-3 py-2 sm:grid-cols-3 lg:table-row lg:rounded-none lg:border-x-0 lg:border-t-0 lg:p-0 ${l.sub ? "ml-3 text-slate-600" : ""}`}>
+                <th scope="row" className={`col-span-full min-w-0 break-words py-1.5 text-left lg:pr-3 ${l.sub ? "font-normal lg:pl-4" : "font-medium"}`}>{l.label}</th>
+                {columns.map(({ label, value }) => (
+                  <td key={label} role="cell" className="py-1.5 tabular-nums lg:pr-3 lg:text-right">
+                    <span aria-hidden="true" className="mr-2 block text-xs text-slate-500 lg:hidden">{label}</span>
+                    {value(l.stat)}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>

@@ -32,6 +32,8 @@ The campaign review uses Warmbly's `web/src/components/app/campaigns/review/Camp
 
 The campaign list follows the status cues and filtering in Warmbly's `web/src/app/app/campaigns/page.tsx`. Demail keeps campaign names readable next to their status and distinguishes an empty filter from a load failure. Verify the list with long names and owner and viewer sessions.
 
+On narrow screens the review links directly to the launch decision. On a failed check it keeps the campaign title and back link visible. Verify both states with a long contact address.
+
 The conversation view draws on Warmbly's `web/src/app/app/unibox/page.tsx` and `web/src/lib/uniboxLayout.ts`. On wide screens a conversation rail stays beside the selected thread. Narrow screens use one pane and provide a link back to the current inbox or archive. Unibox mutations require workspace write access.
 
 The inbox distinguishes a failed conversation read from an empty list. The no-mailbox prompt opens Mailboxes for any supported connection method.

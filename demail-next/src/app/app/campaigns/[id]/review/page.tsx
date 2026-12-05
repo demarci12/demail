@@ -18,6 +18,12 @@ export default async function CampaignReviewPage({ params }: { params: Promise<{
   const { supabase, org, canWrite } = await getOrgContext();
   const { data: campaign } = await supabase.from("campaigns").select("id, name, status").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!campaign) notFound();
+  const header = (
+    <PageHeader title={t("rv.title", { name: campaign.name })} actions={
+      <Link href={`/app/campaigns/${id}`} className="text-sm text-sky-700">{t("form.back")}</Link>
+    } />
+  );
+  const loadFailure = <div className="flex max-w-5xl flex-col gap-4">{header}<Alert>{t("rv.loadFailed")}</Alert></div>;
   const [{ data: steps, error: stepsError }, { count: activeCount, error: audienceError }, { data: selected, error: assignmentError }, { data: blocked, error: blockedError }] = await Promise.all([
     supabase.from("campaign_steps").select("id, type, name, subject, body_plain, body_html, position").eq("campaign_id", id).eq("organization_id", org.id).order("position"),
     supabase.from("campaign_contacts").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id).eq("status", "active"),
@@ -25,7 +31,7 @@ export default async function CampaignReviewPage({ params }: { params: Promise<{
     supabase.rpc("campaign_blocked_enrollments", { p_campaign: id }),
   ]);
   if (stepsError || audienceError || assignmentError || blockedError) {
-    return <Alert>{t("rv.loadFailed")}</Alert>;
+    return loadFailure;
   }
   const senderIds = (selected ?? []).map((s) => s.mailbox_id);
   const emailSteps = (steps ?? []).map((s, i) => ({ ...s, index: i + 1 })).filter((s) => s.type === "email");
@@ -38,7 +44,7 @@ export default async function CampaignReviewPage({ params }: { params: Promise<{
       : Promise.resolve({ error: null, data: [] as { id: string; step_id: string; label: string; subject: string; body_plain: string }[] }),
   ]);
   if (sendersResult.error || healthResult.error || variantsResult.error) {
-    return <Alert>{t("rv.loadFailed")}</Alert>;
+    return loadFailure;
   }
   const { data: senders } = sendersResult;
   const { data: health } = healthResult;
@@ -58,7 +64,7 @@ export default async function CampaignReviewPage({ params }: { params: Promise<{
       return { ...c, rows: (data ?? []) as Missing[], error };
     }),
   );
-  if (results.some(({ error }) => error)) return <Alert>{t("rv.loadFailed")}</Alert>;
+  if (results.some(({ error }) => error)) return loadFailure;
   const withBlanks = results.filter((r) => r.rows.length > 0);
   const blockedRows = blocked ?? [];
   const blockedTotal = Number(blockedRows[0]?.total ?? 0);
@@ -69,15 +75,11 @@ export default async function CampaignReviewPage({ params }: { params: Promise<{
   if (!activeCount) setupIssues.push(t("rv.needContacts"));
   return (
     <div className="flex max-w-5xl flex-col gap-4">
-      <PageHeader
-        title={t("rv.title", { name: campaign.name })}
-        actions={
-          <Link href={`/app/campaigns/${id}`} className="text-sm text-sky-700">
-            {t("form.back")}
-          </Link>
-        }
-      />
+      {header}
       <p className="text-sm text-slate-600">{t("rv.intro")}</p>
+      <a href="#launch-decision" className="self-start text-sm font-medium text-sky-700 underline lg:hidden">
+        {t("rv.launchDecision")}
+      </a>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
         <div className="flex min-w-0 flex-col gap-4">
           <Card>
@@ -130,7 +132,7 @@ export default async function CampaignReviewPage({ params }: { params: Promise<{
                     <ul className="flex flex-col gap-0.5 text-sm">
                       {r.rows.map((c) => (
                         <li key={c.contact_id}>
-                          <Link href={`/app/contacts/${c.contact_id}`} className="text-sky-700">
+                          <Link href={`/app/contacts/${c.contact_id}`} className="break-all text-sky-700">
                             {c.email}
                           </Link>{" "}
                           <span className="text-slate-500">{t("rv.missing", { fields: c.missing.join(", ") })}</span>
@@ -152,7 +154,7 @@ export default async function CampaignReviewPage({ params }: { params: Promise<{
                 <ul className="flex flex-col gap-0.5 text-sm">
                   {blockedRows.map((c) => (
                     <li key={c.contact_id}>
-                      <Link href={`/app/contacts/${c.contact_id}`} className="text-sky-700">
+                      <Link href={`/app/contacts/${c.contact_id}`} className="break-all text-sky-700">
                         {c.email}
                       </Link>{" "}
                       <span className="text-slate-500">{c.reason}</span>
@@ -164,7 +166,7 @@ export default async function CampaignReviewPage({ params }: { params: Promise<{
           </Card>
         </div>
         <Card className="space-y-3 border-teal-200 bg-teal-50/60 lg:sticky lg:top-6">
-          <h2 className="font-semibold">{t("rv.launchDecision")}</h2>
+          <h2 id="launch-decision" tabIndex={-1} className="scroll-mt-4 font-semibold">{t("rv.launchDecision")}</h2>
           <p className="text-sm text-slate-700">{t("ub.status")}: {tLabel(t, "st", campaign.status)}</p>
           {canWrite && campaign.status !== "active" && (
             <form action={launchCampaign.bind(null, id)}>

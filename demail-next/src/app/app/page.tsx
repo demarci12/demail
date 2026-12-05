@@ -47,14 +47,6 @@ export default async function WorkspaceHome() {
   return (
     <div className="flex max-w-5xl flex-col gap-6">
       <PageHeader title={org.name} />
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {stats.map((s) => (
-          <Link key={s.label} href={s.href} className="rounded-lg border border-slate-200 bg-white p-4 hover:bg-slate-50">
-            <dt className="text-xs text-slate-500">{s.label}</dt>
-            <dd className="mt-1 text-2xl font-semibold tabular-nums">{s.value ?? "—"}</dd>
-          </Link>
-        ))}
-      </dl>
       {canWrite && (next ? (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           <Card className="flex flex-col items-start gap-3 border-teal-200 bg-teal-50/60">
@@ -69,6 +61,8 @@ export default async function WorkspaceHome() {
               <p className="text-sm text-slate-600">
                 {t("home.checklistProgress", { done: steps.length - remaining.length, total: steps.length })}
               </p>
+              <progress aria-label={t("home.started")} max={steps.length} value={steps.length - remaining.length}
+                className="mt-3 block h-2 w-full accent-teal-700" />
             </div>
             <ol className="flex flex-col gap-3">
               {steps.map((s) => (
@@ -100,6 +94,18 @@ export default async function WorkspaceHome() {
           </Link>
         </p>
       ))}
+      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {stats.map((s) => (
+          <div key={s.label} className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 sm:p-4">
+            <dt className="text-xs text-slate-600">
+              <Link href={s.href} className="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700">
+                {s.label}
+              </Link>
+            </dt>
+            <dd className="mt-1 text-2xl font-semibold tabular-nums">{s.value ?? "—"}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

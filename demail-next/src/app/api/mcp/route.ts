@@ -1,7 +1,6 @@
 import { z } from "zod";
-import { api, dbFail, ok } from "@/lib/api/handler";
-import { leadProviders } from "@/lib/leads/providers";
-import { LEAD_CATEGORY_OPTIONS, MAX_RADIUS_M } from "@/lib/leads/places";
+import { api, ok } from "@/lib/api/handler";
+import { readLeadProviderReadiness } from "@/lib/api/lead-readiness";
 import { transition } from "@/lib/api/campaign-state";
 import { createContact, exportContactsCsv, getContact, listContacts, updateContact } from "@/lib/api/contacts";
 import { stepSchema } from "@/lib/campaign-step-fields";
@@ -365,18 +364,7 @@ const handle = api(null, async ({ body, db, orgId, keyId, scopes, runWrite, requ
       try {
         let result;
         if (toolRequest.name === "lead_provider_readiness") {
-          const { data: settings, error } = await db.leadSettings();
-          if (error) dbFail(error);
-          result = {
-            basis: "stored_configuration",
-            providers: leadProviders(settings?.google_enabled ?? false),
-            categories: LEAD_CATEGORY_OPTIONS.map(([id, label]) => ({ id, label })),
-            custom_category_formats: { overpass: "osm_tag", geoapify: null, google: "business_description" },
-            radius_m: { min: 100, max: MAX_RADIUS_M },
-            daily_search_limit: settings?.daily_search_limit ?? 30,
-            google_daily_limit: settings?.google_daily_limit ?? 20,
-            setup_path: "/app/leads",
-          };
+          result = await readLeadProviderReadiness(db);
         } else if (toolRequest.name === "mailbox_readiness") {
           result = await readMailboxReadiness(db, orgId);
         } else if (toolRequest.name === "inspect_campaign_launch") {

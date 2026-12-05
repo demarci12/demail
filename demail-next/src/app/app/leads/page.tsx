@@ -191,31 +191,32 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                     <p className="text-sm text-slate-500">No leads match.</p>
                   ) : (
                     <div className="overflow-x-auto">
-                      <table className="w-full text-left text-sm">
-                        <thead className="text-xs text-slate-500">
-                          <tr>
-                            <th className="w-8" />
-                            <th>Name</th>
-                            <th>Score</th>
-                            <th>Reachability</th>
-                            <th>Email</th>
-                            <th>Phone</th>
-                            <th>Website</th>
+                      <table role="table" className="block w-full text-left text-sm xl:table">
+                        <thead className="sr-only text-xs text-slate-500 xl:not-sr-only xl:table-header-group">
+                          <tr role="row">
+                            <th scope="col" className="w-8"><span className="sr-only">Select</span></th>
+                            <th scope="col">Name</th>
+                            <th scope="col">Score</th>
+                            <th scope="col">Reachability</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">Phone</th>
+                            <th scope="col">Website</th>
                           </tr>
                         </thead>
-                        <tbody>
+                        <tbody role="rowgroup" className="grid gap-2 xl:table-row-group">
                           {leads.map((l) => (
-                            <tr key={l.id} className="border-t border-slate-100 align-top">
-                              <td className="py-1.5">
-                                <input type="checkbox" name="id" value={l.id} aria-label={`Select ${l.name}`} />
+                            <tr key={l.id} role="row" id={`lead-${l.id}`} tabIndex={-1}
+                              className="relative grid scroll-mt-4 grid-cols-2 gap-x-3 rounded-lg border border-slate-200 px-3 py-2 align-top target:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-700 xl:table-row xl:rounded-none xl:border-x-0 xl:border-b-0 xl:border-t xl:border-slate-100 xl:p-0">
+                              <td role="cell" className="absolute right-3 top-3 xl:static xl:py-1.5">
+                                {canWrite && <input type="checkbox" name="id" value={l.id} aria-label={`Select ${l.name}`} />}
                               </td>
-                              <td className="py-1.5 pr-2">
+                              <td role="cell" className="col-span-2 py-1.5 pr-8 xl:pr-2">
                                 <div className="font-medium">{l.name}</div>
                                 <div className="text-xs text-slate-500">{[l.category, l.owner_name].filter(Boolean).join(", ")}</div>
                               </td>
-                              <td className="py-1.5 pr-2 tabular-nums">{l.score}</td>
-                              <td className="py-1.5 pr-2">{REACH_LABEL[reachability({ email: l.email, emailStatus: l.email_status, phone: l.phone })]}</td>
-                              <td className="py-1.5 pr-2 break-all">
+                              <td role="cell" className="py-1.5 pr-2 tabular-nums"><span className="mr-1 text-slate-500 xl:hidden">Score</span>{l.score}</td>
+                              <td role="cell" className="py-1.5 text-right xl:pr-2 xl:text-left">{REACH_LABEL[reachability({ email: l.email, emailStatus: l.email_status, phone: l.phone })]}</td>
+                              <td role="cell" className="col-span-2 break-all py-1.5 xl:pr-2">
                                 {l.email ?? ""}
                                 {l.email && (
                                   <span className="ml-1 text-xs text-slate-500">
@@ -224,8 +225,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                                 )}
                                 {l.contact_id && <span className="ml-1 text-xs text-emerald-700">in contacts</span>}
                               </td>
-                              <td className="py-1.5 pr-2">{l.phone ?? ""}</td>
-                              <td className="py-1.5 break-all text-xs">
+                              <td role="cell" className="col-span-2 py-1.5 xl:pr-2">{l.phone ?? ""}</td>
+                              <td role="cell" className="col-span-2 break-all py-1.5 text-xs">
                                 {l.website ? (
                                   <a href={l.website} target="_blank" rel="noopener noreferrer nofollow" className="text-sky-700 hover:underline">
                                     {l.website.replace(/^https?:\/\//, "").slice(0, 40)}

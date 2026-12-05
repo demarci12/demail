@@ -70,6 +70,8 @@ The WB-029 lead finder layout takes its cues from Warmbly's map workspace in `we
 
 The WB-029 readiness operation is also available as `GET /api/v1/leads/readiness`. REST and MCP both require `leads:read` and return the same workspace configuration.
 
+On narrow screens the lead finder provides links to search controls, map and results, and shows each result as a stacked row. A map pin can open its matching result row, which is highlighted for orientation. The result table remains available when the map cannot load.
+
 Google Places readiness reports `enabled` separately from `configured`. Configuration requires the workspace toggle and a stored key the server can decrypt through the same reader used by search. Neither the key nor its hint is returned. A live provider request is still required to establish that Google accepts the key.
 
 Verification for commit `43cfc7af2`: the deployed OpenAPI document listed the endpoint and scope, and REST returned 401 without a bearer key. A local handler check with mock database responses returned identical REST and MCP payloads for two workspace keys with different limits, and both handlers rejected a key lacking `leads:read` before reading workspace settings. Authenticated checks on the deployed Preview remain open.

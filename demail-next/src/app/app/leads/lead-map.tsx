@@ -88,8 +88,14 @@ export function LeadMap({ pins, center, radiusM, searchFormId, savedPlace }: {
         }
         for (const p of pins) {
           const color = p.score >= 70 ? "#059669" : p.score >= 40 ? "#d97706" : "#64748b";
-          const pop = document.createElement("span");
-          pop.textContent = `${p.name} (${p.score})`;
+          const pop = document.createElement("div");
+          const name = document.createElement("strong");
+          name.textContent = p.name;
+          const details = document.createElement("a");
+          details.href = `#lead-${encodeURIComponent(p.id)}`;
+          details.className = "mt-1 block";
+          details.textContent = `View result · score ${p.score}`;
+          pop.append(name, details);
           const marker = L.circleMarker([p.lat, p.lng], { radius: 7, color, fillColor: color, fillOpacity: 0.8 });
           marker.bindPopup(pop);
           marker.addTo(m);

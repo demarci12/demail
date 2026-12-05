@@ -17,6 +17,12 @@ After adding the linked Supabase project's public URL and publishable key to `fi
 
 On Preview commit `47ad500a3`, direct requests to Lead Finder, Mailboxes, CSV import, Campaigns, and Unibox all reached Demail sign-in. For signed-in visual verification, also check that the lead map center and radius preview match the search form, map pins open the intended result, CSV steps receive keyboard focus, and campaign breakdown metrics agree across narrow and wide layouts.
 
+The public landing page at commit `e985b6774` rendered locally in Chromium at 390 and 1440 pixels without horizontal overflow. The landing headline and sign-in link were present. This check covers the public page only.
+
+Check the centered sign-in and signup forms at the same widths. Verify locale switching, password-manager field labels, inline notices, and the return to the requested workspace route after sign-in.
+
+The local Chromium check rendered sign-in at 390 pixels and signup at 1440 pixels without horizontal overflow. Both displayed the expected heading and password autocomplete hint. The sign-in form retained the requested campaign route. The check used placeholder Supabase configuration and did not submit either form.
+
 1. Use desktop and mobile widths in one disposable workspace. As owner, open mailbox setup, import a controlled CSV, open the campaign launch review, and inspect results and inbox. Keep the campaign in draft during this check. Compare the saved email preview and missing-field warnings against MCP for the same campaign.
 2. Sign in with a separate user assigned the viewer role in the same workspace. Confirm they can inspect the campaign and results. Check that mailbox connection, contact import, campaign approval and inbox reply actions are unavailable. Verify that directly opening the SMTP connection page returns the viewer to Mailboxes.
 3. Switch to an independent workspace and open the disposable campaign URL. Record the outcome with the served SHA, role and viewport width.

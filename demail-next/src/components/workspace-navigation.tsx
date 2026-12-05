@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -12,17 +12,31 @@ export type NavigationSection = {
 export function WorkspaceNavigation({ sections, label }: { sections: NavigationSection[]; label: string }) {
   const pathname = usePathname();
   const [expanded, setExpanded] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const destinations = sections.flatMap((section) => section.links);
+  const active = destinations.find(({ href }) => href === pathname)
+    ?? destinations.find(({ href }) => href !== "/app" && pathname.startsWith(href + "/"));
 
   return (
-    <div>
+    <div onKeyDown={(event) => {
+      if (event.key === "Escape" && expanded && toggle.current?.getClientRects().length) {
+        event.preventDefault();
+        setExpanded(false);
+        toggle.current.focus();
+      }
+    }}>
       <button
+        ref={toggle}
         type="button"
         className="flex w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 md:hidden"
         aria-controls="workspace-navigation"
         aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
       >
-        {label}
+        <span className="min-w-0 text-left">
+          <span className="block text-xs text-slate-500">{label}</span>
+          {active && <span className="block truncate text-slate-900">{active.label}</span>}
+        </span>
         <span aria-hidden="true" className="text-lg leading-none">{expanded ? "−" : "+"}</span>
       </button>
       <nav id="workspace-navigation" aria-label={label} className={expanded ? "mt-3 md:mt-0" : "hidden md:block"}>

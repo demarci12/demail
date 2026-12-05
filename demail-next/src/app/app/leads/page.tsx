@@ -15,6 +15,12 @@ type Lead = {
   email: string | null; email_status: "valid" | "risky" | "invalid" | "unknown" | null; owner_name: string | null; site_status: string; score: number; contact_id: string | null;
 };
 const REACH_LABEL: Record<Reach, string> = { verified_email: "Verified email", email: "Email", phone: "Phone only", none: "No contact" };
+const EMAIL_STATUS_LABEL = {
+  valid: "Verified",
+  risky: "Risky",
+  invalid: "Invalid",
+  unknown: "Check inconclusive",
+} as const;
 const UUID = /^[0-9a-f-]{36}$/i;
 
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<Params> }) {
@@ -193,7 +199,11 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                               <td className="py-1.5 pr-2">{REACH_LABEL[reachability({ email: l.email, emailStatus: l.email_status, phone: l.phone })]}</td>
                               <td className="py-1.5 pr-2 break-all">
                                 {l.email ?? ""}
-                                {l.email && l.email_status && <span className="ml-1 text-xs text-slate-500">{l.email_status}</span>}
+                                {l.email && (
+                                  <span className="ml-1 text-xs text-slate-500">
+                                    {l.email_status ? EMAIL_STATUS_LABEL[l.email_status] : "Not checked"}
+                                  </span>
+                                )}
                                 {l.contact_id && <span className="ml-1 text-xs text-emerald-700">in contacts</span>}
                               </td>
                               <td className="py-1.5 pr-2">{l.phone ?? ""}</td>

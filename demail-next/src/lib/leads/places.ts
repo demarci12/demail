@@ -80,6 +80,7 @@ export function googleProvider(apiKey: string): PlaceProvider {
     async search(q, fetcher) {
       const res = await fetcher("https://places.googleapis.com/v1/places:searchText", {
         method: "POST",
+        signal: AbortSignal.timeout(12_000),
         headers: { "Content-Type": "application/json", "X-Goog-Api-Key": apiKey, "X-Goog-FieldMask": GOOGLE_FIELDS },
         body: JSON.stringify({
           textQuery: `${q.category} in ${q.place}`.slice(0, 200),

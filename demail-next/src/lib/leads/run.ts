@@ -138,7 +138,8 @@ export async function runSearch(org: string, userId: string, input: SearchInput)
     places = provider.id === "overpass" ? await cached(admin, "overpass", key, () => provider.search(q, politeFetch)) : await provider.search(q, fetch);
   } catch (e) {
     console.error("lead search failed", e instanceof Error ? e.message : e);
-    return { ok: false, message: "The place service did not answer. Try again in a minute." };
+    const sourceName = { google: "Google Places", geoapify: "Geoapify", overpass: "OpenStreetMap" }[provider.id];
+    return { ok: false, message: `${sourceName} could not complete the search. Try again or select another source.` };
   }
   places = places.filter((place) => isWithinSearchRadius(q, place));
   const { data: search, error } = await admin

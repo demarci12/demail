@@ -4,7 +4,7 @@ import type { Database } from "@/lib/database.types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ImportRow } from "@/lib/csv";
 
-export const API_TABLES = ["contacts", "labels", "contact_labels", "campaigns", "suppressed_recipients", "mailboxes", "campaign_steps", "campaign_mailboxes", "campaign_contacts", "messages"] as const;
+export const API_TABLES = ["contacts", "labels", "contact_labels", "campaigns", "suppressed_recipients", "mailboxes", "campaign_steps", "campaign_mailboxes", "campaign_contacts", "messages", "threads"] as const;
 export type ApiTable = (typeof API_TABLES)[number];
 
 // The only way API code reaches the database: every statement is pinned to one workspace, and a row can never carry another organization_id.

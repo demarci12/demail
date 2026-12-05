@@ -17,15 +17,19 @@ export function describeReplyTransport(mailbox: ReplyMailbox) {
   const isSmtp = mailbox.provider === "smtp";
   const isResend = isSmtp && servers?.smtp_host === "smtp.resend.com";
   const address = process.env.RESEND_INBOUND_ADDRESS?.trim().toLowerCase();
-  const webhookConfigured = Boolean(isResend && address &&
-    mailbox.email.toLowerCase() === address &&
-    parseAddress(mailbox.reply_to || mailbox.email).address.toLowerCase() === address &&
-    process.env.RESEND_INBOUND_API_KEY?.trim() && webhookEnv().RESEND_WEBHOOK_SECRET);
+  const resendSetupIssue = isResend && !servers?.imap_host
+    ? !address || !process.env.RESEND_INBOUND_API_KEY?.trim() || !webhookEnv().RESEND_WEBHOOK_SECRET
+      ? "operator_configuration_required"
+      : mailbox.email.toLowerCase() !== address ||
+          parseAddress(mailbox.reply_to || mailbox.email).address.toLowerCase() !== address
+        ? "mailbox_address_mismatch"
+        : null
+    : null;
   const transport = mailbox.provider === "resend" ? "none" : !isSmtp ? "provider_sync"
-    : servers?.imap_host ? "imap" : webhookConfigured ? "resend_webhook" : "none";
+    : servers?.imap_host ? "imap" : isResend && !resendSetupIssue ? "resend_webhook" : "none";
   const nextAction = transport === "none"
     ? isResend ? "configure_resend_inbound" : "connect_imap"
     : transport === "resend_webhook" || mailbox.last_synced_at
       ? "verify_reply_with_controlled_inbox" : "check_mailbox_sync";
-  return { transport, nextAction };
+  return { transport, nextAction, resendSetupIssue };
 }

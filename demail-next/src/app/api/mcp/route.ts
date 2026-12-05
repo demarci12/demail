@@ -13,6 +13,7 @@ import { listMailboxes } from "@/lib/api/mailboxes";
 import { DEFAULT_LIMIT, MAX_LIMIT } from "@/lib/api/pagination";
 import { readMailboxReadiness } from "@/lib/api/mailbox-readiness";
 import { importContactCsv, prepareContactCsv } from "@/lib/api/contact-import";
+import { listCampaignReplyThreads } from "@/lib/api/campaigns";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -66,6 +67,7 @@ const call = z.discriminatedUnion("name", [
   z.object({ name: z.literal("list_mailboxes"), arguments: listArgs.optional() }),
   z.object({ name: z.literal("list_campaigns"), arguments: listArgs.optional() }),
   z.object({ name: z.literal("get_campaign_outcomes"), arguments: outcomesArgs }),
+  z.object({ name: z.literal("list_campaign_reply_threads"), arguments: enrollmentArgs }),
   z.object({ name: z.literal("get_campaign"), arguments: idArgs }),
   z.object({ name: z.literal("inspect_campaign_launch"), arguments: idArgs }),
   z.object({ name: z.literal("list_campaign_steps"), arguments: listStepArgs }),
@@ -99,6 +101,7 @@ const toolScopes: Record<z.infer<typeof call>["name"], Scope> = {
   list_campaigns: "campaigns:read",
   get_campaign: "campaigns:read",
   get_campaign_outcomes: "campaigns:read",
+  list_campaign_reply_threads: "campaigns:read",
   inspect_campaign_launch: "campaigns:read",
   list_campaign_steps: "campaigns:read",
   preview_campaign_email: "campaigns:read",
@@ -154,6 +157,12 @@ const tools = [
     name: "get_campaign_outcomes",
     description: "Count messages sent, contacts that replied, and bounce events in a UTC date window. The unsubscribed contact count describes current audience state across all dates.",
     inputSchema: z.toJSONSchema(outcomesArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "list_campaign_reply_threads",
+    description: "List reply-thread IDs and status for a workspace campaign, without message content. Pass pagination.next_cursor unchanged to continue.",
+    inputSchema: z.toJSONSchema(enrollmentArgs),
     annotations: { readOnlyHint: true },
   },
   {
@@ -390,6 +399,9 @@ const handle = api(null, async ({ body, db, orgId, keyId, scopes, runWrite, requ
         } else if (toolRequest.name === "get_campaign_outcomes") {
           const { id, from, until } = toolRequest.arguments;
           result = await getCampaignOutcomes(db, id, from, until);
+        } else if (toolRequest.name === "list_campaign_reply_threads") {
+          const { id, limit = DEFAULT_LIMIT, cursor } = toolRequest.arguments;
+          result = await listCampaignReplyThreads(db, id, limit, cursor);
         } else if (toolRequest.name === "get_campaign") {
           result = await getCampaign(db, toolRequest.arguments.id);
         } else if (toolRequest.name === "create_campaign_draft") {

@@ -365,7 +365,10 @@ export default async function CampaignPage({
       <Card>
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-semibold">{t("cm.results")}</h2>
-          <span className="text-xs text-slate-600">{t("cm.resultsAllTime")}</span>
+          <div className="flex flex-wrap items-baseline gap-3 text-xs">
+            <span className="text-slate-600">{t("cm.resultsAllTime")}</span>
+            <Link href={`/app/unibox?campaign=${id}`} className="font-medium text-sky-700 underline">{t("ub.campaignReplies")}</Link>
+          </div>
         </div>
         {engagementError ? <Alert>{t("cm.resultsUnavailable")}</Alert> : (
           <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3 lg:grid-cols-5">

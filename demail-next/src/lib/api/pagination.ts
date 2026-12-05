@@ -37,6 +37,8 @@ export function parseLimit(raw: string | null): number {
 // PostgREST or-filter for rows after the cursor, ordered by (created_at, id) ascending. Inputs are validated by decodeCursor.
 export const afterCursorFilter = (c: Cursor) => `created_at.gt.${c.t},and(created_at.eq.${c.t},id.gt.${c.id})`;
 
+export const olderThreadFilter = (c: Cursor) => `last_message_at.lt.${c.t},and(last_message_at.eq.${c.t},id.lt.${c.id})`;
+
 // rows holds limit + 1 rows when more exist.
 export function pageOf<T extends { created_at: string; id: string }>(rows: T[], limit: number) {
   const more = rows.length > limit;

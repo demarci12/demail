@@ -4,7 +4,7 @@ import { parseStepFields } from "@/lib/campaign-step-fields";
 import { SAMPLE_CONTACT, contactData, renderEmailPreview } from "@/lib/merge";
 import { readCampaignPersonalization, readCampaignStructure } from "./campaign-readiness";
 import { dbFail, notFound, parseBody } from "./handler";
-import { afterCursorFilter, decodeCursor, isUuid, pageOf } from "./pagination";
+import { afterCursorFilter, decodeCursor, encodeCursor, isUuid, olderThreadFilter, pageOf } from "./pagination";
 import { campaignMetadataWriteFail } from "./campaign-state";
 import { CAMPAIGN_COLUMNS, CAMPAIGN_METADATA_COLUMNS, campaignCreate, campaignSendResolution, campaignUpdate } from "./schemas";
 import type { ScopedDb } from "./scope";
@@ -23,6 +23,20 @@ export async function listCampaigns(db: ScopedDb, limit: number, cursor?: string
   const { data, error } = await query;
   if (error) dbFail(error);
   return pageOf((data ?? []) as unknown as { created_at: string; id: string }[], limit);
+}
+
+export async function listCampaignReplyThreads(db: ScopedDb, id: string, limit: number, cursor?: string) {
+  await getCampaign(db, id);
+  let query = db.select("threads", "id, mailbox_id, last_message_at, status, intent, is_unread")
+    .eq("campaign_id", id).order("last_message_at", { ascending: false }).order("id", { ascending: false }).limit(limit + 1);
+  if (cursor) query = query.or(olderThreadFilter(decodeCursor(cursor)));
+  const { data, error } = await query;
+  if (error) dbFail(error);
+  const rows = (data ?? []) as unknown as { id: string; last_message_at: string }[];
+  const page = rows.slice(0, limit);
+  const last = page.at(-1);
+  const nextCursor = rows.length > limit && last ? encodeCursor({ t: last.last_message_at, id: last.id }) : null;
+  return { data: page, pagination: { limit, has_more: nextCursor !== null, next_cursor: nextCursor } };
 }
 
 export async function getCampaign(db: ScopedDb, id: string) {

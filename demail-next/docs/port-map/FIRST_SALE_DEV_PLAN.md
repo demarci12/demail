@@ -18,11 +18,15 @@ Next, use Warmbly's campaign and mailbox screens to carry through the pilot work
 
 The mailbox screen follows the account-status hierarchy in Warmbly's `web/src/app/app/emails/page.tsx`. Demail separates sending status from reply readiness, keeps connection actions visible at narrow widths, and shows the same reply transport on the dashboard and through MCP. The operator should check a send-only Resend mailbox, an IMAP mailbox awaiting its first sync, and a mailbox that has synced.
 
+The shared reply-transport check now distinguishes a Resend operator setup issue from a mailbox or reply-to address mismatch. The Mailboxes page displays the corresponding instruction and `mailbox_readiness` exposes the same issue under `reply_sync_evidence.resend_setup_issue` when applicable. Run readiness again after correcting the configuration, then verify receipt of a controlled reply.
+
 The audience import screen follows the upload, mapping, review, and results order in Warmbly's `web/src/components/app/contacts/ImportWizard.tsx`. Demail previews a small sample and reports duplicate and syntax-invalid entries before writing. Workspace suppression is checked during the import. Verify the preview and final counts with the same CSV used in the MCP acceptance case.
 
 The campaign review uses Warmbly's `web/src/components/app/campaigns/review/CampaignReviewView.tsx` as the reference for keeping checks visible when the operator approves launch. Demail places the launch decision alongside sender, merge field, and audience findings on wider screens. A read-only session can inspect the findings and a failed check load requires a refresh before approval.
 
 The conversation view draws on Warmbly's `web/src/app/app/unibox/page.tsx` and `web/src/lib/uniboxLayout.ts`. On wide screens a conversation rail stays beside the selected thread. Narrow screens use one pane and provide a link back to the current inbox or archive. Unibox mutations require workspace write access.
+
+The Demail inbox follows Warmbly's date-and-ID ordering from `GetIncoming` in `internal/repository/pg_unibox.go`. The Older link retains workspace filters and includes a tie-breaker so threads with the same timestamp remain reachable across pages. Verify with a fixture spanning a page boundary. MCP `list_campaign_reply_threads` shares that ordering and requires `campaigns:read`. It returns workspace-scoped inbox thread metadata without subjects, snippets or message bodies. Verify a controlled reply against the matching inbox thread and repeat with a key from a different workspace.
 
 The campaign results panel follows the metric hierarchy in Warmbly's `web/src/app/app/analytics/page.tsx`. Demail shows lifetime sends and engagement above the step and mailbox breakdowns, with denominators beside open and click rates. Data errors have explicit states. The campaign screen sends the operator through the approval review before starting a draft or resuming a paused campaign.
 
@@ -45,12 +49,15 @@ MCP launch review also reports aggregate personalization warnings for each affec
 
 Packages 1–3 can be implemented independently after the production baseline is identified. Package 4 depends on workspace and mailbox state. The live campaign exercise in package 5 depends on 1–4, and the reply/opt-out exercise in package 6 uses messages from that run. Use the same run to verify package 7. After the pilot, apply this process to the rest of the [57-item review backlog](WARMBLY_PARITY_STATUS.md) and the [component inventory](WARMBLY_COMPONENT_SCOPE.md).
 
-## Start with the current release blockers
+## Verified baseline and open release gates
 
-1. Confirm the schema and cron configuration for the production Supabase project. Vercel was verified serving `c94b165`. The available Supabase identity previously lacked permission to verify the rollout. Confirm migrations `20260101005600` and `20260101005700` before using their deployed MCP paths.
-2. Keep the sender replacement rollout tied to migration `20260101005800` and verify the production schema before deploying commit `b77e9f004` or a successor that calls it. Smoke-test dashboard and MCP sender replacement, including an invalid replacement preserving existing assignments.
-3. Exercise the supported MCP path from a real client using a scoped workspace key. Record initialization, tool discovery, draft creation, sender assignment, contact enrollment, readiness, replay, and denial for a second workspace. Complete one consent flow, one launch, and the reply and unsubscribe paths before charging.
-4. Prioritize fixes discovered by the controlled run. Use the [release checklist](RELEASE_QUALITY.md) to record the Git SHA, migration state, environment, verified cases, recovery outcomes and remaining blockers. Keep provider credentials and message bodies out of the evidence.
+The campaign results link opens a filtered inbox for the same campaign. Like Warmbly's campaign filter in `internal/app/unibox/search.go`, the dashboard validates campaign ownership before listing threads. Open and archived threads are included by default, matching the MCP view. Verify both views against the same controlled reply.
+
+1. Production was verified at `d470708dc` on December 4, 2026. Supabase had 78 migrations through `20260101007400`, fresh successful send and reply-sync heartbeats, and campaign dispatch enabled.
+2. The production SMTP test accepted three sends and an inbox owner confirmed receipt. The production MCP run covered 29 tools, including workspace isolation, import and export, sender assignment, enrollment, and operator-confirmed recovery with disposable records.
+3. Review the Warmbly-inspired design build and new preview tool in a signed-in workspace. Exercise owner and read-only views. The Vercel Preview build is ready, and the production tool verification applies to its earlier production revision.
+4. Configure the Resend inbound API key and signing secret before the controlled live reply test. Verify one-click unsubscribe from a delivered message, provider bounce handling and a provider-side interruption. The database and synthetic HTTP recovery checks are recorded in the [release checklist](RELEASE_QUALITY.md).
+5. Agree pilot price, sending limits and support with the first buyer. Verify workspace access and provisioning, then record the invoice and pilot outcome.
 
 Use the [first-sale release run](FIRST_SALE_RELEASE_RUN.md) to collect the deployed workflow evidence and carry out the pilot.
 

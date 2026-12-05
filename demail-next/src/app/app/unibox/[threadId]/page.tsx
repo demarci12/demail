@@ -79,6 +79,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
           {campaign && (
             <>
               {" "}· {t("ub.campaignWord")} <Link href={`/app/campaigns/${campaign.id}`} className="underline">{campaign.name}</Link>
+              {" "}· <Link href={`/app/unibox?campaign=${campaign.id}`} className="underline">{t("ub.campaignReplies")}</Link>
             </>
           )}
         </p>

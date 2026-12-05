@@ -1,13 +1,19 @@
 # First-sale release run
 
-Use an isolated Vercel deployment, a dedicated Supabase environment, and inboxes that the pilot operator controls. Record the deployment SHA, Supabase project reference, UTC reporting window, timestamps, and resulting counts. Use test API keys with only the required workspace scopes. Keep credentials, bearer tokens, and message bodies out of the evidence.
+Use the existing Demail Supabase project, a disposable workspace and inboxes that the pilot operator controls. Record the deployment SHA, Supabase project reference, workspace ID, UTC reporting window, timestamps, and resulting counts. Use test API keys with only the required workspace scopes. Keep credentials, bearer tokens, and message bodies out of the evidence.
 
 ## Prepare and deploy
 
-1. Confirm the Vercel project uses `demail-next` as its root. Verify that the deployment and Supabase project are the intended environment. Compare the entire migration ledger to the candidate tree. Check migrations 005600 through 007200 in particular, since they cover the new MCP, onboarding, recovery, reporting, and send admission paths.
+1. Confirm the Vercel project uses `demail-next` as its root. Verify that the deployment and Supabase project are the intended environment. Compare the entire migration ledger to the candidate tree, including 005600 through 007400 for MCP, onboarding, recovery, reporting, send admission and CSV import.
 2. Apply pending migrations in order. Keep the candidate app deployment pending until the schema is ready. Set the database dispatch hold and drain existing sends using the procedure below. Leave compatible migrations installed on rollback.
-3. Deploy the candidate to the isolated environment. Verify the served SHA and sign-in redirect. Keep the staging scheduler targeted at the staging URL. Use the existing deployment and scheduler instructions in [Setup and upgrade](../../README.md#setup), then verify the scheduler while dispatch is held.
+3. Use a protected Vercel Preview for signed-in checks once its Supabase connection is available. Verify the served SHA and sign-in redirect. Keep scheduled traffic pointed at the existing production URL when Preview shares the Supabase project. Use [Setup and upgrade](../../README.md#setup) for the production promotion, then verify the scheduler while dispatch is held.
 4. Sign in as the pilot workspace owner or administrator and connect one Google, Microsoft, or SMTP mailbox. Save the verified connection method and test delivery outcome. Add an independent workspace and read-only key for isolation checks.
+
+## Verify the signed-in design
+
+1. Use desktop and mobile widths in one disposable workspace. As owner, open mailbox setup, import a controlled CSV, open the campaign launch review, and inspect results and inbox. Keep the campaign in draft during this check. Compare the saved email preview and missing-field warnings against MCP for the same campaign.
+2. Sign in with a separate user assigned the viewer role in the same workspace. Confirm they can inspect the campaign and results. Check that mailbox connection, contact import, campaign approval and inbox reply actions are unavailable. Verify that directly opening the SMTP connection page returns the viewer to Mailboxes.
+3. Switch to an independent workspace and open the disposable campaign URL. Record the outcome with the served SHA, role and viewport width.
 
 ## Pause and drain campaign dispatch
 
@@ -22,7 +28,7 @@ Wait for prior send calls to finish, including requests that started before the 
 
 ### Verify the scheduler while dispatch is held
 
-Record a baseline from the isolated database, then repeat this query after two scheduled minutes without triggering either route manually:
+Record a baseline from the linked database, then repeat this query after two scheduled minutes without triggering either route manually:
 
 ```sql
 select job, runs, last_run_at, last_ok_at, last_ok
@@ -44,8 +50,8 @@ Both job counters should advance and both latest runs should report success. The
 
 1. Have the authorized user launch the campaign in the dashboard. Observe provider delivery and record the time, recorded send count, and the next step. Check that the campaign stays within its send window, minimum gap, and configured budget.
 2. Reply from one inbox, unsubscribe from another using the message link, and use a controlled hard-bounce fixture for a third. Verify that each applicable enrollment stops, that automatic replies behave as configured, and that replaying the sync fetch does not double-count the bounce.
-3. In the isolated environment, interrupt a send between provider submission and result persistence. Confirm there is one reservation, a retry cannot dispatch the same step again, and the enrollment appears in `list_campaign_sends_needing_review`. Pause the campaign. Obtain provider confirmation before recording a resolution with the documented send-review endpoint. Confirm the audit entry and verify that already-stopped enrollments stay stopped.
-4. Run `get_campaign_outcomes` for the same UTC window and reconcile recorded sends, unique human replies, and bounce events against observed provider and inbox events. Compare the current unsubscribed-audience snapshot separately. Export the controlled contacts and verify their workspace and expected fields.
+3. With a controlled test campaign and sender, interrupt only that send between provider submission and result persistence. Confirm there is one reservation, a retry cannot dispatch the same step again, and the enrollment appears in `list_campaign_sends_needing_review`. Pause the campaign. Obtain provider confirmation before recording a resolution with the documented send-review endpoint. Confirm the audit entry and verify that already-stopped enrollments stay stopped.
+4. Run `get_campaign_outcomes` for the same UTC window and reconcile recorded sends, unique human replies, and bounce events against observed provider and inbox events. Open Campaign replies from the results page and compare thread IDs and status with `list_campaign_reply_threads`. Open a thread, return through its Campaign replies link, and confirm the same campaign is selected. Verify that a key from the independent workspace receives a not-found response for the campaign. Compare the current unsubscribed-audience snapshot separately. Export the controlled contacts and verify their workspace and expected fields.
 
 Give the pilot operator the [customer quickstart](../FIRST_PILOT_QUICKSTART.md) with the signed scope, workspace invitation, and support contact after the controlled run passes.
 

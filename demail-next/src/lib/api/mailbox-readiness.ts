@@ -48,6 +48,7 @@ export async function readMailboxReadiness(db: ScopedDb, orgId: string) {
       transport: reply.transport,
       last_successful_sync_at: connectedMailbox.last_synced_at,
       next_action: reply.nextAction,
+      ...(reply.resendSetupIssue ? { resend_setup_issue: reply.resendSetupIssue } : {}),
     } : null,
     connection_methods: methods,
     connection_handoff: connectedMailboxAvailable ? null : {

@@ -103,7 +103,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
             {(mailboxes ?? []).map((m) => {
               const h = healthById.get(m.id);
               const band = (h?.band ?? "healthy") as Band;
-              const { transport, nextAction } = describeReplyTransport({ ...m, mailbox_servers: serversById.get(m.id) ?? null });
+              const { transport, resendSetupIssue } = describeReplyTransport({ ...m, mailbox_servers: serversById.get(m.id) ?? null });
               const dayStart = localDayStart(now, m.timezone).getTime();
               const sentToday = (recent ?? []).filter((x) => x.sender_mailbox_id === m.id && new Date(x.sent_at).getTime() >= dayStart).length;
               return (
@@ -120,7 +120,8 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                 </td>
                 <td className="p-3 text-slate-600">
                   {transport === "none"
-                    ? t(nextAction === "configure_resend_inbound" ? "mb.resendInboundNeeded" : "mb.sendOnly")
+                    ? t(resendSetupIssue === "mailbox_address_mismatch" ? "mb.resendInboundMismatch"
+                      : resendSetupIssue ? "mb.resendInboundNeeded" : "mb.sendOnly")
                     : transport === "resend_webhook"
                       ? t("mb.resendReplyTest")
                       : m.last_synced_at

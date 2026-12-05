@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
 import { Alert, Card, PageHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -6,24 +7,48 @@ import { Select } from "@/components/ui/input";
 import { INTENTS, isIntent } from "@/lib/ai/shared";
 import { getT } from "@/lib/i18n/server";
 import { tLabel } from "@/lib/i18n";
+import { decodeCursor, encodeCursor, isUuid, olderThreadFilter } from "@/lib/api/pagination";
 import { syncNow } from "./actions";
 import { UniboxLive } from "./live";
 const PAGE = 30;
-type Search = { error?: string; mailbox?: string; status?: string; unread?: string; intent?: string; before?: string };
+type Search = { error?: string; mailbox?: string; status?: string; unread?: string; intent?: string; before?: string; cursor?: string; campaign?: string };
 export default async function UniboxPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
   const { supabase, org, canWrite } = await getOrgContext();
   const tr = await getT();
-  const status = sp.status === "archived" ? "archived" : "open";
+  const campaignId = sp.campaign && isUuid(sp.campaign) ? sp.campaign : null;
+  if (sp.campaign) {
+    if (!campaignId) notFound();
+    const { data: campaign, error } = await supabase.from("campaigns").select("id")
+      .eq("organization_id", org.id).eq("id", campaignId).maybeSingle();
+    if (error) throw new Error("Could not load campaign");
+    if (!campaign) notFound();
+  }
+  const status = sp.status === "archived" ? "archived" : sp.status === "open" || !campaignId ? "open" : "all";
   const { data: boxes } = await supabase.from("mailboxes").select("id, email, provider, status").eq("organization_id", org.id).order("email");
   const mailboxes = boxes ?? [];
   const oauth = mailboxes.filter((m) => m.provider !== "resend");
   const before = sp.before && !Number.isNaN(Date.parse(sp.before)) ? sp.before : null;
-  let q = supabase.from("threads").select("*").eq("organization_id", org.id).eq("status", status).order("last_message_at", { ascending: false }).limit(PAGE + 1);
+  let cursor: ReturnType<typeof decodeCursor> | null = null;
+  if (sp.cursor) {
+    try {
+      cursor = decodeCursor(sp.cursor);
+    } catch {
+      // Stale or malformed links open the newest page.
+    }
+  }
+  let q = supabase.from("threads").select("*").eq("organization_id", org.id)
+    .order("last_message_at", { ascending: false }).order("id", { ascending: false }).limit(PAGE + 1);
+  if (status !== "all") q = q.eq("status", status);
+  if (campaignId) q = q.eq("campaign_id", campaignId);
   if (sp.mailbox && mailboxes.some((m) => m.id === sp.mailbox)) q = q.eq("mailbox_id", sp.mailbox);
   if (sp.unread === "1") q = q.eq("is_unread", true);
   if (isIntent(sp.intent)) q = q.eq("intent", sp.intent);
-  if (before) q = q.lt("last_message_at", before);
+  if (cursor) {
+    q = q.or(olderThreadFilter(cursor));
+  } else if (before) {
+    q = q.lt("last_message_at", before);
+  }
   const { data } = await q;
   const rows = data ?? [];
   const threads = rows.slice(0, PAGE);
@@ -32,17 +57,21 @@ export default async function UniboxPage({ searchParams }: { searchParams: Promi
   const contacts = new Map((contactRows ?? []).map((c) => [c.id, c]));
   const boxEmail = new Map(mailboxes.map((m) => [m.id, m.email]));
   const params = new URLSearchParams();
-  if (status === "archived") params.set("status", "archived");
+  if (campaignId) params.set("campaign", campaignId);
+  if (status !== "all" && (campaignId || status === "archived")) params.set("status", status);
   if (sp.mailbox) params.set("mailbox", sp.mailbox);
   if (sp.unread === "1") params.set("unread", "1");
   if (isIntent(sp.intent)) params.set("intent", sp.intent);
   const nextParams = new URLSearchParams(params);
-  if (rows.length > PAGE) nextParams.set("before", threads[threads.length - 1].last_message_at);
+  if (rows.length > PAGE) {
+    const last = threads[threads.length - 1];
+    nextParams.set("cursor", encodeCursor({ t: last.last_message_at, id: last.id }));
+  }
   return (
     <div className="flex max-w-4xl flex-col gap-4">
       <UniboxLive organizationId={org.id} />
       <PageHeader
-        title={tr("nav.unibox")}
+        title={tr(campaignId ? "ub.campaignReplies" : "nav.unibox")}
         actions={
           <>
             {canWrite && (
@@ -61,8 +90,16 @@ export default async function UniboxPage({ searchParams }: { searchParams: Promi
         }
       />
       {sp.error && <Alert>{sp.error}</Alert>}
+      {campaignId && (
+        <div className="flex flex-wrap gap-4 text-sm">
+          <Link href={`/app/campaigns/${campaignId}`} className="text-sky-700 underline">{tr("ub.campaignWord")}</Link>
+          <Link href="/app/unibox" className="text-sky-700 underline">{tr("ub.back")}</Link>
+        </div>
+      )}
       <form className="flex flex-wrap items-center gap-2 text-sm" method="get">
+        {campaignId && <input type="hidden" name="campaign" value={campaignId} />}
         <Select name="status" defaultValue={status} className="w-32" aria-label={tr("ub.status")}>
+          {campaignId && <option value="all">{tr("ub.allStatuses")}</option>}
           <option value="open">{tr("ub.open")}</option>
           <option value="archived">{tr("ub.archived")}</option>
         </Select>
@@ -116,7 +153,7 @@ export default async function UniboxPage({ searchParams }: { searchParams: Promi
           })}
           {threads.length === 0 && (
             <li className="p-4 text-sm text-slate-500">
-              {oauth.length === 0 ? (
+              {campaignId ? tr("ub.noCampaignReplies") : oauth.length === 0 ? (
                 <>
                   {tr("ub.noMailbox")} <Link href="/app/mailboxes" className="underline">{tr("ub.connectOne")}</Link> {tr("ub.toRead")}
                 </>

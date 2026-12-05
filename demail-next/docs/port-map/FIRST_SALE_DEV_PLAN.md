@@ -24,6 +24,8 @@ On narrow screens the Mailboxes page stacks sender identity, sending and reply s
 
 The audience import screen follows the upload, mapping, review, and results order in Warmbly's `web/src/components/app/contacts/ImportWizard.tsx`. Demail previews a small sample and reports duplicate and syntax-invalid entries before writing. Workspace suppression is checked during the import. Verify the preview and final counts with the same CSV used in the MCP acceptance case.
 
+The Contacts list keeps selection, contact identity, subscription and verification visible on narrow screens. Verify long addresses, select-all behavior, and pagination after importing the controlled CSV.
+
 The campaign review uses Warmbly's `web/src/components/app/campaigns/review/CampaignReviewView.tsx` as the reference for keeping checks visible when the operator approves launch. Demail places the launch decision alongside sender, merge field, and audience findings on wider screens. A read-only session can inspect the findings and a failed check load requires a refresh before approval.
 
 The conversation view draws on Warmbly's `web/src/app/app/unibox/page.tsx` and `web/src/lib/uniboxLayout.ts`. On wide screens a conversation rail stays beside the selected thread. Narrow screens use one pane and provide a link back to the current inbox or archive. Unibox mutations require workspace write access.

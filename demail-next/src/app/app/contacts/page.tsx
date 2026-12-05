@@ -164,41 +164,42 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
               {t("contacts.bulk.apply")}
             </Button>
           </div>
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-slate-500">
-              <tr>
-                <th className="w-8 px-4 py-2">
+          <table role="table" className="block w-full text-sm lg:table">
+            <thead role="rowgroup" className="block text-left text-xs text-slate-500 lg:table-header-group">
+              <tr role="row" className="block lg:table-row">
+                <th scope="col" className="block w-full px-4 py-2 lg:table-cell lg:w-8">
                   <SelectAll />
+                  <span className="ml-2 lg:sr-only">{t("ct.selectAll")}</span>
                 </th>
-                <th className="px-4 py-2">{t("contacts.col.email")}</th>
-                <th className="px-4 py-2">{t("contacts.col.name")}</th>
-                <th className="px-4 py-2">{t("contacts.col.company")}</th>
-                <th className="px-4 py-2">{t("contacts.col.status")}</th>
-                <th className="px-4 py-2">{t("contacts.col.verification")}</th>
+                <th scope="col" className="sr-only px-4 py-2 lg:not-sr-only lg:table-cell">{t("contacts.col.email")}</th>
+                <th scope="col" className="sr-only px-4 py-2 lg:not-sr-only lg:table-cell">{t("contacts.col.name")}</th>
+                <th scope="col" className="sr-only px-4 py-2 lg:not-sr-only lg:table-cell">{t("contacts.col.company")}</th>
+                <th scope="col" className="sr-only px-4 py-2 lg:not-sr-only lg:table-cell">{t("contacts.col.status")}</th>
+                <th scope="col" className="sr-only px-4 py-2 lg:not-sr-only lg:table-cell">{t("contacts.col.verification")}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup" className="block lg:table-row-group">
               {(contacts ?? []).map((c) => (
-                <tr key={c.id} className="border-t border-slate-100 hover:bg-slate-50">
-                  <td className="px-4 py-2">
+                <tr key={c.id} role="row" className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-slate-100 px-4 py-3 hover:bg-slate-50 lg:table-row lg:p-0">
+                  <td role="cell" className="col-start-2 row-start-1 justify-self-end lg:px-4 lg:py-2">
                     <input type="checkbox" name="id" value={c.id} aria-label={t("contacts.select", { email: c.email })} />
                   </td>
-                  <td className="px-4 py-2">
-                    <Link href={`/app/contacts/${c.id}`} className="text-sky-700 hover:underline">
+                  <td role="cell" className="col-span-2 col-start-1 row-start-1 min-w-0 pr-8 lg:px-4 lg:py-2">
+                    <Link href={`/app/contacts/${c.id}`} className="break-all font-medium text-sky-700 hover:underline lg:font-normal">
                       {c.email}
                     </Link>
                   </td>
-                  <td className="px-4 py-2">{[c.first_name, c.last_name].filter(Boolean).join(" ")}</td>
-                  <td className="px-4 py-2">{c.company}</td>
-                  <td className="px-4 py-2">{c.subscribed ? t("contacts.subscribed") : t("contacts.unsubscribed")}</td>
-                  <td className="px-4 py-2">
+                  <td role="cell" className="min-w-0 break-words text-slate-600 lg:px-4 lg:py-2">{[c.first_name, c.last_name].filter(Boolean).join(" ")}</td>
+                  <td role="cell" className="min-w-0 break-words text-slate-600 lg:px-4 lg:py-2">{c.company}</td>
+                  <td role="cell" className="lg:px-4 lg:py-2">{c.subscribed ? t("contacts.subscribed") : t("contacts.unsubscribed")}</td>
+                  <td role="cell" className="lg:px-4 lg:py-2">
                     <span className={c.verify_status === "invalid" ? "text-red-700" : c.verify_status === "risky" ? "text-amber-700" : c.verify_status === "valid" ? "text-emerald-700" : "text-slate-500"}>{t(`contacts.verify.${c.verify_status && VERIFY.has(c.verify_status) ? c.verify_status : "unverified"}` as MessageKey)}</span>
                   </td>
                 </tr>
               ))}
               {(contacts ?? []).length === 0 && (
-                <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                <tr role="row" className="block lg:table-row">
+                  <td role="cell" colSpan={6} className="block px-4 py-8 text-center text-slate-500 lg:table-cell">
                     {filtered ? t("contacts.none.filtered") : t("contacts.none")}
                   </td>
                 </tr>

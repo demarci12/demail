@@ -282,6 +282,7 @@ export const en = {
   "cp.first": "Create your first campaign",
   "cp.noneText": "A campaign sends a sequence of emails to your contacts from your connected mailboxes. Connect a mailbox and add contacts first.",
   "cp.count": "{n} campaigns",
+  "cp.countOne": "1 campaign",
   "cp.all": "All",
   "cp.search": "Search campaigns",
   "cp.noneSearch": "No campaigns match this search",

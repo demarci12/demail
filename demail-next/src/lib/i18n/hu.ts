@@ -283,6 +283,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "cp.first": "Hozza létre az első kampányt",
   "cp.noneText": "A kampány e-mailek sorozatát küldi a névjegyeinek a csatlakoztatott postafiókokból. Előbb csatlakoztasson egy postafiókot, és adjon hozzá névjegyeket.",
   "cp.count": "{n} kampány",
+  "cp.countOne": "1 kampány",
   "cp.all": "Összes",
   "cp.search": "Kampányok keresése",
   "cp.noneSearch": "Nincs a keresésnek megfelelő kampány",

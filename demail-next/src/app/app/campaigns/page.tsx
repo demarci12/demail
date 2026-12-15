@@ -52,7 +52,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
         <div className="flex items-center gap-3">
           <h1 className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{t("nav.campaigns")}</h1>
           <span aria-hidden="true" className="h-4 w-px bg-slate-200" />
-          <span className="text-[13px] text-slate-700">{t("cp.count", { n: all.length })}</span>
+          <span className="text-[13px] text-slate-700">{all.length === 1 ? t("cp.countOne") : t("cp.count", { n: all.length })}</span>
         </div>
         {canWrite && (
           <Link href="/app/campaigns/new" className={buttonClass("primary")}>

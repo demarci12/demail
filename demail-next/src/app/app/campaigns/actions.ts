@@ -1,6 +1,7 @@
 "use server";
 
-import { stepFields } from "@/lib/campaign-step-fields";
+import { parseStepFields, stepFields } from "@/lib/campaign-step-fields";
+import { readRules } from "@/lib/segments/rules";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -13,7 +14,7 @@ import { aiCall, aiErrorMessage } from "@/lib/ai/run";
 import { stepDraftMessages } from "@/lib/ai/prompts";
 import { parseStepDraft } from "@/lib/ai/shared";
 import { cleanPath, cleanText, isSafeCompany } from "@/lib/input";
-import type { Database } from "@/lib/database.types";
+import type { Database, Json } from "@/lib/database.types";
 import { RULE_INTENTS, RULE_TRIGGERS } from "@/lib/send/rules";
 import { BRANCH_ACTIONS, BRANCH_CONDITIONS, graphProblems, type BranchAction, type BranchCondition } from "@/lib/send/branch";
 import { recordAudit } from "@/lib/audit";
@@ -45,6 +46,76 @@ export async function createCampaign(formData: FormData) {
   if (error || !data) redirect("/app/campaigns/new?error=" + encodeURIComponent("Could not create the campaign."));
   revalidatePath("/app/campaigns");
   redirect(`/app/campaigns/${data.id}`);
+}
+const guidedSchema = z.object({
+  name: z.string(),
+  timezone: z.string(),
+  mailboxes: z.array(uuid).min(1).max(100),
+  audience: z.string().regex(/^(all|label:[0-9a-f-]{36}|segment:[0-9a-f-]{36})$/),
+  emails: z.array(z.object({ subject: z.string(), body: z.string(), waitDays: z.coerce.number().int().min(0).max(60) })).min(1).max(10),
+});
+// The guided first campaign: one submit creates a draft with senders, steps and contacts, then opens the launch review.
+export async function createGuidedCampaign(formData: FormData) {
+  const { supabase, org, canWrite } = await getOrgContext();
+  const fail = (m: string): never => redirect("/app/campaigns/guided?error=" + encodeURIComponent(m));
+  if (!canWrite) redirect("/app/campaigns");
+  let emails: unknown = null;
+  try { emails = JSON.parse(String(formData.get("emails") ?? "[]")); } catch { fail("Check the emails."); }
+  const input = guidedSchema.safeParse({
+    name: formData.get("name"),
+    timezone: formData.get("timezone"),
+    mailboxes: formData.getAll("mailbox").map(String),
+    audience: formData.get("audience"),
+    emails,
+  });
+  if (!input.success) fail("Pick a sender, an audience and fill in every email.");
+  const g = input.data!;
+  const parsed = campaignSettings.safeParse({
+    name: g.name, timezone: g.timezone, send_days: 62, send_start: "08:00", send_end: "18:00",
+    track_opens: true, track_clicks: true, stop_on_reply: true, skip_holidays: false, esp_matching: false,
+  });
+  if (!parsed.success) fail("Give the campaign a name.");
+  const steps = g.emails.map((e, i) => ({ email: parseStepFields("email", { subject: e.subject, body_plain: e.body }), wait: i > 0 ? Math.max(1, e.waitDays) : 0 }));
+  if (steps.some((s) => !s.email)) fail("Every email needs a subject and a body.");
+  const { data: camp, error } = await supabase.from("campaigns").insert({ ...parsed.data!, organization_id: org.id }).select("id").single();
+  if (error || !camp) fail("Could not create the campaign.");
+  const id = camp!.id;
+  // From here the draft exists, so problems are reported on the campaign page where they can be fixed.
+  const { error: sendersError } = await supabase.rpc("replace_campaign_senders", { p_org: org.id, p_campaign: id, p_mailbox_ids: g.mailboxes });
+  if (sendersError) back(id, "error", "The campaign was created, but the senders could not be saved.");
+  for (const s of steps) {
+    if (s.wait) {
+      const waitError = await insertStep(supabase, org.id, id, { type: "wait", name: null, subject: null, body_plain: null, wait_seconds: s.wait * 86400 });
+      if (waitError) back(id, "error", "The campaign was created, but not every step could be added.");
+    }
+    const stepError = await insertStep(supabase, org.id, id, s.email!);
+    if (stepError) back(id, "error", "The campaign was created, but not every step could be added.");
+  }
+  let ids: string[] = [];
+  const [kind, ref] = g.audience.split(":");
+  for (let from = 0; ids.length < 50000; from += 1000) {
+    const page =
+      kind === "label"
+        ? await supabase.from("contact_labels").select("contact_id").eq("label_id", ref).eq("organization_id", org.id).order("contact_id").range(from, from + 999).then((r) => ({ error: r.error, rows: r.data?.length ?? 0, ids: r.data?.map((c) => c.contact_id) ?? [] }))
+        : kind === "segment"
+          ? await segmentIds(supabase, org.id, ref, from)
+          : await supabase.from("contacts").select("id").eq("organization_id", org.id).eq("subscribed", true).order("id").range(from, from + 999).then((r) => ({ error: r.error, rows: r.data?.length ?? 0, ids: r.data?.map((c) => c.id) ?? [] }));
+    if (page.error) back(id, "error", "The campaign was created, but the contacts could not be read.");
+    ids = ids.concat(page.ids);
+    if (page.rows < 1000) break;
+  }
+  for (let i = 0; i < ids.length; i += 1000) {
+    const { error: enrollError } = await supabase.rpc("enroll_contacts", { p_campaign: id, p_contact_ids: ids.slice(i, i + 1000) });
+    if (enrollError) back(id, "error", "The campaign was created, but the contacts could not be added.");
+  }
+  revalidatePath("/app/campaigns");
+  redirect(`/app/campaigns/${id}/review?created=1`);
+}
+async function segmentIds(supabase: OrgSupabase, orgId: string, segmentId: string, from: number) {
+  const { data: seg } = await supabase.from("segments").select("rules").eq("id", segmentId).eq("organization_id", orgId).maybeSingle();
+  if (!seg) return { error: null, rows: 0, ids: [] as string[] };
+  const { data, error } = await supabase.rpc("contacts_search", { p_org: orgId, p_rules: readRules(seg.rules) as unknown as Json, p_extra: null, p_q: null }).select("id, subscribed").range(from, from + 999);
+  return { error, rows: data?.length ?? 0, ids: data?.filter((c) => c.subscribed).map((c) => c.id) ?? [] };
 }
 async function editableCampaign(id: string) {
   const ctx = await getOrgContext();

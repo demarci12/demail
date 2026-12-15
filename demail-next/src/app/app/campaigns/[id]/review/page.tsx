@@ -12,7 +12,8 @@ type Missing = { contact_id: string; email: string; missing: string[]; total: nu
 function Issue({ children }: { children: ReactNode }) {
   return <li className="text-amber-800">{children}</li>;
 }
-export default async function CampaignReviewPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function CampaignReviewPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string }> }) {
+  const created = (await searchParams).created === "1";
   const { id } = await params;
   const t = await getT();
   const { supabase, org, canWrite } = await getOrgContext();
@@ -71,6 +72,7 @@ export default async function CampaignReviewPage({ params }: { params: Promise<{
   if (!activeCount) setupIssues.push(t("rv.needContacts"));
   return (
     <PageFrame {...frame}>
+      {created && <Alert tone="info">{t("rv.created")}</Alert>}
       <p className="text-sm text-slate-600">{t("rv.intro")}</p>
       <a href="#launch-decision" className="self-start text-sm font-medium text-sky-700 underline lg:hidden">
         {t("rv.launchDecision")}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CircleCheck, FileText, Pause, Plus, Search, type LucideIcon } from "lucide-react";
+import { CircleCheck, FileText, Pause, Plus, Search, Sparkles, type LucideIcon } from "lucide-react";
 import { getOrgContext } from "@/lib/org";
 import { Alert, EmptyState } from "@/components/ui/card";
 import { buttonClass } from "@/components/ui/button";
@@ -55,10 +55,16 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
           <span className="text-[13px] text-slate-700">{all.length === 1 ? t("cp.countOne") : t("cp.count", { n: all.length })}</span>
         </div>
         {canWrite && (
-          <Link href="/app/campaigns/new" className={buttonClass("primary")}>
-            <Plus aria-hidden="true" className="size-4" />
-            {t("cp.new")}
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link href="/app/campaigns/guided" className={buttonClass("secondary")}>
+              <Sparkles aria-hidden="true" className="size-3.5" />
+              {t("cp.guided")}
+            </Link>
+            <Link href="/app/campaigns/new" className={buttonClass("primary")}>
+              <Plus aria-hidden="true" className="size-4" />
+              {t("cp.new")}
+            </Link>
+          </div>
         )}
       </div>
 
@@ -108,7 +114,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
           title={t(q ? "cp.noneSearch" : selectedStatus ? "cp.noneFiltered" : "cp.none")}
           action={
             q || selectedStatus ? <Link href="/app/campaigns" className="text-sky-700 hover:underline">{t("ub.allStatuses")}</Link> :
-            canWrite ? <Link href="/app/campaigns/new" className={buttonClass("primary", "mt-1")}>{t("cp.first")}</Link> : undefined
+            canWrite ? <Link href="/app/campaigns/guided" className={buttonClass("primary", "mt-1")}>{t("cp.first")}</Link> : undefined
           }
         >
           {!q && !selectedStatus && t("cp.noneText")}

@@ -38,7 +38,7 @@ export default async function WorkspaceHome() {
       done: (mailboxes.count ?? 0) > 0,
     },
     { key: "contacts", title: t("home.contacts.title"), text: t("home.contacts.text"), href: "/app/contacts/import", cta: t("home.contacts.cta"), done: (contacts.count ?? 0) > 0 },
-    { key: "campaign", title: t("home.campaign.title"), text: t("home.campaign.text"), href: "/app/campaigns/new", cta: t("home.campaign.cta"), done: (campaigns.count ?? 0) > 0 },
+    { key: "campaign", title: t("home.campaign.title"), text: t("home.campaign.text"), href: "/app/campaigns/guided", cta: t("home.campaign.cta"), done: (campaigns.count ?? 0) > 0 },
     ...(canManage
       ? [{ key: "scheduler", title: t("home.scheduler.title"), text: t("home.scheduler.text"), href: "/app/settings/health", cta: t("home.scheduler.cta"), done: schedulerReady } satisfies Step]
       : []),

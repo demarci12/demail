@@ -1,11 +1,11 @@
 import { Fragment } from "react";
 import Link from "next/link";
 import { getOrgContext } from "@/lib/org";
-import { Alert, Card, PageHeader } from "@/components/ui/card";
+import { Alert, Card, PageFrame } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { displayName } from "@/lib/input";
-import {
+import { 
   createClientWorkspace,
   leaveAgency,
   openClient,
@@ -53,8 +53,7 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
     const sentTotal = (usage ?? []).reduce((n, u) => n + Number(u.sent_this_month), 0);
     const aiTotal = (usage ?? []).reduce((n, u) => n + Number(u.ai_calls_this_month), 0);
     return (
-      <div className="flex max-w-4xl flex-col gap-6">
-        <PageHeader title={t("nav.agency")} />
+      <PageFrame label={t("nav.agency")} className="max-w-4xl gap-6">
         {notices}
         <Card className="flex flex-col gap-2 text-sm">
           <h2 className="font-medium">{t("ag.access")}</h2>
@@ -244,7 +243,7 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
             </form>
           </Card>
         )}
-      </div>
+      </PageFrame>
     );
   }
   if (org.agency_id) {
@@ -253,8 +252,7 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
     const { data: poolRows } = await supabase.rpc("workspace_pool_usage", { p_org: org.id });
     const pool = poolRows?.[0];
     return (
-      <div className="flex max-w-3xl flex-col gap-6">
-        <PageHeader title={t("nav.agency")} />
+      <PageFrame label={t("nav.agency")} className="max-w-3xl gap-6">
         {notices}
         <Card className="flex flex-col gap-3 text-sm">
           <h2 className="font-medium">{t("ag.managed", { name: agencyName })}</h2>
@@ -291,12 +289,11 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
             {pool.ai_pool_reached && <Alert tone="info">{t("ag.aiPoolUsed")}</Alert>}
           </Card>
         )}
-      </div>
+      </PageFrame>
     );
   }
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
-      <PageHeader title={t("nav.agency")} />
+    <PageFrame label={t("nav.agency")} className="max-w-3xl gap-6">
       {notices}
       <Card className="flex flex-col gap-3 text-sm">
         <h2 className="font-medium">{t("ag.runFrom")}</h2>
@@ -312,6 +309,6 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
           <p className="text-slate-600">{t("ag.ownerOnly")}</p>
         )}
       </Card>
-    </div>
+    </PageFrame>
   );
 }

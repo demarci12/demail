@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Card, PageHeader } from "@/components/ui/card";
+import { Alert, Card, PageFrame } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/input";
 import { applyMapping, CONTACT_FIELDS, guessTarget, importEmail, mergeDuplicateContacts, parseCsv, type ColumnTarget } from "@/lib/csv";
@@ -99,8 +99,7 @@ export default function ImportPage() {
   }, [stage]);
 
   return (
-    <div className="flex max-w-2xl flex-col gap-4">
-      <PageHeader title={t("ci.title")} />
+    <PageFrame label={t("ci.title")} back={{ href: "/app/contacts", text: t("nav.contacts") }} className="max-w-2xl">
       <ol aria-label={t("ci.steps")} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {(["ci.upload", "ci.mapping", "ci.review", "ci.summary"] as const).map((label, index) => (
           <li key={label} aria-current={index === stage ? "step" : undefined} className={`rounded-lg border px-3 py-2 text-sm ${index === stage ? "border-sky-300 bg-sky-50 font-semibold text-sky-950" : "border-slate-200 text-slate-600"}`}>
@@ -169,6 +168,6 @@ export default function ImportPage() {
           {verify.remaining > 0 ? ` ${t("ci.remaining", { remaining: verify.remaining })}` : ""}
         </Alert>
       )}
-    </div>
+    </PageFrame>
   );
 }

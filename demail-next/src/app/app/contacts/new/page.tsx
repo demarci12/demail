@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
-import { Alert, Card, PageHeader } from "@/components/ui/card";
+import { Alert, Card, PageFrame } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ContactFields } from "../fields";
 import { createContact } from "../actions";
@@ -11,8 +11,7 @@ export default async function NewContact({ searchParams }: { searchParams: Promi
   if (!(await getOrgContext()).canWrite) redirect("/app/contacts");
   const t = await getT();
   return (
-    <div className="max-w-xl">
-      <PageHeader title={t("contacts.add")} />
+    <PageFrame label={t("contacts.add")} back={{ href: "/app/contacts", text: t("nav.contacts") }} className="max-w-xl">
       <Card>
         <form action={createContact} className="flex flex-col gap-3">
           {error && <Alert>{error}</Alert>}
@@ -20,6 +19,6 @@ export default async function NewContact({ searchParams }: { searchParams: Promi
           <Button type="submit">{t("cn.create")}</Button>
         </form>
       </Card>
-    </div>
+    </PageFrame>
   );
 }

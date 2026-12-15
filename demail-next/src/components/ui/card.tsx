@@ -54,3 +54,12 @@ export function PageStrip({ label, back, children, actions }: { label: ReactNode
     </div>
   );
 }
+// A page in the Warmbly frame: full-width header strip over padded content.
+export function PageFrame({ label, back, meta, actions, className = "", children }: { label: ReactNode; back?: { href: string; text: string }; meta?: ReactNode; actions?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <div className="-mx-4 -my-6 flex flex-col sm:-mx-6 lg:-mx-8">
+      <PageStrip label={label} back={back} actions={actions}>{meta}</PageStrip>
+      <div className={`flex flex-col gap-4 px-4 py-6 sm:px-6 lg:px-8 ${className}`}>{children}</div>
+    </div>
+  );
+}

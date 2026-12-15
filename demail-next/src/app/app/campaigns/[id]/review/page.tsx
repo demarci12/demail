@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
-import { Alert, Card, PageHeader } from "@/components/ui/card";
+import { Alert, Card, PageFrame } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { requiredEmailFields } from "@/lib/merge";
 import { launchCampaign } from "../../actions";
@@ -18,12 +18,8 @@ export default async function CampaignReviewPage({ params }: { params: Promise<{
   const { supabase, org, canWrite } = await getOrgContext();
   const { data: campaign } = await supabase.from("campaigns").select("id, name, status").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!campaign) notFound();
-  const header = (
-    <PageHeader title={t("rv.title", { name: campaign.name })} actions={
-      <Link href={`/app/campaigns/${id}`} className="text-sm text-sky-700">{t("form.back")}</Link>
-    } />
-  );
-  const loadFailure = <div className="flex max-w-5xl flex-col gap-4">{header}<Alert>{t("rv.loadFailed")}</Alert></div>;
+  const frame = { label: t("rv.title", { name: campaign.name }), back: { href: `/app/campaigns/${id}`, text: t("form.back") }, className: "max-w-5xl" };
+  const loadFailure = <PageFrame {...frame}><Alert>{t("rv.loadFailed")}</Alert></PageFrame>;
   const [{ data: steps, error: stepsError }, { count: activeCount, error: audienceError }, { data: selected, error: assignmentError }, { data: blocked, error: blockedError }] = await Promise.all([
     supabase.from("campaign_steps").select("id, type, name, subject, body_plain, body_html, position").eq("campaign_id", id).eq("organization_id", org.id).order("position"),
     supabase.from("campaign_contacts").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id).eq("status", "active"),
@@ -74,8 +70,7 @@ export default async function CampaignReviewPage({ params }: { params: Promise<{
   else if (!senders?.some((sender) => sender.status === "active")) setupIssues.push(t("rv.needActiveSender"));
   if (!activeCount) setupIssues.push(t("rv.needContacts"));
   return (
-    <div className="flex max-w-5xl flex-col gap-4">
-      {header}
+    <PageFrame {...frame}>
       <p className="text-sm text-slate-600">{t("rv.intro")}</p>
       <a href="#launch-decision" className="self-start text-sm font-medium text-sky-700 underline lg:hidden">
         {t("rv.launchDecision")}
@@ -178,6 +173,6 @@ export default async function CampaignReviewPage({ params }: { params: Promise<{
           </Link>
         </Card>
       </div>
-    </div>
+    </PageFrame>
   );
 }

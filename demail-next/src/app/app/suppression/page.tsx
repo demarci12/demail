@@ -1,5 +1,5 @@
 import { getOrgContext } from "@/lib/org";
-import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/card";
+import { Alert, Card, EmptyState, PageFrame } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { addSuppression, removeSuppression } from "./actions";
@@ -15,8 +15,7 @@ export default async function SuppressionPage({ searchParams }: { searchParams: 
     .order("created_at", { ascending: false })
     .limit(500);
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <PageHeader title={t("sp.title")} />
+    <PageFrame label={t("sp.title")} className="max-w-3xl">
       <p className="text-sm text-slate-600">{t("sp.intro")}</p>
       {error && <Alert>{error}</Alert>}
       <Card>
@@ -67,6 +66,6 @@ export default async function SuppressionPage({ searchParams }: { searchParams: 
           </tbody>
         </table>
       </Card>
-    </div>
+    </PageFrame>
   );
 }

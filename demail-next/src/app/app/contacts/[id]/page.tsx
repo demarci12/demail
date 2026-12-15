@@ -1,8 +1,7 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import { getOrgContext } from "@/lib/org";
 import { cleanText } from "@/lib/input";
-import { Alert, Card, PageHeader } from "@/components/ui/card";
+import { Alert, Card, PageFrame } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ContactFields } from "../fields";
 import { createLabel, deleteContact, setContactLabel, updateContact, verifyContacts } from "../actions";
@@ -60,8 +59,7 @@ export default async function ContactPage({
   const custom = contact.custom_fields && typeof contact.custom_fields === "object" && !Array.isArray(contact.custom_fields) ? Object.entries(contact.custom_fields) : [];
 
   return (
-    <div className="flex max-w-xl flex-col gap-4">
-      <PageHeader title={contact.email} actions={<Link href="/app/contacts" className="text-sm text-sky-700">{t("cd.back")}</Link>} />
+    <PageFrame label={t("nav.contacts")} back={{ href: "/app/contacts", text: t("nav.contacts") }} meta={<span className="font-medium text-slate-900">{contact.email}</span>} className="max-w-xl">
       {sp.error && <Alert>{sp.error}</Alert>}
       {sp.saved && <Alert tone="info">{t("cd.saved")}</Alert>}
       <Card className="flex items-center justify-between gap-3">
@@ -161,6 +159,6 @@ export default async function ContactPage({
           </Button>
         </form>
       )}
-    </div>
+    </PageFrame>
   );
 }

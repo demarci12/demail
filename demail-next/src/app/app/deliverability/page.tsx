@@ -1,6 +1,6 @@
 import { getOrgContext } from "@/lib/org";
 import { recordsToPublish, type ProviderHint } from "@/lib/deliverability/dns";
-import { Alert, Card, PageHeader } from "@/components/ui/card";
+import { Alert, Card, PageFrame } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { localDayStart } from "@/lib/send/schedule";
@@ -98,8 +98,7 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
   const lastChange = new Map<string, string>();
   for (const e of events ?? []) if (!lastChange.has(e.mailbox_id)) lastChange.set(e.mailbox_id, e.created_at);
   return (
-    <div className="flex max-w-5xl flex-col gap-4">
-      <PageHeader title={t("nav.deliverability")} />
+    <PageFrame label={t("nav.deliverability")} className="max-w-5xl">
       <p className="text-sm text-slate-600">
         {t("dl.intro")}
       </p>
@@ -347,6 +346,6 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
           </form>
         </Card>
       )}
-    </div>
+    </PageFrame>
   );
 }

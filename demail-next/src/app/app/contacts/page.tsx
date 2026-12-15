@@ -70,7 +70,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
     invalid: "border-red-200 bg-red-50 text-red-700",
   };
   const strip = "border-b border-slate-200 px-4 sm:px-6 lg:px-8";
-  const compact = "h-8 w-auto min-w-0";
+  const compact = "h-8 w-auto! min-w-0";
 
   return (
     <div className="-mx-4 -my-6 flex flex-col pb-24 sm:-mx-6 lg:-mx-8">
@@ -132,7 +132,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
           <option value="">{t("contacts.segment.none")}</option>
           {(segments ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </Select>
-        <Input name="company" defaultValue={company} placeholder={t("contacts.company")} className="h-8 w-40" />
+        <Input name="company" defaultValue={company} placeholder={t("contacts.company")} className="h-8 w-40!" />
         <Button type="submit" variant="secondary">{t("contacts.filter")}</Button>
         {filtered && <Link href="/app/contacts" className="text-[13px] text-sky-700 hover:underline">{t("contacts.clear")}</Link>}
       </form>

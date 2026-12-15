@@ -2,7 +2,7 @@ import { getOrgContext } from "@/lib/org";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { aiEnv } from "@/lib/env";
 import { DEFAULT_AI_BASE_URL, DEFAULT_AI_MODEL } from "@/lib/ai/shared";
-import { Alert, Card, PageHeader } from "@/components/ui/card";
+import { Alert, Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { addWarmupThread, removeAiKey, saveAiKey, saveAiSettings, testAi } from "./actions";
@@ -26,7 +26,6 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
   const keySource = cred ? t("ai.keyWs", { hint: cred.key_hint }) : agencyKey ? t("ai.keyAgency") : instanceKey ? t("ai.keyInstance") : t("ai.keyNone");
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <PageHeader title={t("nav.ai")} />
       {error && <Alert>{error}</Alert>}
       {msg && <Alert tone="info">{msg}</Alert>}
       <Card className="flex flex-col gap-3 text-sm">
@@ -50,14 +49,14 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
       {canManage && (
         <>
           <Card className="flex flex-col gap-3">
-            <h2 className="font-medium">{t("cm.settings")}</h2>
+            <h2 className="text-[13px] font-semibold text-slate-900">{t("cm.settings")}</h2>
             <form action={saveAiSettings} className="flex flex-col gap-3">
               <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" name="enabled" defaultChecked={enabled} /> {t("ai.enabled")}
+                <input type="checkbox" name="enabled" className="wb-check" defaultChecked={enabled} /> {t("ai.enabled")}
               </label>
               <label className="flex flex-col gap-0.5 text-sm">
                 <span className="flex items-center gap-2">
-                  <input type="checkbox" name="classify_replies" defaultChecked={settings?.classify_replies ?? false} /> {t("ai.classify")}
+                  <input type="checkbox" name="classify_replies" className="wb-check" defaultChecked={settings?.classify_replies ?? false} /> {t("ai.classify")}
                 </span>
                 <span className="pl-6 text-xs text-slate-500">{t("ai.classifyHint")}</span>
               </label>
@@ -79,7 +78,7 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
             </form>
           </Card>
           <Card className="flex flex-col gap-3">
-            <h2 className="font-medium">{t("ai.wsKey")}</h2>
+            <h2 className="text-[13px] font-semibold text-slate-900">{t("ai.wsKey")}</h2>
             <p className="text-sm text-slate-600">
               {t("ai.wsKeyHint")}
             </p>

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getOrgContext } from "@/lib/org";
-import { Card, PageHeader } from "@/components/ui/card";
+import { ChevronRight, Filter, Plus } from "lucide-react";
+import { PageStrip } from "@/components/ui/card";
+import { buttonClass } from "@/components/ui/button";
 import { describeRules, readRules } from "@/lib/segments/rules";
 import { getT } from "@/lib/i18n/server";
 
@@ -14,36 +16,48 @@ export default async function SegmentsPage() {
   ]);
   const labelNames = new Map((labels ?? []).map((l) => [l.id, l.name]));
   const campaignNames = new Map((campaigns ?? []).map((c) => [c.id, c.name]));
+  const list = segments ?? [];
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <PageHeader
-        title={t("nav.segments")}
-        actions={
-          canManage ? (
-            <Link href="/app/segments/new" className="inline-flex h-9 items-center rounded-md bg-sky-600 px-3 text-sm font-medium text-white">
-              {t("sg.new")}
+    <div className="-mx-4 -my-6 flex flex-col sm:-mx-6 lg:-mx-8">
+      <PageStrip
+        label={t("nav.segments")}
+        actions={canManage ? (
+          <Link href="/app/segments/new" className={buttonClass("primary")}>
+            <Plus aria-hidden="true" className="size-4" />
+            {t("sg.new")}
+          </Link>
+        ) : undefined}
+      >
+        <span className="tabular-nums">{list.length === 1 ? t("sg.countOne") : t("sg.count", { n: list.length })}</span>
+      </PageStrip>
+      <ul>
+        {list.map((s) => (
+          <li key={s.id} className="border-b border-slate-100">
+            <Link href={`/app/segments/${s.id}`} className="group flex items-center gap-3 px-4 py-3 hover:bg-slate-50 sm:px-6 lg:px-8">
+              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-md border border-slate-200 bg-white text-slate-500 group-hover:text-sky-700">
+                <Filter className="size-3.5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium text-slate-900 group-hover:text-sky-700">{s.name}</span>
+                <span className="block truncate text-[12px] text-slate-500">{describeRules(readRules(s.rules), labelNames, t)}</span>
+              </span>
+              {s.campaign_id && (
+                <span className="hidden max-w-64 items-center gap-1.5 truncate rounded-full border border-slate-200 px-2 py-0.5 text-[11px] text-slate-600 sm:inline-flex">
+                  <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${s.live ? "animate-pulse bg-emerald-500" : "bg-slate-300"}`} />
+                  <span className="truncate">{s.live ? t("sg.liveTo", { name: campaignNames.get(s.campaign_id) ?? t("sg.acampaign") }) : t("sg.linkedTo", { name: campaignNames.get(s.campaign_id) ?? t("sg.acampaign") })}</span>
+                </span>
+              )}
+              <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-slate-300 group-hover:text-slate-500" />
             </Link>
-          ) : undefined
-        }
-      />
-      <Card className="p-0">
-        <ul>
-          {(segments ?? []).map((s) => (
-            <li key={s.id} className="border-b border-slate-100 last:border-0">
-              <Link href={`/app/segments/${s.id}`} className="flex flex-col gap-0.5 p-3 text-sm hover:bg-slate-50">
-                <span className="font-medium">{s.name}</span>
-                <span className="text-slate-600">{describeRules(readRules(s.rules), labelNames, t)}</span>
-                {s.campaign_id && (
-                  <span className="text-xs text-slate-500">
-                    {s.live ? t("sg.liveTo", { name: campaignNames.get(s.campaign_id) ?? t("sg.acampaign") }) : t("sg.linkedTo", { name: campaignNames.get(s.campaign_id) ?? t("sg.acampaign") })}
-                  </span>
-                )}
-              </Link>
-            </li>
-          ))}
-          {(segments ?? []).length === 0 && <li className="p-4 text-sm text-slate-500">{t("sg.empty")}</li>}
-        </ul>
-      </Card>
+          </li>
+        ))}
+        {list.length === 0 && (
+          <li className="px-4 py-12 text-center sm:px-6 lg:px-8">
+            <Filter aria-hidden="true" className="mx-auto mb-2 size-6 text-slate-300" />
+            <p className="text-[13px] text-slate-500">{t("sg.empty")}</p>
+          </li>
+        )}
+      </ul>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
 import { Button } from "@/components/ui/button";
-import { Card, PageHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Field, Input, Select } from "@/components/ui/input";
 import { getT } from "@/lib/i18n/server";
 import { tLabel } from "@/lib/i18n";
@@ -46,7 +46,6 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const href = (before: string) => `/app/settings/audit?${new URLSearchParams({ ...(action ? { action } : {}), before }).toString()}`;
   return (
     <div className="flex max-w-5xl flex-col gap-6">
-      <PageHeader title={t("au.title")} />
       <p className="text-sm text-slate-600">{t("au.intro")}</p>
       <form className="flex items-end gap-2">
         <Field label={t("au.filter")}>

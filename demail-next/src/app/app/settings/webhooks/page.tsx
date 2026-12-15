@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getOrgContext } from "@/lib/org";
-import { Card, PageHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { WEBHOOK_EVENTS } from "@/lib/webhooks/sign";
 import { CreateEndpointForm } from "./create-form";
@@ -22,7 +22,6 @@ export default async function WebhooksSettingsPage() {
   const dels = (deliveries.data ?? []) as Delivery[];
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <PageHeader title="Webhooks" />
       <Card className="flex flex-col gap-2 text-sm">
         <p>
           Demail posts a JSON event to your https URL. Each request carries <code>Demail-Signature: t=&lt;unix seconds&gt;,v1=&lt;hex&gt;</code>, an HMAC-SHA256 of <code>&lt;t&gt;.&lt;raw body&gt;</code> with your signing secret. Failed deliveries retry up to 8 times over about 2 days.
@@ -32,7 +31,7 @@ export default async function WebhooksSettingsPage() {
       {canManage && (
         <>
           <Card className="flex flex-col gap-3 text-sm">
-            <h2 className="font-medium">Endpoints</h2>
+            <h2 className="text-[13px] font-semibold text-slate-900">Endpoints</h2>
             {eps.length === 0 && <p className="text-slate-500">No endpoints yet.</p>}
             <ul className="flex flex-col gap-2">
               {eps.map((e) => (
@@ -58,7 +57,7 @@ export default async function WebhooksSettingsPage() {
             <CreateEndpointForm events={WEBHOOK_EVENTS} />
           </Card>
           <Card className="flex flex-col gap-2 text-sm">
-            <h2 className="font-medium">Recent deliveries</h2>
+            <h2 className="text-[13px] font-semibold text-slate-900">Recent deliveries</h2>
             {dels.length === 0 && <p className="text-slate-500">Nothing sent yet.</p>}
             <ul className="flex flex-col gap-1">
               {dels.map((d) => (

@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <div className={`rounded-lg border border-slate-200 bg-white p-5 ${className}`}>{children}</div>;
 }
@@ -25,6 +27,30 @@ export function EmptyState({ title, children, action }: { title: string; childre
       <p className="font-medium text-slate-800">{title}</p>
       {children && <p className="max-w-prose text-slate-500">{children}</p>}
       {action}
+    </div>
+  );
+}
+// Full-width page header strip: section label, a short meta line and actions, as on Warmbly list pages.
+export function PageStrip({ label, back, children, actions }: { label: ReactNode; back?: { href: string; text: string }; children?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="flex min-h-12 flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-2 sm:px-6 lg:px-8">
+      {back && (
+        <>
+          <Link href={back.href} className="inline-flex items-center gap-1 text-[12px] text-slate-500 hover:text-slate-900">
+            <ArrowLeft aria-hidden="true" className="size-3.5" />
+            {back.text}
+          </Link>
+          <span aria-hidden="true" className="h-4 w-px bg-slate-200" />
+        </>
+      )}
+      <h1 className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{label}</h1>
+      {children && (
+        <>
+          <span aria-hidden="true" className="h-4 w-px bg-slate-200" />
+          <span className="min-w-0 truncate text-[13px] text-slate-700">{children}</span>
+        </>
+      )}
+      {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }

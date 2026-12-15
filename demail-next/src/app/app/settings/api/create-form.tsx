@@ -22,7 +22,7 @@ export function CreateKeyForm({ scopes }: { scopes: readonly string[] }) {
         <legend className="mb-1 text-xs font-medium text-slate-600">Scopes</legend>
         {scopes.map((s) => (
           <label key={s} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="scope" value={s} /> {s}
+            <input type="checkbox" name="scope" value={s} className="wb-check" /> {s}
           </label>
         ))}
       </fieldset>

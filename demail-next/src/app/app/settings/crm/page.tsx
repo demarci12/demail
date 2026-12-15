@@ -1,6 +1,6 @@
 import { getOrgContext } from "@/lib/org";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { Alert, Card, PageHeader } from "@/components/ui/card";
+import { Alert, Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import Link from "next/link";
@@ -35,11 +35,10 @@ export default async function CrmSettingsPage({ searchParams }: { searchParams: 
   const canRetry = !!conn?.enabled && !!conn?.push_replies;
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <PageHeader title={t("nav.crm")} />
       {error && <Alert>{error}</Alert>}
       {msg && <Alert tone="info">{msg}</Alert>}
       <Card className="flex flex-col gap-3 text-sm">
-        <h2 className="font-medium">HubSpot</h2>
+        <h2 className="text-[13px] font-semibold text-slate-900">HubSpot</h2>
         <p>
           {t("crm.intro")}
         </p>
@@ -74,7 +73,7 @@ export default async function CrmSettingsPage({ searchParams }: { searchParams: 
       </Card>
       {(skipCount ?? 0) > 0 && (
         <Card className="flex flex-col gap-3 text-sm">
-          <h2 className="font-medium">{t("crm.skipped")}</h2>
+          <h2 className="text-[13px] font-semibold text-slate-900">{t("crm.skipped")}</h2>
           <p className="text-slate-600">
             {t(skipCount === 1 ? "crm.refused1" : "crm.refusedN", { n: skipCount ?? 0 })}
           </p>
@@ -123,7 +122,7 @@ export default async function CrmSettingsPage({ searchParams }: { searchParams: 
       {canManage && (
         <>
           <Card className="flex flex-col gap-3">
-            <h2 className="font-medium">{conn ? t("crm.replace") : t("crm.connect")}</h2>
+            <h2 className="text-[13px] font-semibold text-slate-900">{conn ? t("crm.replace") : t("crm.connect")}</h2>
             <p className="text-sm text-slate-600">
               {t("crm.tokenHint")}
             </p>
@@ -134,16 +133,16 @@ export default async function CrmSettingsPage({ searchParams }: { searchParams: 
           </Card>
           {conn && (
             <Card className="flex flex-col gap-3">
-              <h2 className="font-medium">{t("crm.options")}</h2>
+              <h2 className="text-[13px] font-semibold text-slate-900">{t("crm.options")}</h2>
               <form action={saveCrmOptions} className="flex flex-col gap-3">
                 <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name="enabled" defaultChecked={conn.enabled} /> {t("ai.enabled")}
+                  <input type="checkbox" name="enabled" className="wb-check" defaultChecked={conn.enabled} /> {t("ai.enabled")}
                 </label>
                 <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name="pull_contacts" defaultChecked={conn.pull_contacts} /> {t("crm.pull")}
+                  <input type="checkbox" name="pull_contacts" className="wb-check" defaultChecked={conn.pull_contacts} /> {t("crm.pull")}
                 </label>
                 <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name="push_replies" defaultChecked={conn.push_replies} /> {t("crm.push")}
+                  <input type="checkbox" name="push_replies" className="wb-check" defaultChecked={conn.push_replies} /> {t("crm.push")}
                 </label>
                 <Field label={t("crm.labelFor")}>
                   <Select name="label_id" defaultValue={conn.label_id ?? ""}>

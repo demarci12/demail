@@ -1,5 +1,5 @@
 import { getOrgContext } from "@/lib/org";
-import { Card, PageHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { displayName } from "@/lib/input";
@@ -19,7 +19,6 @@ export default async function MembersPage() {
   const agencyName = agencyRows?.[0] ? displayName(agencyRows[0].agency_name, t("mem.yourAgency")) : null;
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <PageHeader title={t("nav.members")} />
       {agencyName && <p className="text-sm text-slate-600">{t("mem.agencyStaff", { name: agencyName })}</p>}
       <Card>
         <table className="w-full text-sm">
@@ -58,7 +57,7 @@ export default async function MembersPage() {
       </Card>
       {canManage && (
         <Card className="flex flex-col gap-3">
-          <h2 className="font-medium">{t("mem.invite")}</h2>
+          <h2 className="text-[13px] font-semibold text-slate-900">{t("mem.invite")}</h2>
           <InviteForm />
           {(invites ?? []).length > 0 && (
             <ul className="mt-2 text-sm text-slate-600">

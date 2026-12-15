@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getOrgContext } from "@/lib/org";
-import { Alert, Card, PageHeader } from "@/components/ui/card";
+import { Alert, Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { appHost } from "@/lib/portal";
@@ -24,7 +24,6 @@ export default async function BrandingPage({ searchParams }: { searchParams: Pro
   if (!org.is_agency) {
     return (
       <div className="flex max-w-3xl flex-col gap-6">
-        <PageHeader title={t("br.title")} />
         {notices}
         <Card className="flex flex-col gap-2 text-sm">
           <p>{t("br.byAgency")}</p>
@@ -46,7 +45,6 @@ export default async function BrandingPage({ searchParams }: { searchParams: Pro
   const readOnly = !canManage;
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <PageHeader title={t("br.title")} />
       {notices}
       <Card className="flex flex-col gap-2 text-sm">
         <p>
@@ -78,7 +76,7 @@ export default async function BrandingPage({ searchParams }: { searchParams: Pro
             <Input name="terms_url" type="url" maxLength={500} defaultValue={brand?.terms_url ?? ""} placeholder="https://" disabled={readOnly} />
           </Field>
           <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" name="hide_powered_by" defaultChecked={brand?.hide_powered_by ?? false} disabled={readOnly} className="h-4 w-4" />
+            <input type="checkbox" name="hide_powered_by" className="wb-check" defaultChecked={brand?.hide_powered_by ?? false} disabled={readOnly} />
             {t("br.hide")}
           </label>
           {brand && (

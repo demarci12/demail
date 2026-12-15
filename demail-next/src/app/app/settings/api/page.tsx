@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getOrgContext } from "@/lib/org";
-import { Card, PageHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SCOPES } from "@/lib/api/keys";
 import { CreateKeyForm } from "./create-form";
@@ -16,7 +16,6 @@ export default async function ApiSettingsPage() {
   const rows = (data ?? []) as Row[];
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <PageHeader title="API" />
       <Card className="flex flex-col gap-2 text-sm">
         <p>
           Send a key as <code>Authorization: Bearer &lt;key&gt;</code> to <code>/api/v1</code>. The OpenAPI document is at <code>/api/v1/openapi.json</code>. Each key reaches only this workspace.
@@ -25,7 +24,7 @@ export default async function ApiSettingsPage() {
       </Card>
       {canManage && (
         <Card className="flex flex-col gap-3 text-sm">
-          <h2 className="font-medium">Keys</h2>
+          <h2 className="text-[13px] font-semibold text-slate-900">Keys</h2>
           {rows.length === 0 && <p className="text-slate-500">No keys yet.</p>}
           <ul className="flex flex-col gap-2">
             {rows.map((k) => (

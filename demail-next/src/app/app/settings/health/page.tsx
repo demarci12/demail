@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { Card, PageHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { HEARTBEAT_JOBS, jobState, type JobState } from "@/lib/health/jobs";
 import { setupChecks } from "@/lib/health/setup";
 import { getT } from "@/lib/i18n/server";
@@ -32,7 +32,6 @@ export default async function SetupHealthPage() {
   const missing = checks.filter((c) => c.required && !c.ok);
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <PageHeader title={t("nav.health")} />
       <p className="text-sm text-slate-600">{t("hl.intro")}</p>
       {missing.length > 0 && <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{t(missing.length === 1 ? "hl.missing1" : "hl.missingN", { n: missing.length, list: missing.map((m) => m.label).join(", ") })}</p>}
       <Card className="p-0">

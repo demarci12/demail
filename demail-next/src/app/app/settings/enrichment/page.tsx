@@ -1,6 +1,6 @@
 import { getOrgContext } from "@/lib/org";
 import { redirect } from "next/navigation";
-import { Alert, Card, PageHeader } from "@/components/ui/card";
+import { Alert, Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -99,7 +99,6 @@ export default async function EnrichmentSettingsPage({ searchParams }: { searchP
   const limit = settings?.daily_call_limit ?? 100;
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <PageHeader title={t("nav.enrichment")} />
       {error && <Alert>{error}</Alert>}
       {msg && <Alert tone="info">{msg}</Alert>}
       <Card className="flex flex-col gap-3 text-sm">
@@ -112,7 +111,7 @@ export default async function EnrichmentSettingsPage({ searchParams }: { searchP
         </p>
         <form action={saveEnrichmentSettings} className="flex flex-col gap-3">
           <label className="flex items-center gap-2">
-            <input type="checkbox" name="enabled" defaultChecked={enabled} /> {t("ai.enabled")}
+            <input type="checkbox" name="enabled" className="wb-check" defaultChecked={enabled} /> {t("ai.enabled")}
           </label>
           <Field label={t("en.cap")}>
             <Input type="number" name="daily_call_limit" min={1} max={5000} defaultValue={limit} required className="w-40" />
@@ -123,7 +122,7 @@ export default async function EnrichmentSettingsPage({ searchParams }: { searchP
         </form>
       </Card>
       <Card className="flex flex-col gap-3">
-        <h2 className="font-medium">{t("en.waterfall")}</h2>
+        <h2 className="text-[13px] font-semibold text-slate-900">{t("en.waterfall")}</h2>
         <p className="text-sm text-slate-600">
           {t("en.waterfallText", { shape: "{ email, phone }" })}
         </p>
@@ -131,7 +130,7 @@ export default async function EnrichmentSettingsPage({ searchParams }: { searchP
         {canManage && <AddForm role="enrich" kinds={["hunter", "apollo", "http"]} />}
       </Card>
       <Card className="flex flex-col gap-3">
-        <h2 className="font-medium">{t("en.consensus")}</h2>
+        <h2 className="text-[13px] font-semibold text-slate-900">{t("en.consensus")}</h2>
         <p className="text-sm text-slate-600">
           {t("en.consensusText", { body: "{ email }", shape: "{ status }" })}
         </p>

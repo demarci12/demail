@@ -25,7 +25,7 @@ export function CreateEndpointForm({ events }: { events: readonly string[] }) {
         <legend className="mb-1 text-xs font-medium text-slate-600">Events</legend>
         {events.map((e) => (
           <label key={e} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="event" value={e} /> {e}
+            <input type="checkbox" name="event" value={e} className="wb-check" /> {e}
           </label>
         ))}
       </fieldset>

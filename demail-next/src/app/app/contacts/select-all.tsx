@@ -7,6 +7,7 @@ export function SelectAll() {
   return (
     <input
       type="checkbox"
+      className="wb-check"
       aria-label={t("ct.selectAll")}
       onChange={(e) => {
         const form = e.currentTarget.form;

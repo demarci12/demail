@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { getOrgContext } from "@/lib/org";
-import { Alert, Card, PageHeader } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Download, Filter, Plus, Search, Tag, Upload } from "lucide-react";
+import { Alert } from "@/components/ui/card";
+import { Button, buttonClass } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import type { Json } from "@/lib/database.types";
 import { filtersToRules } from "@/lib/segments/filters";
@@ -9,6 +10,7 @@ import { readRules } from "@/lib/segments/rules";
 import { bulkContacts } from "./bulk-actions";
 import { createLabel } from "./actions";
 import { SelectAll } from "./select-all";
+import { SelectionBar } from "./selection-bar";
 import { getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n";
 
@@ -62,167 +64,173 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
   const here = `/app/contacts${query(page) ? `?${query(page)}` : ""}`;
   const filtered = !!(q || label || subscribed || company || segment || verify);
 
+  const verifyTone: Record<string, string> = {
+    valid: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    risky: "border-amber-200 bg-amber-50 text-amber-700",
+    invalid: "border-red-200 bg-red-50 text-red-700",
+  };
+  const strip = "border-b border-slate-200 px-4 sm:px-6 lg:px-8";
+  const compact = "h-8 w-auto min-w-0";
+
   return (
-    <div className="flex max-w-5xl flex-col gap-4">
-      <PageHeader
-        title={t("contacts.title")}
-        actions={
-          <>
-            <Link href="/app/segments" className="inline-flex h-9 items-center rounded-md border border-slate-300 px-3 text-sm">
-              {t("contacts.segments")}
-            </Link>
-            <Link href={`/app/contacts/export${query(null) ? `?${query(null)}` : ""}`} prefetch={false} className="inline-flex h-9 items-center rounded-md border border-slate-300 px-3 text-sm">
-              {t("contacts.export")}
-            </Link>
-            {canWrite && (
-              <>
-                <Link href="/app/contacts/import" className="inline-flex h-9 items-center rounded-md border border-slate-300 px-3 text-sm">
-                  {t("contacts.import")}
-                </Link>
-                <Link href="/app/contacts/new" className="inline-flex h-9 items-center rounded-md bg-sky-600 px-3 text-sm font-medium text-white">
-                  {t("contacts.add")}
-                </Link>
-              </>
-            )}
-          </>
-        }
-      />
-      {sp.error && <Alert>{sp.error}</Alert>}
-      {sp.msg && <Alert tone="info">{sp.msg}</Alert>}
-      <form className="grid grid-cols-2 gap-2 md:grid-cols-4 lg:grid-cols-8">
-        <Input name="q" defaultValue={q} placeholder={t("contacts.search")} className="col-span-2" />
-        <Select name="label" defaultValue={label?.id ?? ""} aria-label={t("contacts.label")}>
+    <div className="-mx-4 -my-6 flex flex-col pb-24 sm:-mx-6 lg:-mx-8">
+      <div className={`flex min-h-12 flex-wrap items-center gap-3 py-2 ${strip}`}>
+        <h1 className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{t("contacts.title")}</h1>
+        <span aria-hidden="true" className="h-4 w-px bg-slate-200" />
+        <span className="text-[13px] text-slate-700 tabular-nums">{total === 1 ? t("contacts.totalOne") : t("contacts.total", { n: total })}</span>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Link href="/app/segments" className={buttonClass("secondary")}>
+            <Filter aria-hidden="true" className="size-3.5" />
+            {t("contacts.segments")}
+          </Link>
+          <Link href={`/app/contacts/export${query(null) ? `?${query(null)}` : ""}`} prefetch={false} className={buttonClass("secondary")}>
+            <Download aria-hidden="true" className="size-3.5" />
+            {t("contacts.export")}
+          </Link>
+          {canWrite && (
+            <>
+              <Link href="/app/contacts/import" className={buttonClass("secondary")}>
+                <Upload aria-hidden="true" className="size-3.5" />
+                {t("contacts.import")}
+              </Link>
+              <Link href="/app/contacts/new" className={buttonClass("primary")}>
+                <Plus aria-hidden="true" className="size-4" />
+                {t("contacts.add")}
+              </Link>
+            </>
+          )}
+        </div>
+      </div>
+
+      {(sp.error || sp.msg) && (
+        <div className="flex flex-col gap-2 px-4 pt-3 sm:px-6 lg:px-8">
+          {sp.error && <Alert>{sp.error}</Alert>}
+          {sp.msg && <Alert tone="info">{sp.msg}</Alert>}
+        </div>
+      )}
+
+      <form role="search" className={`flex flex-wrap items-center gap-2 py-2 ${strip}`}>
+        <label className="relative w-full sm:w-64">
+          <span className="sr-only">{t("contacts.search")}</span>
+          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
+          <Input name="q" type="search" defaultValue={q} placeholder={t("contacts.search")} className="pl-8" />
+        </label>
+        <Select name="label" defaultValue={label?.id ?? ""} aria-label={t("contacts.label")} className={compact}>
           <option value="">{t("contacts.label.all")}</option>
-          {(labels ?? []).map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.name}
-            </option>
-          ))}
+          {(labels ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
         </Select>
-        <Select name="subscribed" defaultValue={subscribed} aria-label={t("contacts.subscription")}>
+        <Select name="subscribed" defaultValue={subscribed} aria-label={t("contacts.subscription")} className={compact}>
           <option value="">{t("contacts.subscription.any")}</option>
           <option value="yes">{t("contacts.subscribed")}</option>
           <option value="no">{t("contacts.unsubscribed")}</option>
         </Select>
-        <Select name="verify" defaultValue={verify} aria-label={t("contacts.verification")}>
+        <Select name="verify" defaultValue={verify} aria-label={t("contacts.verification")} className={compact}>
           <option value="">{t("contacts.verification.any")}</option>
-          <option value="valid">{t("contacts.verify.valid")}</option>
-          <option value="risky">{t("contacts.verify.risky")}</option>
-          <option value="invalid">{t("contacts.verify.invalid")}</option>
-          <option value="unknown">{t("contacts.verify.unknown")}</option>
-          <option value="unverified">{t("contacts.verify.unverified")}</option>
+          {(["valid", "risky", "invalid", "unknown", "unverified"] as const).map((v) => <option key={v} value={v}>{t(`contacts.verify.${v}`)}</option>)}
         </Select>
-        <Select name="segment" defaultValue={segment?.id ?? ""} aria-label={t("contacts.segment")}>
+        <Select name="segment" defaultValue={segment?.id ?? ""} aria-label={t("contacts.segment")} className={compact}>
           <option value="">{t("contacts.segment.none")}</option>
-          {(segments ?? []).map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
+          {(segments ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </Select>
-        <Input name="company" defaultValue={company} placeholder={t("contacts.company")} />
-        <Button type="submit" variant="secondary">
-          {t("contacts.filter")}
-        </Button>
-        {filtered && (
-          <Link href="/app/contacts" className="self-center text-sm text-sky-700">
-            {t("contacts.clear")}
-          </Link>
-        )}
+        <Input name="company" defaultValue={company} placeholder={t("contacts.company")} className="h-8 w-40" />
+        <Button type="submit" variant="secondary">{t("contacts.filter")}</Button>
+        {filtered && <Link href="/app/contacts" className="text-[13px] text-sky-700 hover:underline">{t("contacts.clear")}</Link>}
       </form>
+
       <form action={bulkContacts}>
         <input type="hidden" name="return" value={here} />
-        <Card className="p-0">
-          <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3 text-sm">
-            <span className="text-slate-600">{t("contacts.bulk.intro")}</span>
-            <Select name="op" defaultValue="label_add" className="w-44" aria-label={t("contacts.bulk.action")}>
-              <option value="label_add">{t("contacts.bulk.label_add")}</option>
-              <option value="label_remove">{t("contacts.bulk.label_remove")}</option>
-              <option value="enroll">{t("contacts.bulk.enroll")}</option>
-              <option value="enrich_phone">{t("contacts.bulk.enrich_phone")}</option>
-              <option value="enrich_email">{t("contacts.bulk.enrich_email")}</option>
-              <option value="consensus">{t("contacts.bulk.consensus")}</option>
-              {canManage && <option value="delete">{t("contacts.bulk.delete")}</option>}
-            </Select>
-            <Select name="label" defaultValue="" className="w-44" aria-label={t("contacts.bulk.labelFor")}>
-              <option value="">{t("contacts.bulk.labelHint")}</option>
-              {(labels ?? []).map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </Select>
-            <Select name="campaign" defaultValue="" className="w-48" aria-label={t("contacts.bulk.campaignFor")}>
-              <option value="">{t("contacts.bulk.campaignHint")}</option>
-              {(campaigns ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({c.status})
-                </option>
-              ))}
-            </Select>
-            <Button type="submit" variant="secondary">
-              {t("contacts.bulk.apply")}
-            </Button>
-          </div>
-          <table role="table" className="block w-full text-sm lg:table">
-            <thead role="rowgroup" className="block text-left text-xs text-slate-500 lg:table-header-group">
-              <tr role="row" className="block lg:table-row">
-                <th scope="col" className="block w-full px-4 py-2 lg:table-cell lg:w-8">
-                  <SelectAll />
-                  <span className="ml-2 lg:sr-only">{t("ct.selectAll")}</span>
-                </th>
-                <th scope="col" className="sr-only px-4 py-2 lg:not-sr-only lg:table-cell">{t("contacts.col.email")}</th>
-                <th scope="col" className="sr-only px-4 py-2 lg:not-sr-only lg:table-cell">{t("contacts.col.name")}</th>
-                <th scope="col" className="sr-only px-4 py-2 lg:not-sr-only lg:table-cell">{t("contacts.col.company")}</th>
-                <th scope="col" className="sr-only px-4 py-2 lg:not-sr-only lg:table-cell">{t("contacts.col.status")}</th>
-                <th scope="col" className="sr-only px-4 py-2 lg:not-sr-only lg:table-cell">{t("contacts.col.verification")}</th>
+        <div className="overflow-x-auto">
+          <table className="w-full text-[13px]">
+            <thead className="border-b border-slate-200 bg-slate-50/60 text-left">
+              <tr className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">
+                <th scope="col" className="w-10 py-2 pl-4 sm:pl-6 lg:pl-8"><SelectAll /></th>
+                <th scope="col" className="px-3 py-2 font-medium">{t("contacts.col.contact")}</th>
+                <th scope="col" className="hidden px-3 py-2 font-medium md:table-cell">{t("contacts.col.company")}</th>
+                <th scope="col" className="px-3 py-2 font-medium">{t("contacts.col.status")}</th>
+                <th scope="col" className="hidden py-2 pr-4 pl-3 font-medium sm:table-cell sm:pr-6 lg:pr-8">{t("contacts.col.verification")}</th>
               </tr>
             </thead>
-            <tbody role="rowgroup" className="block lg:table-row-group">
-              {(contacts ?? []).map((c) => (
-                <tr key={c.id} role="row" className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-slate-100 px-4 py-3 hover:bg-slate-50 lg:table-row lg:p-0">
-                  <td role="cell" className="col-start-2 row-start-1 justify-self-end lg:px-4 lg:py-2">
-                    <input type="checkbox" name="id" value={c.id} aria-label={t("contacts.select", { email: c.email })} />
-                  </td>
-                  <td role="cell" className="col-span-2 col-start-1 row-start-1 min-w-0 pr-8 lg:px-4 lg:py-2">
-                    <Link href={`/app/contacts/${c.id}`} className="break-all font-medium text-sky-700 hover:underline lg:font-normal">
-                      {c.email}
-                    </Link>
-                  </td>
-                  <td role="cell" className="min-w-0 break-words text-slate-600 lg:px-4 lg:py-2">{[c.first_name, c.last_name].filter(Boolean).join(" ")}</td>
-                  <td role="cell" className="min-w-0 break-words text-slate-600 lg:px-4 lg:py-2">{c.company}</td>
-                  <td role="cell" className="lg:px-4 lg:py-2">{c.subscribed ? t("contacts.subscribed") : t("contacts.unsubscribed")}</td>
-                  <td role="cell" className="lg:px-4 lg:py-2">
-                    <span className={c.verify_status === "invalid" ? "text-red-700" : c.verify_status === "risky" ? "text-amber-700" : c.verify_status === "valid" ? "text-emerald-700" : "text-slate-500"}>{t(`contacts.verify.${c.verify_status && VERIFY.has(c.verify_status) ? c.verify_status : "unverified"}` as MessageKey)}</span>
-                  </td>
-                </tr>
-              ))}
+            <tbody>
+              {(contacts ?? []).map((c) => {
+                const name = [c.first_name, c.last_name].filter(Boolean).join(" ");
+                const status = c.verify_status && VERIFY.has(c.verify_status) ? c.verify_status : "unverified";
+                return (
+                  <tr key={c.id} className="border-b border-slate-100 transition-colors hover:bg-slate-50 has-checked:bg-sky-50/60">
+                    <td className="py-2 pl-4 sm:pl-6 lg:pl-8">
+                      <input type="checkbox" name="id" value={c.id} className="wb-check" aria-label={t("contacts.select", { email: c.email })} />
+                    </td>
+                    <td className="max-w-0 px-3 py-2">
+                      <Link href={`/app/contacts/${c.id}`} className="group flex min-w-0 items-center gap-2.5">
+                        <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-sky-50 text-[10px] font-semibold text-sky-700 uppercase">
+                          {(name || c.email).replace(/@.*/, "").split(/[\s._-]+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("") || "?"}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium text-slate-900 group-hover:text-sky-700">{name || c.email}</span>
+                          {name && <span className="block truncate text-[12px] text-slate-500">{c.email}</span>}
+                        </span>
+                      </Link>
+                    </td>
+                    <td className="hidden max-w-48 truncate px-3 py-2 text-slate-600 md:table-cell">{c.company}</td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5 text-slate-600">
+                        <span aria-hidden="true" className={`size-1.5 rounded-full ${c.subscribed ? "bg-emerald-500" : "bg-slate-300"}`} />
+                        {c.subscribed ? t("contacts.subscribed") : t("contacts.unsubscribed")}
+                      </span>
+                    </td>
+                    <td className="hidden py-2 pr-4 pl-3 sm:table-cell sm:pr-6 lg:pr-8">
+                      <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] ${verifyTone[status] ?? "border-slate-200 bg-white text-slate-500"}`}>
+                        {t(`contacts.verify.${status}` as MessageKey)}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
               {(contacts ?? []).length === 0 && (
-                <tr role="row" className="block lg:table-row">
-                  <td role="cell" colSpan={6} className="block px-4 py-8 text-center text-slate-500 lg:table-cell">
+                <tr>
+                  <td colSpan={5} className="px-4 py-10 text-center text-slate-500">
                     {filtered ? t("contacts.none.filtered") : t("contacts.none")}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
-        </Card>
+        </div>
+        <SelectionBar>
+          <Select name="op" defaultValue="label_add" className={compact} aria-label={t("contacts.bulk.action")}>
+            <option value="label_add">{t("contacts.bulk.label_add")}</option>
+            <option value="label_remove">{t("contacts.bulk.label_remove")}</option>
+            <option value="enroll">{t("contacts.bulk.enroll")}</option>
+            <option value="enrich_phone">{t("contacts.bulk.enrich_phone")}</option>
+            <option value="enrich_email">{t("contacts.bulk.enrich_email")}</option>
+            <option value="consensus">{t("contacts.bulk.consensus")}</option>
+            {canManage && <option value="delete">{t("contacts.bulk.delete")}</option>}
+          </Select>
+          <Select name="label" defaultValue="" className={compact} aria-label={t("contacts.bulk.labelFor")}>
+            <option value="">{t("contacts.bulk.labelHint")}</option>
+            {(labels ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </Select>
+          <Select name="campaign" defaultValue="" className={compact} aria-label={t("contacts.bulk.campaignFor")}>
+            <option value="">{t("contacts.bulk.campaignHint")}</option>
+            {(campaigns ?? []).map((c) => <option key={c.id} value={c.id}>{c.name} ({c.status})</option>)}
+          </Select>
+          <Button type="submit">{t("contacts.bulk.apply")}</Button>
+        </SelectionBar>
       </form>
-      <div className="flex items-center justify-between text-sm text-slate-600">
-        <span>
-          {t("contacts.count", { total, page: Math.min(page, pages), pages })}
-        </span>
-        <span className="flex gap-3">
-          {page > 1 && <Link href={`/app/contacts?${query(page - 1)}`}>{t("contacts.prev")}</Link>}
-          {page < pages && <Link href={`/app/contacts?${query(page + 1)}`}>{t("contacts.next")}</Link>}
+
+      <div className={`flex flex-wrap items-center justify-between gap-3 py-3 text-[12px] text-slate-500 ${strip}`}>
+        <span className="tabular-nums">{t("contacts.count", { total, page: Math.min(page, pages), pages })}</span>
+        <span className="flex gap-1">
+          {page > 1 && <Link href={`/app/contacts?${query(page - 1)}`} className={buttonClass("secondary", "h-7")}>{t("contacts.prev")}</Link>}
+          {page < pages && <Link href={`/app/contacts?${query(page + 1)}`} className={buttonClass("secondary", "h-7")}>{t("contacts.next")}</Link>}
         </span>
       </div>
-      <form action={createLabel.bind(null, "/app/contacts")} className="flex max-w-sm gap-2">
-        <Input name="name" placeholder={t("contacts.newLabel")} maxLength={60} required />
-        <Button type="submit" variant="secondary">
-          {t("contacts.addLabel")}
-        </Button>
-      </form>
+      {canWrite && (
+        <form action={createLabel.bind(null, "/app/contacts")} className="flex max-w-md items-center gap-2 px-4 pt-4 sm:px-6 lg:px-8">
+          <Tag aria-hidden="true" className="size-4 shrink-0 text-slate-400" />
+          <Input name="name" placeholder={t("contacts.newLabel")} maxLength={60} required />
+          <Button type="submit" variant="secondary">{t("contacts.addLabel")}</Button>
+        </form>
+      )}
     </div>
   );
 }

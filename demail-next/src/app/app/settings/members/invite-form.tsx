@@ -11,7 +11,7 @@ export function InviteForm() {
   const [state, action, pending] = useActionState<InviteState, FormData>(createInvite, {});
   return (
     <form action={action} className="flex flex-col gap-3">
-      <div className="flex items-end gap-2">
+      <div className="flex flex-wrap items-end gap-2">
         <Field label={t("contacts.col.email")}>
           <Input name="email" type="email" required />
         </Field>

@@ -378,7 +378,7 @@ export default async function CampaignPage({
           </Link>
         </div>
       </div>
-      <nav aria-label={t("nav.campaigns")} className="sticky top-14 z-10 flex gap-1 overflow-x-auto border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+      <nav aria-label={t("nav.campaigns")} className="sticky top-0 z-10 flex gap-1 md:top-14 overflow-x-auto border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
         {([
           ["campaign-results", "cm.results"], ["campaign-steps", "cm.steps"], ["campaign-senders", "cm.senders"],
           ["campaign-contacts", "nav.contacts"], ["campaign-settings", "cm.settings"],

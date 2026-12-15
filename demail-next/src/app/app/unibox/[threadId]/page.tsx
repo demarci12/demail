@@ -42,7 +42,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
   return (
     <UniboxShell sp={{ ...sp, error: undefined }} selectedId={thread.id}>
       {canWrite && thread.is_unread && <MarkRead threadId={thread.id} />}
-      <div className="sticky top-14 z-10 flex min-h-12 lg:top-0 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 py-2 sm:px-6">
+      <div className="sticky top-0 z-10 flex min-h-12 md:top-14 lg:top-0 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 py-2 sm:px-6">
         <Link href={inboxHref} className="grid size-7 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-slate-100 lg:hidden" title={t("ub.back")}>
           <ArrowLeft aria-hidden="true" className="size-4" />
           <span className="sr-only">{t("ub.back")}</span>

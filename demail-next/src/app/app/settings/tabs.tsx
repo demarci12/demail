@@ -21,7 +21,7 @@ const ICONS: Record<string, typeof Bot> = {
 export function SettingsTabs({ items }: { items: { href: string; label: string }[] }) {
   const path = usePathname();
   return (
-    <nav aria-label="Settings" className="sticky top-14 z-10 flex gap-1 overflow-x-auto border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+    <nav aria-label="Settings" className="sticky top-0 z-10 flex gap-1 md:top-14 overflow-x-auto border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
       {items.map(({ href, label }) => {
         const Icon = ICONS[href] ?? Bot;
         const active = path === href || path.startsWith(`${href}/`);

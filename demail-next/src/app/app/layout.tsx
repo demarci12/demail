@@ -100,7 +100,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {t("nav.skipToContent")}
       </a>
       <aside className="flex shrink-0 flex-col border-b border-[var(--sidebar-border)] bg-[var(--sidebar)] md:sticky md:top-0 md:h-dvh md:w-60 md:border-r md:border-b-0">
-        <div className="flex h-14 shrink-0 items-center px-4">
+        <div className="flex h-12 shrink-0 items-center gap-3 px-4 md:h-14">
           {brand ? (
             <Link
               href="/app"
@@ -119,8 +119,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               Demail
             </Link>
           )}
+          <div className="ml-auto flex shrink-0 items-center gap-2 md:hidden">
+            <LocaleSwitch />
+            <form action={signOut}>
+              <button type="submit" title={t("nav.signout")} className="grid size-8 place-items-center rounded-md text-slate-500 hover:bg-slate-200/70">
+                <LogOut aria-hidden="true" className="size-4" />
+                <span className="sr-only">{t("nav.signout")}</span>
+              </button>
+            </form>
+          </div>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-4 px-3 pb-3 md:overflow-y-auto">
+        <div className="flex min-h-0 flex-1 flex-col gap-2 px-3 pb-3 md:gap-4 md:overflow-y-auto">
           <WorkspaceSwitcher
             action={switchOrg}
             current={org.id}
@@ -159,7 +168,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 hidden h-14 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6 md:flex lg:px-8">
           <CurrentSection sections={sections} workspace={org.name} />
           <div className="flex shrink-0 items-center gap-3">
             <LocaleSwitch />

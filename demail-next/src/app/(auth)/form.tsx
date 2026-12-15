@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Send } from "lucide-react";
 import { Alert, Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
@@ -31,23 +32,28 @@ export async function AuthForm({
   return (
     <main className="grid min-h-dvh place-items-center bg-slate-50 px-4 py-8 sm:py-12">
       <div className="w-full max-w-md">
-        <Card className="flex flex-col gap-5 rounded-2xl p-5 shadow-sm sm:p-8">
+        <Card className="flex flex-col gap-5 rounded-xl p-6 shadow-sm sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <BrandLogo brand={brand} />
+            {brand?.logo_url ? <BrandLogo brand={brand} /> : (
+              <span className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-slate-900">
+                <Send aria-hidden="true" strokeWidth={2.25} className="size-[18px] -rotate-12 fill-slate-900" />
+                {name}
+              </span>
+            )}
             <LocaleSwitch />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-950 sm:text-3xl">{login ? t("auth.signin.title", { name }) : t("auth.signup.title", { name })}</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-950">{login ? t("auth.signin.title", { name }) : t("auth.signup.title", { name })}</h1>
           {error && <Alert>{error}</Alert>}
           {message && <Alert tone="info">{message}</Alert>}
           <form action={action} className="flex flex-col gap-3">
             <input type="hidden" name="next" value={next} />
             <Field label={t("auth.email")}>
-              <Input name="email" type="email" required autoComplete="email" className="h-11" />
+              <Input name="email" type="email" required autoComplete="email" className="h-9" />
             </Field>
             <Field label={t("auth.password")}>
-              <Input name="password" type="password" required minLength={8} autoComplete={login ? "current-password" : "new-password"} className="h-11" />
+              <Input name="password" type="password" required minLength={8} autoComplete={login ? "current-password" : "new-password"} className="h-9" />
             </Field>
-            <Button type="submit" className="mt-1 h-11" style={buttonStyle}>
+            <Button type="submit" className="mt-1 h-9" style={buttonStyle}>
               {login ? t("auth.signin") : t("auth.signup")}
             </Button>
           </form>

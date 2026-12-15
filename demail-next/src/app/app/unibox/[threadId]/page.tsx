@@ -47,7 +47,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
               return (
                 <li key={conversation.id}>
                   <Link href={`/app/unibox/${conversation.id}`} aria-current={selected ? "page" : undefined}
-                    className={`block px-3 py-2.5 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-700 ${selected ? "bg-teal-50 font-semibold text-teal-950" : "hover:bg-slate-50"}`}>
+                    className={`block px-3 py-2.5 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-700 ${selected ? "bg-sky-50 font-semibold text-sky-950" : "hover:bg-slate-50"}`}>
                     <span className={`block truncate ${conversation.is_unread ? "font-semibold" : ""}`}>{conversation.subject || t("ub.nosubject")}</span>
                     {conversation.snippet && <span className="block truncate text-xs font-normal text-slate-600">{conversation.snippet}</span>}
                   </Link>

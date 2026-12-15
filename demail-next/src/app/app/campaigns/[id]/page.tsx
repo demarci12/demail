@@ -354,7 +354,7 @@ export default async function CampaignPage({
               </form>
             )}
             <Link href={`/app/campaigns/${id}/review`} className={canWrite && campaign.status !== "active"
-              ? "inline-flex min-h-9 items-center rounded-md bg-teal-700 px-3 text-sm font-medium text-white hover:bg-teal-800"
+              ? "inline-flex min-h-9 items-center rounded-md bg-sky-700 px-3 text-sm font-medium text-white hover:bg-sky-800"
               : "text-sm text-sky-700"}>
               {t("cm.review")}
             </Link>

@@ -56,11 +56,11 @@ export default async function WorkspaceHome() {
       <PageHeader title={org.name} />
       {canWrite && (next ? (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-          <Card className="flex flex-col items-start gap-3 border-teal-200 bg-teal-50/60">
-            <h2 className="text-sm font-medium text-teal-900">{t("home.nextStep")}</h2>
+          <Card className="flex flex-col items-start gap-3 border-sky-200 bg-sky-50/60">
+            <h2 className="text-sm font-medium text-sky-900">{t("home.nextStep")}</h2>
             <p className="text-xl font-semibold text-slate-950">{next.title}</p>
             <p className="text-sm text-slate-700">{next.text}</p>
-            <Link href={next.href} className="mt-1 rounded-lg bg-teal-800 px-3 py-2 text-sm font-medium text-white hover:bg-teal-900">{next.cta}</Link>
+            <Link href={next.href} className="mt-1 rounded-lg bg-sky-800 px-3 py-2 text-sm font-medium text-white hover:bg-sky-900">{next.cta}</Link>
           </Card>
           <Card className="flex flex-col gap-4">
             <div>
@@ -69,7 +69,7 @@ export default async function WorkspaceHome() {
                 {t("home.checklistProgress", { done: steps.length - remaining.length, total: steps.length })}
               </p>
               <progress aria-label={t("home.started")} max={steps.length} value={steps.length - remaining.length}
-                className="mt-3 block h-2 w-full accent-teal-700" />
+                className="mt-3 block h-2 w-full accent-sky-700" />
             </div>
             <ol className="flex flex-col gap-3">
               {steps.map((s) => (
@@ -82,7 +82,7 @@ export default async function WorkspaceHome() {
                   </span>
                   <span className="flex flex-col gap-0.5">
                     {s.done || s.key === next.key ? (
-                      <span className={s.done ? "text-slate-600" : "font-semibold text-teal-950"}>{s.title}</span>
+                      <span className={s.done ? "text-slate-600" : "font-semibold text-sky-950"}>{s.title}</span>
                     ) : <Link href={s.href} className="text-slate-700 underline decoration-slate-300 underline-offset-2">{s.title}</Link>}
                   </span>
                 </li>
@@ -105,7 +105,7 @@ export default async function WorkspaceHome() {
         {stats.map((s) => (
           <div key={s.label} className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 sm:p-4">
             <dt className="text-xs text-slate-600">
-              <Link href={s.href} className="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700">
+              <Link href={s.href} className="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700">
                 {s.label}
               </Link>
             </dt>

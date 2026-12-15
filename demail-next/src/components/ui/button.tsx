@@ -1,15 +1,13 @@
 import type { ButtonHTMLAttributes } from "react";
-type Variant = "primary" | "secondary" | "danger";
+type Variant = "primary" | "secondary" | "danger" | "ghost";
 const styles: Record<Variant, string> = {
-  primary: "bg-sky-600 text-white hover:bg-sky-700",
-  secondary: "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50",
-  danger: "bg-red-600 text-white hover:bg-red-700",
+  primary: "bg-sky-600 text-white shadow-xs hover:bg-sky-700",
+  secondary: "border border-slate-200 bg-white text-slate-700 shadow-xs hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900",
+  danger: "bg-red-600 text-white shadow-xs hover:bg-red-700",
+  ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
 };
+export const buttonClass = (variant: Variant = "primary", className = "") =>
+  `inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-3 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 disabled:pointer-events-none disabled:opacity-50 ${styles[variant]} ${className}`;
 export function Button({ variant = "primary", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
-  return (
-    <button
-      className={`inline-flex h-9 items-center justify-center rounded-md px-3 text-sm font-medium disabled:opacity-50 ${styles[variant]} ${className}`}
-      {...props}
-    />
-  );
+  return <button className={buttonClass(variant, className)} {...props} />;
 }

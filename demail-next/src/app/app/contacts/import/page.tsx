@@ -103,7 +103,7 @@ export default function ImportPage() {
       <PageHeader title={t("ci.title")} />
       <ol aria-label={t("ci.steps")} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {(["ci.upload", "ci.mapping", "ci.review", "ci.summary"] as const).map((label, index) => (
-          <li key={label} aria-current={index === stage ? "step" : undefined} className={`rounded-lg border px-3 py-2 text-sm ${index === stage ? "border-teal-300 bg-teal-50 font-semibold text-teal-950" : "border-slate-200 text-slate-600"}`}>
+          <li key={label} aria-current={index === stage ? "step" : undefined} className={`rounded-lg border px-3 py-2 text-sm ${index === stage ? "border-sky-300 bg-sky-50 font-semibold text-sky-950" : "border-slate-200 text-slate-600"}`}>
             {t(label)}
           </li>
         ))}

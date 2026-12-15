@@ -165,7 +165,7 @@ export default async function CampaignReviewPage({ params }: { params: Promise<{
             )}
           </Card>
         </div>
-        <Card className="space-y-3 border-teal-200 bg-teal-50/60 lg:sticky lg:top-6">
+        <Card className="space-y-3 border-sky-200 bg-sky-50/60 lg:sticky lg:top-6">
           <h2 id="launch-decision" tabIndex={-1} className="scroll-mt-4 font-semibold">{t("rv.launchDecision")}</h2>
           <p className="text-sm text-slate-700">{t("ub.status")}: {tLabel(t, "st", campaign.status)}</p>
           {canWrite && campaign.status !== "active" && (

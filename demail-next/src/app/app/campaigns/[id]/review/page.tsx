@@ -31,7 +31,7 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
     return loadFailure;
   }
   const senderIds = (selected ?? []).map((s) => s.mailbox_id);
-  const emailSteps = (steps ?? []).map((s, i) => ({ ...s, index: i + 1 })).filter((s) => s.type === "email");
+  const emailSteps = (steps ?? []).filter((s) => s.type === "email").map((s, i) => ({ ...s, index: i + 1 }));
   const emailStepIds = emailSteps.map((s) => s.id);
   const [sendersResult, healthResult, variantsResult] = await Promise.all([
     senderIds.length ? supabase.from("mailboxes").select("id, email, status").eq("organization_id", org.id).in("id", senderIds).order("email") : Promise.resolve({ error: null, data: [] as { id: string; email: string; status: string }[] }),

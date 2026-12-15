@@ -30,6 +30,7 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
   const [emails, setEmails] = useState<TemplateEmail[]>(() => templates[0].emails);
   const focus = useRef<{ i: number; field: "subject" | "body"; el: HTMLInputElement | HTMLTextAreaElement } | null>(null);
   const submitting = useRef(false);
+  const stepper = useRef<HTMLOListElement>(null);
   const dirty = step > 0 || name !== "";
 
   useEffect(() => {
@@ -38,6 +39,11 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  // Keeps the current step visible when the step bar overflows on a phone.
+  useEffect(() => {
+    stepper.current?.querySelector('[aria-current="step"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [step]);
 
   function pickTemplate(id: CampaignTemplate["id"]) {
     setTemplate(id);
@@ -104,7 +110,7 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
       <input type="hidden" name="emails" value={JSON.stringify(emails)} />
       {senders.map((id) => <input key={id} type="hidden" name="mailbox" value={id} />)}
 
-      <ol className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50/60 px-4 sm:px-6 lg:px-8">
+      <ol ref={stepper} className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50/60 px-4 sm:px-6 lg:px-8">
         {STEPS.map((s, i) => {
           const Icon = ICONS[i];
           const done = i < step;

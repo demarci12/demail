@@ -116,6 +116,31 @@ export function parseStepDraft(text: string): { subject: string; body: string } 
   if (subject.length < 1 || subject.length > 200 || body.length < 1 || body.length > 5000) return null;
   return { subject, body };
 }
+// Known merge fields keep (or get) a fallback; unknown ones become their fallback text, so a draft never blocks launch.
+export function settleMergeFields(text: string, allowed: readonly string[], fallbacks: Record<string, string>): string {
+  return text.replace(/\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:\|([^{}]*))?\}\}/g, (_all, name: string, fallback: string | undefined) => {
+    const fb = fallback?.trim();
+    if (!allowed.includes(name)) return fb ?? "";
+    return `{{${name}|${fb || fallbacks[name] || ""}}}`.replace("|}}", "}}");
+  });
+}
+// A sequence draft is {"emails": [{subject, body}]} with exactly the expected number of emails.
+export function parseSequenceDraft(text: string, count: number): { subject: string; body: string }[] | null {
+  const obj = parseJsonObject(text);
+  const list = obj?.emails;
+  if (!Array.isArray(list) || list.length !== count) return null;
+  const out: { subject: string; body: string }[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object") return null;
+    const { subject, body } = item as { subject?: unknown; body?: unknown };
+    if (typeof subject !== "string" || typeof body !== "string") return null;
+    const s = subject.trim();
+    const b = body.trim();
+    if (s.length < 1 || s.length > 200 || b.length < 1 || b.length > 5000) return null;
+    out.push({ subject: s, body: b });
+  }
+  return out;
+}
 // A reply draft is plain text; a surrounding code fence and a leading Subject line are dropped.
 export function cleanReplyDraft(text: string): string | null {
   let out = text.trim();

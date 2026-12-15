@@ -1,24 +1,24 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Check, Clock, FileText, Inbox, MailPlus, Plus, Rocket, Trash2, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Clock, FileText, Inbox, Loader2, MailPlus, Plus, Rocket, Sparkles, Trash2, Users } from "lucide-react";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n";
 import { MERGE_FIELDS } from "@/lib/merge";
 import type { CampaignTemplate, TemplateEmail } from "@/lib/campaign-templates";
 import { Alert } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/input";
-import { createGuidedCampaign } from "../actions";
+import { Field, Input, Select } from "@/components/ui/input";
+import { createGuidedCampaign, writeGuidedSequence } from "../actions";
 
 type Mailbox = { id: string; email: string; name: string | null; active: boolean };
 type Option = { id: string; name: string };
-type Props = { error: string | null; canManage: boolean; templates: CampaignTemplate[]; mailboxes: Mailbox[]; labels: Option[]; segments: Option[]; contactCount: number };
+type Props = { error: string | null; canManage: boolean; templates: CampaignTemplate[]; mailboxes: Mailbox[]; labels: Option[]; segments: Option[]; contactCount: number; ai: "ready" | "setup" };
 const STEPS = ["goal", "sender", "audience", "emails", "review"] as const;
 const ICONS = [FileText, Inbox, Users, MailPlus, Rocket];
 const textarea = "min-h-40 w-full rounded-md border border-slate-200 bg-white p-3 text-[13px] shadow-xs focus:border-sky-400 focus:ring-2 focus:ring-sky-100 focus:outline-none";
 
-export function GuidedWizard({ error, canManage, templates, mailboxes, labels, segments, contactCount }: Props) {
+export function GuidedWizard({ error, canManage, templates, mailboxes, labels, segments, contactCount, ai }: Props) {
   const t = useT();
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState<"next" | "prev">("next");
@@ -200,6 +200,8 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
 
           {key === "emails" && (
             <div className="flex flex-col gap-3">
+              <AiWriter ai={ai} canManage={canManage} waits={emails.map((e, i) => (i === 0 ? 0 : e.waitDays))}
+                onWritten={(drafts) => setEmails((all) => all.map((e, i) => ({ ...e, ...drafts[i] })))} />
               <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 rounded-md border border-slate-200 bg-white/95 px-3 py-2 text-[12px] backdrop-blur md:top-14">
                 <span className="text-slate-500">{t("cp.insert")}</span>
                 {MERGE_FIELDS.map((f) => (
@@ -316,5 +318,87 @@ function Row({ label, value, onEdit }: { label: string; value: string; onEdit?: 
       <dd className="min-w-0 flex-1 whitespace-pre-line break-words text-slate-900">{value}</dd>
       {onEdit && <button type="button" onClick={onEdit} className="shrink-0 text-[12px] text-sky-700 hover:underline">{t("gd.edit")}</button>}
     </div>
+  );
+}
+
+// Writes every email of the sequence from a three-part brief; the result lands in the editable fields below.
+function AiWriter({ ai, canManage, waits, onWritten }: { ai: "ready" | "setup"; canManage: boolean; waits: number[]; onWritten: (emails: { subject: string; body: string }[]) => void }) {
+  const t = useT();
+  const [offer, setOffer] = useState("");
+  const [audience, setAudience] = useState("");
+  const [result, setResult] = useState("");
+  const [tone, setTone] = useState<"friendly" | "direct" | "formal">("friendly");
+  const [note, setNote] = useState<{ tone: "info" | "error"; text: string } | null>(null);
+  const [written, setWritten] = useState(false);
+  const [pending, start] = useTransition();
+  if (ai === "setup") {
+    return (
+      <div className="flex flex-wrap items-center gap-3 rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-[12.5px] text-slate-600">
+        <Sparkles aria-hidden="true" className="size-4 text-sky-600" />
+        <span className="min-w-0 flex-1">{t("gd.aiSetup")} {!canManage && t("gd.aiSetupAsk")}</span>
+        {canManage && <Link href="/app/settings/ai" className={buttonClass("secondary")}>{t("gd.aiSetupLink")}</Link>}
+      </div>
+    );
+  }
+  function write() {
+    if ([offer, audience, result].some((v) => v.trim().length < 3)) {
+      setNote({ tone: "error", text: t("gd.aiNeedAll") });
+      return;
+    }
+    setNote(null);
+    start(async () => {
+      const res = await writeGuidedSequence({ offer, audience, result, tone, waits });
+      if (!res.ok) {
+        setNote({ tone: "error", text: res.error });
+        return;
+      }
+      onWritten(res.emails);
+      setWritten(true);
+      setNote({ tone: "info", text: t("gd.aiDone") });
+    });
+  }
+  // Enter in a brief field writes instead of moving to the next step.
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (!pending) write();
+    }
+  };
+  return (
+    <section className="flex flex-col gap-3 rounded-md border border-sky-200 bg-sky-50/50 p-4">
+      <div className="flex items-start gap-2">
+        <Sparkles aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-sky-600" />
+        <div>
+          <h3 className="text-[13px] font-semibold text-slate-900">{t("gd.aiTitle")}</h3>
+          <p className="text-[12px] text-slate-600">{t("gd.aiLead", { n: waits.length })}</p>
+        </div>
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        <Field label={t("gd.aiOffer")}>
+          <Input value={offer} onChange={(e) => setOffer(e.target.value)} onKeyDown={onKey} maxLength={500} placeholder={t("gd.aiOfferPh")} />
+        </Field>
+        <Field label={t("gd.aiAudience")}>
+          <Input value={audience} onChange={(e) => setAudience(e.target.value)} onKeyDown={onKey} maxLength={500} placeholder={t("gd.aiAudiencePh")} />
+        </Field>
+        <Field label={t("gd.aiResult")}>
+          <Input value={result} onChange={(e) => setResult(e.target.value)} onKeyDown={onKey} maxLength={500} placeholder={t("gd.aiResultPh")} />
+        </Field>
+      </div>
+      <div className="flex flex-wrap items-end gap-3">
+        <Field label={t("gd.aiTone")}>
+          <Select value={tone} onChange={(e) => setTone(e.target.value as typeof tone)} className="w-auto!">
+            <option value="friendly">{t("gd.toneFriendly")}</option>
+            <option value="direct">{t("gd.toneDirect")}</option>
+            <option value="formal">{t("gd.toneFormal")}</option>
+          </Select>
+        </Field>
+        <Button type="button" onClick={write} disabled={pending} className="gap-1.5">
+          {pending ? <Loader2 aria-hidden="true" className="size-3.5 animate-spin" /> : <Sparkles aria-hidden="true" className="size-3.5" />}
+          {pending ? t("gd.aiWorking") : t(written ? "gd.aiAgain" : "gd.aiWrite")}
+        </Button>
+        <span className="text-[11.5px] text-slate-500">{t("gd.aiReplaces")}</span>
+      </div>
+      {note && <Alert tone={note.tone}>{note.text}</Alert>}
+    </section>
   );
 }

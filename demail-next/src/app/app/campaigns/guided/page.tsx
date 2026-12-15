@@ -3,6 +3,9 @@ import { getOrgContext } from "@/lib/org";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { campaignTemplates } from "@/lib/campaign-templates";
 import { PageStrip } from "@/components/ui/card";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { AiError } from "@/lib/ai/provider";
+import { resolveAi } from "@/lib/ai/run";
 import { GuidedWizard } from "./wizard";
 
 export default async function GuidedCampaign({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -16,6 +19,11 @@ export default async function GuidedCampaign({ searchParams }: { searchParams: P
     supabase.from("segments").select("id, name").eq("organization_id", org.id).order("name"),
     supabase.from("contacts").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("subscribed", true),
   ]);
+  // Only "off" and "no key" hide the AI writer; any other failure surfaces when it is used.
+  const ai = await resolveAi(createAdminClient(), org.id).then(
+    () => "ready" as const,
+    (e) => (e instanceof AiError && (e.code === "off" || e.code === "no_key") ? ("setup" as const) : ("ready" as const)),
+  );
   return (
     <div className="-mx-4 -my-6 flex flex-col sm:-mx-6 lg:-mx-8">
       <PageStrip label={t("gd.title")} back={{ href: "/app/campaigns", text: t("nav.campaigns") }}>
@@ -29,6 +37,7 @@ export default async function GuidedCampaign({ searchParams }: { searchParams: P
         labels={labels.data ?? []}
         segments={segments.data ?? []}
         contactCount={contacts.count ?? 0}
+        ai={ai}
       />
     </div>
   );

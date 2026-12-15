@@ -11,8 +11,9 @@ import { MERGE_FIELDS, SAMPLE_CONTACT, contactData, renderTemplate } from "@/lib
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendStepTest } from "@/lib/send/test-send";
 import { aiCall, aiErrorMessage } from "@/lib/ai/run";
-import { stepDraftMessages } from "@/lib/ai/prompts";
-import { parseStepDraft } from "@/lib/ai/shared";
+import { sequenceDraftMessages, stepDraftMessages } from "@/lib/ai/prompts";
+import { parseSequenceDraft, parseStepDraft, settleMergeFields } from "@/lib/ai/shared";
+import { getLocale } from "@/lib/i18n/server";
 import { cleanPath, cleanText, isSafeCompany } from "@/lib/input";
 import type { Database, Json } from "@/lib/database.types";
 import { RULE_INTENTS, RULE_TRIGGERS } from "@/lib/send/rules";
@@ -272,6 +273,40 @@ export async function updateBranch(id: string, stepId: string, formData: FormDat
   if (error) back(id, "error", "Could not save the condition.");
   revalidatePath(`/app/campaigns/${id}`);
   back(id, "msg", "Condition saved.");
+}
+const sequenceSchema = z.object({
+  offer: z.string().trim().min(3).max(500),
+  audience: z.string().trim().min(3).max(500),
+  result: z.string().trim().min(3).max(500),
+  tone: z.enum(["friendly", "direct", "formal"]),
+  waits: z.array(z.number().int().min(0).max(60)).min(1).max(10),
+});
+const FALLBACKS = {
+  en: { first_name: "there", company: "your team" },
+  hu: { first_name: "Hölgyem/Uram", company: "az Önök cége" },
+} as const;
+export type SequenceResult = { ok: true; emails: { subject: string; body: string }[] } | { ok: false; error: string };
+// One AI call that writes the guided wizard's whole sequence; nothing is saved, the wizard shows it for editing.
+export async function writeGuidedSequence(input: z.input<typeof sequenceSchema>): Promise<SequenceResult> {
+  const { org, canWrite } = await getOrgContext();
+  if (!canWrite) return { ok: false, error: "You cannot create campaigns in this workspace." };
+  const parsed = sequenceSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Fill in all three answers, 3 to 500 characters each." };
+  const { offer, audience, result, tone, waits } = parsed.data;
+  const language = (await getLocale()) === "hu" ? "hu" : "en";
+  let text: string;
+  try {
+    text = await aiCall(createAdminClient(), org.id, sequenceDraftMessages({ workspace: org.name, offer, audience, result, tone, waits, mergeFields: [...MERGE_FIELDS], language }), {
+      maxTokens: 400 + 300 * waits.length,
+      temperature: 0.7,
+    });
+  } catch (e) {
+    return { ok: false, error: aiErrorMessage(e) };
+  }
+  const draft = parseSequenceDraft(text, waits.length);
+  if (!draft) return { ok: false, error: "The AI answer could not be read. Try again." };
+  const settle = (v: string) => settleMergeFields(v, MERGE_FIELDS, FALLBACKS[language]);
+  return { ok: true, emails: draft.map((e) => ({ subject: settle(e.subject).slice(0, 200), body: settle(e.body) })) };
 }
 const draftSchema = z.object({
   brief: z.string().trim().min(10).max(2000),

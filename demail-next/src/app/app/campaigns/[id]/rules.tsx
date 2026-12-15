@@ -1,4 +1,4 @@
-import { Card } from "@/components/ui/card";
+import { SectionLabel } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { cleanText } from "@/lib/input";
@@ -29,8 +29,8 @@ function describe(r: RuleRow, targets: RuleTarget[], t: Translate) {
 export async function RulesCard({ campaignId, rules, targets, moveCounts, aiOn }: { campaignId: string; rules: RuleRow[]; targets: RuleTarget[]; moveCounts: Map<string, Record<string, number>>; aiOn: boolean }) {
   const t = await getT();
   return (
-    <Card>
-      <h2 className="mb-1 font-medium">{t("ru.title")}</h2>
+    <section className="border-b border-slate-200 px-4 py-6 sm:px-6 lg:px-8">
+      <SectionLabel className="mb-2">{t("ru.title")}</SectionLabel>
       <p className="mb-3 text-xs text-slate-500">
         {t("ru.hint")}
       </p>
@@ -116,6 +116,6 @@ export async function RulesCard({ campaignId, rules, targets, moveCounts, aiOn }
           {t("ru.add")}
         </Button>
       </form>
-    </Card>
+    </section>
   );
 }

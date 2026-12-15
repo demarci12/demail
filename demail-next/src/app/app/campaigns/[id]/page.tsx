@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
-import { Alert, Card, PageHeader } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { ArrowLeft, Clock, GitBranch, Inbox, Mail, Pause, Rocket } from "lucide-react";
+import { Alert, SectionLabel } from "@/components/ui/card";
+import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { SAMPLE_CONTACT, contactData, renderEmailPreview, type MergeData } from "@/lib/merge";
 import { cleanText } from "@/lib/input";
@@ -145,7 +146,7 @@ async function EmailFields({ subject, body, name, withName = true }: { subject?:
           rows={6}
           defaultValue={body ?? ""}
           data-merge-target=""
-          className="w-full rounded-md border border-slate-300 bg-white p-3 text-sm focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100"
+          className="w-full rounded-md border border-slate-200 bg-white p-3 text-[13px] shadow-xs focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100"
         />
       </Field>
       <MergeInsert />
@@ -156,8 +157,8 @@ async function Preview({ subject: subjectTemplate, body: bodyTemplate, html, dat
   const t = await getT();
   const { subject, body, missing } = renderEmailPreview(subjectTemplate, bodyTemplate, data, html);
   return (
-    <div className="mt-3 rounded-md bg-slate-50 p-3 text-sm [overflow-wrap:anywhere]">
-      <p className="mb-1 text-xs font-medium uppercase text-slate-500">{t("cm.previewFor", { to })}</p>
+    <div className="mt-3 rounded-md border border-slate-200 bg-slate-50/70 p-3 text-[13px] [overflow-wrap:anywhere]">
+      <p className="mb-1 text-[10px] font-medium tracking-[0.14em] uppercase text-slate-500">{t("cm.previewFor", { to })}</p>
       {missing.length === 0 ? (
         <>
           <p className="font-medium">{subject}</p>
@@ -193,9 +194,9 @@ async function StatsTable({ title, first, lines }: { title: string; first: strin
   ];
   return (
     <div className="mt-4">
-      <h3 className="mb-2 text-sm font-medium">{title}</h3>
+      <h3 className="mb-2 text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{title}</h3>
       <div className="overflow-x-auto">
-        <table role="table" aria-label={title} className="block w-full border-collapse text-sm lg:table">
+        <table role="table" aria-label={title} className="block w-full border-collapse text-[13px] lg:table">
           <thead role="rowgroup" className="sr-only lg:not-sr-only lg:table-header-group">
             <tr role="row" className="border-b border-slate-200 text-left text-slate-500">
               <th scope="col" className="py-1.5 pr-3 font-normal">{first}</th>
@@ -339,75 +340,83 @@ export default async function CampaignPage({
   const sampleData = sample ? contactData(sample) : SAMPLE_CONTACT;
   const locked = campaign.status === "active" || !canWrite;
   const testMailboxes = (mailboxes ?? []).filter((m) => m.status === "active").sort((a, b) => Number(chosen.has(b.id)) - Number(chosen.has(a.id)));
+  const SECTION = "scroll-mt-24 border-b border-slate-200 px-4 py-6 sm:px-6 lg:px-8";
+  const statusTone: Record<string, string> = { active: "text-emerald-700 bg-emerald-50 border-emerald-200", paused: "text-amber-700 bg-amber-50 border-amber-200", draft: "text-slate-600 bg-slate-50 border-slate-200", completed: "text-sky-700 bg-sky-50 border-sky-200" };
+  const metrics = [
+    { label: t("cm.sent"), value: sentCount, count: undefined as number | undefined, enabled: true },
+    { label: t("cm.opened"), value: rate(openedCount, campaign.track_opens), count: openedCount, enabled: campaign.track_opens },
+    { label: t("cm.clicked"), value: rate(clickedCount, campaign.track_clicks), count: clickedCount, enabled: campaign.track_clicks },
+    { label: t("cm.replied"), value: Number(stats?.replied ?? 0), count: undefined, enabled: true },
+    { label: t("cm.bounced"), value: Number(stats?.bounced ?? 0), count: undefined, enabled: true },
+  ];
   return (
-    <div className="flex max-w-5xl flex-col gap-4">
-      <PageHeader
-        title={campaign.name}
-        actions={
-          <>
-            <span className="text-sm text-slate-500">{tLabel(t, "st", campaign.status)}</span>
-            {canWrite && campaign.status === "active" && (
-              <form action={pauseCampaign.bind(null, id)}>
-                <Button type="submit" variant="secondary">
-                  {t("cm.pause")}
-                </Button>
-              </form>
-            )}
-            <Link href={`/app/campaigns/${id}/review`} className={canWrite && campaign.status !== "active"
-              ? "inline-flex min-h-9 items-center rounded-md bg-sky-700 px-3 text-sm font-medium text-white hover:bg-sky-800"
-              : "text-sm text-sky-700"}>
-              {t("cm.review")}
-            </Link>
-            <Link href="/app/campaigns" className="text-sm text-sky-700">
-              {t("form.back")}
-            </Link>
-          </>
-        }
-      />
-      {sp.error && <Alert>{sp.error}</Alert>}
-      {sp.msg && <Alert tone="info">{sp.msg}</Alert>}
-      <nav aria-label={t("nav.campaigns")} className="flex flex-wrap gap-2 text-sm lg:hidden">
+    <div className="-mx-4 -my-6 flex flex-col pb-10 sm:-mx-6 lg:-mx-8">
+      <div className="flex min-h-12 flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-2 sm:px-6 lg:px-8">
+        <Link href="/app/campaigns" className="inline-flex items-center gap-1 text-[12px] text-slate-500 hover:text-slate-900">
+          <ArrowLeft aria-hidden="true" className="size-3.5" />
+          {t("nav.campaigns")}
+        </Link>
+        <span aria-hidden="true" className="h-4 w-px bg-slate-200" />
+        <h1 className="min-w-0 truncate text-[14px] font-semibold text-slate-900">{campaign.name}</h1>
+        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-medium tracking-[0.1em] uppercase ${statusTone[campaign.status] ?? statusTone.draft}`}>{tLabel(t, "st", campaign.status)}</span>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Link href={`/app/unibox?campaign=${id}`} className={buttonClass("ghost")}>
+            <Inbox aria-hidden="true" className="size-3.5" />
+            {t("ub.campaignReplies")}
+          </Link>
+          {canWrite && campaign.status === "active" && (
+            <form action={pauseCampaign.bind(null, id)}>
+              <Button type="submit" variant="secondary">
+                <Pause aria-hidden="true" className="size-3.5" />
+                {t("cm.pause")}
+              </Button>
+            </form>
+          )}
+          <Link href={`/app/campaigns/${id}/review`} className={buttonClass(canWrite && campaign.status !== "active" ? "primary" : "secondary")}>
+            <Rocket aria-hidden="true" className="size-3.5" />
+            {t("cm.review")}
+          </Link>
+        </div>
+      </div>
+      <nav aria-label={t("nav.campaigns")} className="sticky top-14 z-10 flex gap-1 overflow-x-auto border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
         {([
           ["campaign-results", "cm.results"], ["campaign-steps", "cm.steps"], ["campaign-senders", "cm.senders"],
           ["campaign-contacts", "nav.contacts"], ["campaign-settings", "cm.settings"],
         ] as const).map(([section, label]) => (
-          <a key={section} href={`#${section}`} className="rounded-md border border-slate-300 px-3 py-1.5 hover:bg-slate-50">{t(label)}</a>
+          <a key={section} href={`#${section}`} className="inline-flex h-10 shrink-0 items-center px-2.5 text-[12.5px] text-slate-600 hover:text-slate-900">{t(label)}</a>
         ))}
       </nav>
-      <Card>
+      {(sp.error || sp.msg) && (
+        <div className="flex flex-col gap-2 px-4 pt-3 sm:px-6 lg:px-8">
+          {sp.error && <Alert>{sp.error}</Alert>}
+          {sp.msg && <Alert tone="info">{sp.msg}</Alert>}
+        </div>
+      )}
+      <section aria-labelledby="campaign-results" className={SECTION}>
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="campaign-results" tabIndex={-1} className="scroll-mt-4 font-semibold">{t("cm.results")}</h2>
-          <div className="flex flex-wrap items-baseline gap-3 text-xs">
-            <span className="text-slate-600">{t("cm.resultsAllTime")}</span>
-            <Link href={`/app/unibox?campaign=${id}`} className="font-medium text-sky-700 underline">{t("ub.campaignReplies")}</Link>
-          </div>
+          <SectionLabel><span id="campaign-results" tabIndex={-1}>{t("cm.results")}</span></SectionLabel>
+          <span className="text-[11px] text-slate-500">{t("cm.resultsAllTime")}</span>
         </div>
         {engagementError ? <Alert>{t("cm.resultsUnavailable")}</Alert> : (
-          <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3 lg:grid-cols-5">
-            {[
-              { label: t("cm.sent"), value: sentCount },
-              { label: t("cm.opened"), value: rate(openedCount, campaign.track_opens), count: openedCount, enabled: campaign.track_opens },
-              { label: t("cm.clicked"), value: rate(clickedCount, campaign.track_clicks), count: clickedCount, enabled: campaign.track_clicks },
-              { label: t("cm.replied"), value: Number(stats?.replied ?? 0) },
-              { label: t("cm.bounced"), value: Number(stats?.bounced ?? 0) },
-            ].map((metric) => (
-              <div key={metric.label} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                <dt className="text-slate-600">{metric.label}</dt>
-                <dd className="text-xl font-semibold text-slate-950 tabular-nums">{metric.value}</dd>
+          <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-slate-200 sm:grid-cols-3 lg:grid-cols-5">
+            {metrics.map((metric) => (
+              <div key={metric.label} className="border-slate-200 px-4 py-3 not-last:border-r max-lg:border-b">
+                <div className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{metric.label}</div>
+                <div className="mt-1 text-2xl font-semibold text-slate-900 tabular-nums">{metric.value}</div>
                 {metric.count !== undefined && sentCount > 0 && (metric.enabled || metric.count > 0) && (
-                  <dd className="text-xs text-slate-600">{t("cm.resultsCount", { count: metric.count, sent: sentCount })}</dd>
+                  <div className="font-mono text-[11px] text-slate-500">{t("cm.resultsCount", { count: metric.count, sent: sentCount })}</div>
                 )}
               </div>
             ))}
-          </dl>
+          </div>
         )}
         {statsError && <div className="mt-3"><Alert>{t("cm.breakdownUnavailable")}</Alert></div>}
         {stepLines.length > 0 && <StatsTable title={t("cm.byStep")} first={t("cm.step")} lines={stepLines} />}
         {mailboxLines.length > 0 && <StatsTable title={t("cm.byMailbox")} first={t("cm.mailbox")} lines={mailboxLines} />}
-        <p className="mt-3 text-xs text-slate-500">{t("cm.opensNote")}</p>
-      </Card>
-      <Card>
-        <h2 id="campaign-steps" tabIndex={-1} className="mb-3 scroll-mt-4 font-medium">{t("cm.steps")}</h2>
+        <p className="mt-3 text-[11px] text-slate-500">{t("cm.opensNote")}</p>
+      </section>
+      <section className={SECTION}>
+        <SectionLabel className="mb-4"><span id="campaign-steps" tabIndex={-1}>{t("cm.steps")}</span></SectionLabel>
         {locked && <p className="mb-3 text-sm text-slate-500">{t("cm.pauseToChange")}</p>}
         <div className="flex flex-col gap-4">
           {(steps ?? []).map((s, i) => {
@@ -416,10 +425,12 @@ export default async function CampaignPage({
             const followUp = (steps ?? []).slice(0, i).some((p) => p.type === "email");
             const threadHint = t("cm.threadHint");
             return (
-              <div key={s.id} className="rounded-md border border-slate-200 p-3">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-medium uppercase text-slate-500">
-                  <span>
-                    {i + 1}. {typeName(s, t)}
+              <div key={s.id} className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">
+                    <span className="grid size-6 place-items-center rounded-full bg-sky-50 font-mono text-[11px] tracking-normal text-sky-700">{i + 1}</span>
+                    {s.type === "email" ? <Mail aria-hidden="true" className="size-3.5" /> : s.type === "wait" ? <Clock aria-hidden="true" className="size-3.5" /> : <GitBranch aria-hidden="true" className="size-3.5" />}
+                    {typeName(s, t)}
                   </span>
                   <span className="flex flex-wrap gap-1">
                     <form action={moveStep.bind(null, id, s.id, "up")}>
@@ -544,7 +555,7 @@ export default async function CampaignPage({
                 )}
                 {s.type === "email" && (
                   <form action={addVariant.bind(null, id, s.id)} className="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-3">
-                    <h3 className="text-sm font-medium">{t("cm.addVariant")}</h3>
+                    <h3 className="text-[13px] font-medium text-slate-900">{t("cm.addVariant")}</h3>
                     <p className="text-xs text-slate-500">{t("cm.variantHint")}</p>
                     {followUp && <p className="text-xs text-slate-500">{threadHint}</p>}
                     <EmailFields withName={false} />
@@ -560,14 +571,14 @@ export default async function CampaignPage({
         </div>
         <div className="mt-4 grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 md:grid-cols-2">
           <form action={addStep.bind(null, id, "email")} className="flex flex-col gap-3">
-            <h3 className="text-sm font-medium">{t("cm.addEmailStep")}</h3>
+            <h3 className="text-[13px] font-medium text-slate-900">{t("cm.addEmailStep")}</h3>
             <EmailFields />
             <Button type="submit" disabled={locked}>
               {t("cm.addEmail")}
             </Button>
           </form>
           <form action={addStep.bind(null, id, "wait")} className="flex flex-col gap-3">
-            <h3 className="text-sm font-medium">{t("cm.addWaitStep")}</h3>
+            <h3 className="text-[13px] font-medium text-slate-900">{t("cm.addWaitStep")}</h3>
             <WaitFields seconds={null} />
             <Button type="submit" disabled={locked}>
               {t("cm.addWait")}
@@ -576,7 +587,7 @@ export default async function CampaignPage({
         </div>
         <div className="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-4">
           <form action={addBranch.bind(null, id, "condition")} className="flex flex-col gap-3">
-            <h3 className="text-sm font-medium">{t("cm.addCondition")}</h3>
+            <h3 className="text-[13px] font-medium text-slate-900">{t("cm.addCondition")}</h3>
             <p className="text-xs text-slate-500">
               {t("cm.conditionHint")}
             </p>
@@ -601,7 +612,7 @@ export default async function CampaignPage({
           </ul>
         </div>
         <div className="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-4">
-          <h3 className="text-sm font-medium">{t("cm.ai")}</h3>
+          <h3 className="text-[13px] font-medium text-slate-900">{t("cm.ai")}</h3>
           {!aiSettings?.enabled ? (
             <p className="text-sm text-slate-500">
               {t("cm.aiOff")}{" "}
@@ -621,7 +632,7 @@ export default async function CampaignPage({
                     maxLength={2000}
                     rows={3}
                     placeholder={t("cm.briefHint")}
-                    className="w-full rounded-md border border-slate-300 bg-white p-3 text-sm focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100"
+                    className="w-full rounded-md border border-slate-200 bg-white p-3 text-[13px] shadow-xs focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100"
                   />
                 </Field>
                 <div className="flex flex-wrap items-end gap-2">
@@ -666,13 +677,13 @@ export default async function CampaignPage({
             </div>
           ))}
         </div>
-      </Card>
-      <Card>
-        <h2 id="campaign-senders" tabIndex={-1} className="mb-3 scroll-mt-4 font-medium">{t("cm.senders")}</h2>
-        <form action={saveSenders.bind(null, id)} className="flex flex-col gap-2 text-sm">
+      </section>
+      <section className={SECTION}>
+        <SectionLabel className="mb-4"><span id="campaign-senders" tabIndex={-1}>{t("cm.senders")}</span></SectionLabel>
+        <form action={saveSenders.bind(null, id)} className="flex max-w-2xl flex-col gap-2 text-[13px]">
           {(mailboxes ?? []).map((m) => (
-            <label key={m.id} className="flex items-center gap-2">
-              <input type="checkbox" name="mailbox" value={m.id} defaultChecked={chosen.has(m.id)} />
+            <label key={m.id} className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 hover:bg-slate-50 has-checked:border-sky-200 has-checked:bg-sky-50/60">
+              <input type="checkbox" name="mailbox" value={m.id} defaultChecked={chosen.has(m.id)} className="wb-check" />
               {m.from_name ? `${m.from_name} ` : ""}
               <span className="text-slate-500">{m.email}</span>
               {m.status !== "active" && <span className="text-xs text-amber-700">({tLabel(t, "st", m.status)})</span>}
@@ -687,9 +698,9 @@ export default async function CampaignPage({
             {t("cm.saveSenders")}
           </Button>
         </form>
-      </Card>
-      <Card>
-        <h2 id="campaign-contacts" tabIndex={-1} className="mb-3 scroll-mt-4 font-medium">{t("nav.contacts")}</h2>
+      </section>
+      <section className={SECTION}>
+        <SectionLabel className="mb-4"><span id="campaign-contacts" tabIndex={-1}>{t("nav.contacts")}</span></SectionLabel>
         <p className="mb-3 text-sm text-slate-600">
           {Object.keys(counts).length === 0 ? t("cm.noEnrolled") : Object.entries(counts).map(([k, v]) => `${v} ${tLabel(t, "st", k)}`).join(", ")}
         </p>
@@ -706,17 +717,17 @@ export default async function CampaignPage({
           </Field>
           <Button type="submit">{t("sg.enroll")}</Button>
         </form>
-      </Card>
+      </section>
       <RulesCard campaignId={id} rules={ruleRows ?? []} targets={ruleTargets} moveCounts={moveCounts} aiOn={aiSettings?.enabled === true} />
-      <Card>
-        <h2 id="campaign-settings" tabIndex={-1} className="mb-3 scroll-mt-4 font-medium">{t("cm.settings")}</h2>
+      <section className={SECTION}>
+        <SectionLabel className="mb-4"><span id="campaign-settings" tabIndex={-1}>{t("cm.settings")}</span></SectionLabel>
         <form action={updateCampaign.bind(null, id)} className="flex flex-col gap-3">
           <CampaignFields values={campaign} />
           <Button type="submit" variant="secondary" className="self-start">
             {t("cm.saveSettings")}
           </Button>
         </form>
-      </Card>
+      </section>
     </div>
   );
 }

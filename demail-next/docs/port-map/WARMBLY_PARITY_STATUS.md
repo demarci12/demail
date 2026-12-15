@@ -83,3 +83,7 @@ For WB-029, MCP clients with `leads:read` can call `lead_provider_readiness` to 
 Start with WB-006 and WB-009 together. Trace public link lookup and claim handling, share the existing SMTP/IMAP validator and credential sealing, and verify that failed connections release capacity without consuming a use. Record the setup actions an MCP client may perform and the consent or credential steps that need the mailbox owner. Follow with WB-010 and the administrative bulk entry point in WB-013 before introducing partner provisioning.
 
 The 57 rows above cover the long review TODO list. Source inventory gaps and runtime rollout evidence are tracked in the [coverage report](COVERAGE_GAPS.md) and [release checklist](RELEASE_QUALITY.md).
+
+## Workspace analytics (WB-005, WB-032)
+
+Following Warmbly's `web/src/app/app/analytics/page.tsx`, `/app/analytics` shows workspace or single-campaign sends, unique opens, clicks, replies and bounces for 7, 30 or 90 UTC days. Open rate reads "Off" when no campaign in scope tracks opens. Machine opens and scanner clicks are listed separately and not counted. The page also shows a daily chart per metric with the same numbers in a table, mailbox health bands, top campaigns by reply rate and the latest replies. `src/lib/analytics.ts` reads the existing tables under RLS with an explicit workspace filter and marks totals as partial beyond 25,000 rows per source. Sharing, export, MCP access and direct-mail volume (WB-031, WB-034) remain open.

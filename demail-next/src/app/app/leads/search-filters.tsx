@@ -45,7 +45,7 @@ export function SearchFilters({ initialCategory, initialProvider, geoapifyEnable
       </Field>
       {provider === "google" && (
         <label className="flex items-start gap-2 text-xs text-slate-600">
-          <input type="checkbox" name="accept_cost" required className="mt-0.5" />
+          <input type="checkbox" name="accept_cost" required className="wb-check mt-0.5" />
           <span>I accept the estimated cost of about {GOOGLE_COST_CENTS} US cents for this search.</span>
         </label>
       )}

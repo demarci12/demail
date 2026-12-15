@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { getOrgContext } from "@/lib/org";
-import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { ChevronDown, Download, Globe, MapPin, Search, Star, Trash2, UserPlus } from "lucide-react";
+import { Alert, PageStrip, SectionLabel } from "@/components/ui/card";
+import { Button, buttonClass } from "@/components/ui/button";
+import { SelectAll } from "../contacts/select-all";
 import { Field, Input, Select } from "@/components/ui/input";
 import { reachability, type Reach } from "@/lib/leads/score";
 import { leadProviders } from "@/lib/leads/providers";
@@ -50,219 +52,232 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const providers = leadProviders(cfg.google_enabled);
   const geoapifyEnabled = providers.geoapify.configured;
 
+  const rail = "flex flex-col gap-3 border-b border-slate-200 px-4 py-4 sm:px-6 lg:px-5";
+  const reachTone: Record<Reach, string> = { verified_email: "border-emerald-200 bg-emerald-50 text-emerald-700", email: "border-sky-200 bg-sky-50 text-sky-700", phone: "border-amber-200 bg-amber-50 text-amber-700", none: "border-slate-200 bg-white text-slate-500" };
   return (
-    <div className="flex max-w-6xl flex-col gap-4">
-      <PageHeader title="Lead finder" />
-      {sp.error && <Alert>{sp.error}</Alert>}
-      {sp.msg && <Alert tone="info">{sp.msg}</Alert>}
-      <nav aria-label="Lead finder sections" className="flex flex-wrap gap-2 text-sm lg:hidden">
-        <a href="#lead-search" className="rounded-md border border-slate-300 px-3 py-1.5">Search controls</a>
-        <a href="#lead-map" className="rounded-md border border-slate-300 px-3 py-1.5">Map</a>
-        {current && <a href="#lead-results" className="rounded-md border border-slate-300 px-3 py-1.5">Results</a>}
-      </nav>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
-        <aside aria-label="Search controls and history" className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1">
-          <Card>
-            <form id="lead-search" action={searchLeads} className="flex scroll-mt-4 flex-col gap-3" tabIndex={-1}>
-              <Field label="Place or lat,lng">
-                <Input name="place" required minLength={2} maxLength={200} placeholder="Szeged, or 46.25,20.15" defaultValue={current?.place ?? ""} />
-              </Field>
-              <Field label="Radius (km)">
-                <Input name="radius_km" type="number" step="0.1" min="0.1" max="25" defaultValue={current ? current.radius_m / 1000 : 2} required />
-              </Field>
-              <SearchFilters key={current?.id ?? "new"} initialCategory={current?.category ?? "shops"}
-                initialProvider={current?.provider} geoapifyEnabled={geoapifyEnabled} googleEnabled={providers.google.enabled} />
-              <Button type="submit" disabled={!canWrite}>
-                Search
-              </Button>
-              <p className="text-xs text-slate-500">
-                Searches today: {used.searches} of {cfg.daily_search_limit}. Websites read today: {used.sites} of {cfg.daily_site_limit}. Map data from OpenStreetMap contributors. If the primary map service fails, the search area and category go to VK Maps’ public Overpass service.
-              </p>
-              {geoapifyEnabled && <p className="text-xs text-slate-500">Geoapify place data © <a href="https://www.geoapify.com/">Geoapify</a> and OpenStreetMap contributors.</p>}
-            </form>
-          </Card>
-          <Card>
-            <h2 className="mb-2 text-sm font-medium">Searches</h2>
+    <div className="-mx-4 -my-6 flex flex-col sm:-mx-6 lg:-mx-8">
+      <PageStrip
+        label="Lead finder"
+        actions={current ? (
+          <Link href={`/app/leads/export?s=${current.id}`} prefetch={false} className={buttonClass("secondary")}>
+            <Download aria-hidden="true" className="size-3.5" />
+            Export CSV
+          </Link>
+        ) : undefined}
+      >
+        {current ? `${current.place} · ${current.radius_m / 1000} km · ${current.result_count} places` : "Find local businesses to reach"}
+      </PageStrip>
+      {(sp.error || sp.msg) && (
+        <div className="flex flex-col gap-2 px-4 pt-3 sm:px-6 lg:px-8">
+          {sp.error && <Alert>{sp.error}</Alert>}
+          {sp.msg && <Alert tone="info">{sp.msg}</Alert>}
+        </div>
+      )}
+      <div className="grid lg:grid-cols-[20rem_minmax(0,1fr)]">
+        <aside aria-label="Search controls and history" className="flex min-w-0 flex-col border-slate-200 bg-[var(--sidebar)] lg:border-r">
+          <form id="lead-search" action={searchLeads} className={`${rail} scroll-mt-28`} tabIndex={-1}>
+            <SectionLabel>New search</SectionLabel>
+            <Field label="Place or lat,lng">
+              <Input name="place" required minLength={2} maxLength={200} placeholder="Szeged, or 46.25,20.15" defaultValue={current?.place ?? ""} />
+            </Field>
+            <Field label="Radius (km)">
+              <Input name="radius_km" type="number" step="0.1" min="0.1" max="25" defaultValue={current ? current.radius_m / 1000 : 2} required />
+            </Field>
+            <SearchFilters key={current?.id ?? "new"} initialCategory={current?.category ?? "shops"}
+              initialProvider={current?.provider} geoapifyEnabled={geoapifyEnabled} googleEnabled={providers.google.enabled} />
+            <Button type="submit" disabled={!canWrite}>
+              <Search aria-hidden="true" className="size-3.5" />
+              Search
+            </Button>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5">
+                <div className="text-[10px] tracking-[0.14em] text-slate-500 uppercase">Searches</div>
+                <div className="font-mono text-[12px] text-slate-900">{used.searches} / {cfg.daily_search_limit}</div>
+              </div>
+              <div className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5">
+                <div className="text-[10px] tracking-[0.14em] text-slate-500 uppercase">Sites read</div>
+                <div className="font-mono text-[12px] text-slate-900">{used.sites} / {cfg.daily_site_limit}</div>
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Today. Map data from OpenStreetMap contributors. If the primary map service fails, the search area and category go to VK Maps’ public Overpass service.
+            </p>
+            {geoapifyEnabled && <p className="text-[11px] text-slate-500">Geoapify place data © <a href="https://www.geoapify.com/" className="underline">Geoapify</a> and OpenStreetMap contributors.</p>}
+          </form>
+          <div className={rail}>
+            <SectionLabel>Searches</SectionLabel>
             {list.length === 0 ? (
-              <p className="text-sm text-slate-500">No searches yet.</p>
+              <p className="text-[12px] text-slate-500">No searches yet.</p>
             ) : (
-              <ul className="flex flex-col gap-1 text-sm">
+              <ul className="-mx-2 flex flex-col">
                 {list.map((s) => (
                   <li key={s.id}>
                     <Link href={`/app/leads?s=${s.id}#lead-map`} aria-current={s.id === sel ? "true" : undefined}
-                      className={`block rounded px-2 py-1 hover:bg-slate-100 ${s.id === sel ? "bg-slate-100 font-medium" : ""}`}>
-                      {s.saved && s.name ? `★ ${s.name}` : `${s.place}, ${s.category}`}
-                      <span className="ml-1 text-xs text-slate-500">{s.result_count} places</span>
+                      className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] ${s.id === sel ? "bg-slate-200/70 font-medium text-slate-900" : "text-slate-700 hover:bg-slate-100"}`}>
+                      {s.saved ? <Star aria-hidden="true" className="size-3.5 shrink-0 fill-amber-400 text-amber-400" /> : <MapPin aria-hidden="true" className="size-3.5 shrink-0 text-slate-400" />}
+                      <span className="min-w-0 flex-1 truncate">{s.saved && s.name ? s.name : `${s.place}, ${s.category}`}</span>
+                      <span className="shrink-0 font-mono text-[11px] text-slate-500">{s.result_count}</span>
                     </Link>
                   </li>
                 ))}
               </ul>
             )}
-          </Card>
+          </div>
           {canManage && (
-            <Card>
-              <details>
-                <summary className="cursor-pointer text-sm font-medium">Caps and Google Places</summary>
-                <form action={saveLeadSettings} className="mt-3 flex flex-col gap-2 text-sm">
-                  <Field label="Searches per day">
-                    <Input name="daily_search_limit" type="number" min="1" max="1000" defaultValue={cfg.daily_search_limit} />
-                  </Field>
-                  <Field label="Websites read per day">
-                    <Input name="daily_site_limit" type="number" min="1" max="5000" defaultValue={cfg.daily_site_limit} />
-                  </Field>
-                  <label className="flex items-center gap-2">
-                    <input type="checkbox" name="google_enabled" defaultChecked={cfg.google_enabled} /> Allow Google Places (off by default)
-                  </label>
-                  <Field label="Google searches per day">
-                    <Input name="google_daily_limit" type="number" min="1" max="500" defaultValue={cfg.google_daily_limit} />
-                  </Field>
-                  <Field label="Google Places API key (stored sealed, leave empty to keep)">
-                    <Input name="google_key" type="password" autoComplete="off" maxLength={500} />
-                  </Field>
-                  <Button type="submit" variant="secondary">
-                    Save settings
-                  </Button>
-                </form>
-              </details>
-            </Card>
+            <details className={`${rail} group`}>
+              <summary className="flex cursor-pointer list-none items-center justify-between [&::-webkit-details-marker]:hidden">
+                <SectionLabel>Caps and Google Places</SectionLabel>
+                <ChevronDown aria-hidden="true" className="size-4 text-slate-400 transition-transform group-open:rotate-180" />
+              </summary>
+              <form action={saveLeadSettings} className="flex flex-col gap-2">
+                <Field label="Searches per day">
+                  <Input name="daily_search_limit" type="number" min="1" max="1000" defaultValue={cfg.daily_search_limit} />
+                </Field>
+                <Field label="Websites read per day">
+                  <Input name="daily_site_limit" type="number" min="1" max="5000" defaultValue={cfg.daily_site_limit} />
+                </Field>
+                <label className="flex items-center gap-2 text-[13px] text-slate-700">
+                  <input type="checkbox" name="google_enabled" defaultChecked={cfg.google_enabled} className="wb-check" /> Allow Google Places (off by default)
+                </label>
+                <Field label="Google searches per day">
+                  <Input name="google_daily_limit" type="number" min="1" max="500" defaultValue={cfg.google_daily_limit} />
+                </Field>
+                <Field label="Google Places API key (stored sealed, leave empty to keep)">
+                  <Input name="google_key" type="password" autoComplete="off" maxLength={500} />
+                </Field>
+                <Button type="submit" variant="secondary">Save settings</Button>
+              </form>
+            </details>
           )}
         </aside>
-        <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
-          <Card className="overflow-hidden p-0">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 px-4 py-3">
-              <h2 id="lead-map" tabIndex={-1} className="scroll-mt-4 font-semibold">{current?.place ?? "Search map"}</h2>
-              {current && <span className="text-sm text-slate-600">{current.radius_m / 1000} km radius · {pins.length} on map</span>}
-            </div>
+        <div className="flex min-w-0 flex-col">
+          <div id="lead-map" tabIndex={-1} className="scroll-mt-28 border-b border-slate-200">
             <LeadMap pins={pins} center={current ? [current.latitude, current.longitude] : [47.16, 19.5]}
               radiusM={current?.radius_m} searchFormId={canWrite ? "lead-search" : undefined} savedPlace={current?.place} />
-          </Card>
+          </div>
           {!current ? (
-            <Card>
-              <EmptyState title="Find local businesses">Search a place and a category. Websites are read only when you click Read websites, and only up to your daily cap.</EmptyState>
-            </Card>
+            <div className="px-4 py-12 text-center sm:px-6 lg:px-8">
+              <MapPin aria-hidden="true" className="mx-auto mb-2 size-6 text-slate-300" />
+              <p className="text-[13px] font-medium text-slate-900">Find local businesses</p>
+              <p className="mx-auto mt-1 max-w-md text-[12px] text-slate-500">Search a place and a category. Websites are read only when you click Read websites, and only up to your daily cap.</p>
+            </div>
           ) : (
             <>
-              <Card className="flex flex-col gap-3">
-                <h2 id="lead-results" tabIndex={-1} className="scroll-mt-4 font-semibold">Search results</h2>
-                <form className="flex flex-wrap items-end gap-2">
-                  <input type="hidden" name="s" value={current.id} />
-                  <Field label="Min score">
-                    <Input name="min" type="number" min="0" max="100" defaultValue={min} className="w-24" />
-                  </Field>
-                  <Field label="Reachability">
-                    <Select name="reach" defaultValue={reachFilter}>
-                      <option value="">All</option>
-                      {(Object.keys(REACH_LABEL) as Reach[]).map((r) => (
-                        <option key={r} value={r}>
-                          {REACH_LABEL[r]}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                  <Button type="submit" variant="secondary">
-                    Filter
-                  </Button>
-                  <Link href={`/app/leads/export?s=${current.id}`} prefetch={false} className="inline-flex h-9 items-center rounded-md border border-slate-300 px-3 text-sm">
-                    Export CSV
-                  </Link>
-                </form>
-                <form className="flex flex-col gap-3">
-                  <input type="hidden" name="search" value={current.id} />
-                  {canWrite && (
-                    <div className="flex flex-wrap items-end gap-2">
-                      <Button type="submit" formAction={readSites} variant="secondary">
-                        Read websites ({pending} unread, up to 15 per click)
-                      </Button>
-                      <Select name="label" defaultValue="" className="w-40">
-                        <option value="">Label…</option>
-                        {(labels ?? []).map((l) => (
-                          <option key={l.id} value={l.id}>
-                            {l.name}
-                          </option>
-                        ))}
-                      </Select>
-                      <Input name="label_name" placeholder="or new label" maxLength={60} className="w-40" />
-                      <Button type="submit" formAction={addLeadsToContacts}>
-                        Add to contacts
-                      </Button>
-                    </div>
-                  )}
-                  {leads.length === 0 ? (
-                    <p className="text-sm text-slate-500">No leads match.</p>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table role="table" className="block w-full text-left text-sm xl:table">
-                        <thead className="sr-only text-xs text-slate-500 xl:not-sr-only xl:table-header-group">
-                          <tr role="row">
-                            <th scope="col" className="w-8"><span className="sr-only">Select</span></th>
-                            <th scope="col">Name</th>
-                            <th scope="col">Score</th>
-                            <th scope="col">Reachability</th>
-                            <th scope="col">Email</th>
-                            <th scope="col">Phone</th>
-                            <th scope="col">Website</th>
-                          </tr>
-                        </thead>
-                        <tbody role="rowgroup" className="grid gap-2 xl:table-row-group">
-                          {leads.map((l) => (
-                            <tr key={l.id} role="row" id={`lead-${l.id}`} tabIndex={-1}
-                              className="relative grid scroll-mt-4 grid-cols-2 gap-x-3 rounded-lg border border-slate-200 px-3 py-2 align-top target:bg-sky-50 focus-visible:outline-2 focus-visible:outline-sky-700 xl:table-row xl:rounded-none xl:border-x-0 xl:border-b-0 xl:border-t xl:border-slate-100 xl:p-0">
-                              <td role="cell" className="absolute right-3 top-3 xl:static xl:py-1.5">
-                                {canWrite && <input type="checkbox" name="id" value={l.id} aria-label={`Select ${l.name}`} />}
-                              </td>
-                              <td role="cell" className="col-span-2 py-1.5 pr-8 xl:pr-2">
-                                <div className="font-medium">{l.name}</div>
-                                <div className="text-xs text-slate-500">{[l.category, l.owner_name].filter(Boolean).join(", ")}</div>
-                              </td>
-                              <td role="cell" className="py-1.5 pr-2 tabular-nums"><span className="mr-1 text-slate-500 xl:hidden">Score</span>{l.score}</td>
-                              <td role="cell" className="py-1.5 text-right xl:pr-2 xl:text-left">{REACH_LABEL[reachability({ email: l.email, emailStatus: l.email_status, phone: l.phone })]}</td>
-                              <td role="cell" className="col-span-2 break-all py-1.5 xl:pr-2">
-                                {l.email ?? ""}
-                                {l.email && (
-                                  <span className="ml-1 text-xs text-slate-500">
-                                    {l.email_status ? EMAIL_STATUS_LABEL[l.email_status] : "Not checked"}
-                                  </span>
-                                )}
-                                {l.contact_id && <span className="ml-1 text-xs text-emerald-700">in contacts</span>}
-                              </td>
-                              <td role="cell" className="col-span-2 py-1.5 xl:pr-2">{l.phone ?? ""}</td>
-                              <td role="cell" className="col-span-2 break-all py-1.5 text-xs">
-                                {l.website ? (
-                                  <a href={l.website} target="_blank" rel="noopener noreferrer nofollow" className="text-sky-700 hover:underline">
-                                    {l.website.replace(/^https?:\/\//, "").slice(0, 40)}
-                                  </a>
-                                ) : (
-                                  ""
-                                )}
-                                <span className="ml-1 text-slate-500">{l.site_status === "pending" ? "unread" : l.site_status}</span>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </form>
+              <form className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-4 py-2 sm:px-6 lg:px-8">
+                <h2 id="lead-results" tabIndex={-1} className="mr-2 scroll-mt-28 text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">Results</h2>
+                <input type="hidden" name="s" value={current.id} />
+                <label className="flex items-center gap-1.5 text-[12px] text-slate-500">
+                  Min score
+                  <Input name="min" type="number" min="0" max="100" defaultValue={min} className="h-8 w-20!" />
+                </label>
+                <Select name="reach" defaultValue={reachFilter} aria-label="Reachability" className="h-8 w-auto!">
+                  <option value="">Any reachability</option>
+                  {(Object.keys(REACH_LABEL) as Reach[]).map((r) => <option key={r} value={r}>{REACH_LABEL[r]}</option>)}
+                </Select>
+                <Button type="submit" variant="secondary">Filter</Button>
+                <span className="ml-auto font-mono text-[11px] text-slate-500">{leads.length} of {all.length}</span>
+              </form>
+              <form>
+                <input type="hidden" name="search" value={current.id} />
                 {canWrite && (
-                  <div className="flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
-                    <form action={saveSearch} className="flex items-end gap-2">
-                      <input type="hidden" name="search" value={current.id} />
-                      <Field label="Save this search as">
-                        <Input name="name" maxLength={80} defaultValue={current.name ?? ""} />
-                      </Field>
-                      <Button type="submit" variant="secondary">
-                        Save
-                      </Button>
-                    </form>
-                    <form action={deleteSearch}>
-                      <input type="hidden" name="search" value={current.id} />
-                      <Button type="submit" variant="danger">
-                        Delete search
-                      </Button>
-                    </form>
+                  <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50/60 px-4 py-2 sm:px-6 lg:px-8">
+                    <Button type="submit" formAction={readSites} variant="secondary">
+                      <Globe aria-hidden="true" className="size-3.5" />
+                      Read websites ({pending} unread, up to 15 per click)
+                    </Button>
+                    <span aria-hidden="true" className="mx-1 hidden h-5 w-px bg-slate-200 sm:block" />
+                    <Select name="label" defaultValue="" className="h-8 w-40!">
+                      <option value="">Label…</option>
+                      {(labels ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                    </Select>
+                    <Input name="label_name" placeholder="or new label" maxLength={60} className="h-8 w-40!" />
+                    <Button type="submit" formAction={addLeadsToContacts}>
+                      <UserPlus aria-hidden="true" className="size-3.5" />
+                      Add to contacts
+                    </Button>
                   </div>
                 )}
-              </Card>
+                {leads.length === 0 ? (
+                  <p className="px-4 py-10 text-center text-[13px] text-slate-500 sm:px-6 lg:px-8">No leads match.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-[13px]">
+                      <thead className="border-b border-slate-200 bg-slate-50/60">
+                        <tr className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">
+                          <th scope="col" className="w-10 py-2 pl-4 sm:pl-6 lg:pl-8">{canWrite && <SelectAll />}</th>
+                          <th scope="col" className="px-3 py-2 font-medium">Name</th>
+                          <th scope="col" className="px-3 py-2 font-medium">Score</th>
+                          <th scope="col" className="px-3 py-2 font-medium">Reach</th>
+                          <th scope="col" className="hidden px-3 py-2 font-medium md:table-cell">Email</th>
+                          <th scope="col" className="hidden px-3 py-2 font-medium xl:table-cell">Phone</th>
+                          <th scope="col" className="hidden py-2 pr-4 pl-3 font-medium sm:pr-6 lg:table-cell lg:pr-8">Website</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {leads.map((l) => {
+                          const reach = reachability({ email: l.email, emailStatus: l.email_status, phone: l.phone });
+                          return (
+                            <tr key={l.id} id={`lead-${l.id}`} tabIndex={-1}
+                              className="scroll-mt-28 border-b border-slate-100 align-top hover:bg-slate-50 target:bg-sky-50 has-checked:bg-sky-50/60 focus-visible:outline-2 focus-visible:outline-sky-700">
+                              <td className="py-2.5 pl-4 sm:pl-6 lg:pl-8">
+                                {canWrite && <input type="checkbox" name="id" value={l.id} aria-label={`Select ${l.name}`} className="wb-check" />}
+                              </td>
+                              <td className="max-w-72 px-3 py-2">
+                                <div className="truncate font-medium text-slate-900">{l.name}</div>
+                                <div className="truncate text-[12px] text-slate-500">{[l.category, l.owner_name].filter(Boolean).join(", ")}</div>
+                                {l.contact_id && <span className="text-[11px] text-emerald-700">In contacts</span>}
+                              </td>
+                              <td className="px-3 py-2">
+                                <span className="inline-flex items-center gap-1.5 font-mono text-[12px] text-slate-900">
+                                  <span aria-hidden="true" className="h-1.5 w-10 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-sky-500" style={{ width: `${l.score}%` }} /></span>
+                                  {l.score}
+                                </span>
+                              </td>
+                              <td className="px-3 py-2 whitespace-nowrap">
+                                <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] ${reachTone[reach]}`}>{REACH_LABEL[reach]}</span>
+                              </td>
+                              <td className="hidden max-w-60 px-3 py-2 md:table-cell">
+                                <div className="truncate">{l.email ?? ""}</div>
+                                {l.email && <div className="text-[11px] text-slate-500">{l.email_status ? EMAIL_STATUS_LABEL[l.email_status] : "Not checked"}</div>}
+                              </td>
+                              <td className="hidden px-3 py-2 whitespace-nowrap xl:table-cell">{l.phone ?? ""}</td>
+                              <td className="hidden max-w-56 py-2 pr-4 pl-3 text-[12px] sm:pr-6 lg:table-cell lg:pr-8">
+                                {l.website && (
+                                  <a href={l.website} target="_blank" rel="noopener noreferrer nofollow" className="block truncate text-sky-700 hover:underline">
+                                    {l.website.replace(/^https?:\/\//, "").slice(0, 40)}
+                                  </a>
+                                )}
+                                <span className="text-slate-500">{l.site_status === "pending" ? "unread" : l.site_status}</span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </form>
+              {canWrite && (
+                <div className="flex flex-wrap items-end gap-2 px-4 py-4 sm:px-6 lg:px-8">
+                  <form action={saveSearch} className="flex items-end gap-2">
+                    <input type="hidden" name="search" value={current.id} />
+                    <Field label="Save this search as">
+                      <Input name="name" maxLength={80} defaultValue={current.name ?? ""} />
+                    </Field>
+                    <Button type="submit" variant="secondary">
+                      <Star aria-hidden="true" className="size-3.5" />
+                      Save
+                    </Button>
+                  </form>
+                  <form action={deleteSearch} className="ml-auto">
+                    <input type="hidden" name="search" value={current.id} />
+                    <Button type="submit" variant="ghost" className="text-red-600 hover:bg-red-50 hover:text-red-700">
+                      <Trash2 aria-hidden="true" className="size-3.5" />
+                      Delete search
+                    </Button>
+                  </form>
+                </div>
+              )}
             </>
           )}
         </div>

@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getOrgContext } from "@/lib/org";
-import { Alert, Card, PageHeader } from "@/components/ui/card";
+import { GitBranch, Play, Plus, Power, Trash2, Zap } from "lucide-react";
+import { Alert, PageStrip, SectionLabel } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { INTENT_VALUES, parseGraph, type Graph, type Node } from "@/lib/automations/graph";
@@ -48,9 +48,12 @@ export default async function AutomationPage({ params, searchParams }: { params:
   function AddSlot({ slot, label }: { slot: Slot; label: string }) {
     if (!canWrite) return null;
     return (
-      <details className="ml-1">
-        <summary className="cursor-pointer text-xs text-sky-700">+ {label}</summary>
-        <div className="mt-2 rounded border border-slate-200 p-3">
+      <details className="group/add">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md border border-dashed border-slate-300 bg-white px-2.5 py-1.5 text-[12px] text-slate-600 hover:border-sky-300 hover:text-sky-700 [&::-webkit-details-marker]:hidden">
+          <Plus aria-hidden="true" className="size-3.5" />
+          {label}
+        </summary>
+        <div className="mt-2 rounded-lg border border-slate-200 bg-white p-3 shadow-xs">
           <StepForm action={bound(slot)} labels={L} campaigns={C} submitLabel="Add step" />
         </div>
       </details>
@@ -62,21 +65,27 @@ export default async function AutomationPage({ params, searchParams }: { params:
     if (!n || depth > 40) return <AddSlot slot={from} label="Add a step" />;
     const slotNext: Slot = { from: n.id, branch: "next" };
     return (
-      <div className="flex flex-col gap-2">
-        <div className="rounded-md border border-slate-200 bg-white p-3">
-          <div className="flex items-start justify-between gap-3 text-sm">
-            <span>{describeNode(n, nameOf)}</span>
+      <div className="flex flex-col gap-2 border-l-2 border-slate-200 pl-3">
+        <div className="rounded-lg border border-slate-200 bg-white p-3 shadow-xs">
+          <div className="flex items-start justify-between gap-3 text-[13px]">
+            <span className="flex min-w-0 items-start gap-2.5">
+              <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-md ${n.kind === "condition" ? "bg-amber-50 text-amber-700" : "bg-sky-50 text-sky-700"}`}>
+                {n.kind === "condition" ? <GitBranch className="size-3.5" /> : <Zap className="size-3.5" />}
+              </span>
+              <span className="min-w-0 pt-1 text-slate-900">{describeNode(n, nameOf)}</span>
+            </span>
             {canWrite && (
               <form action={deleteStep.bind(null, id, n.id)}>
-                <button className="text-xs text-red-600 hover:underline" type="submit">
-                  Remove
+                <button className="grid size-7 place-items-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600" type="submit" title="Remove">
+                  <Trash2 aria-hidden="true" className="size-3.5" />
+                  <span className="sr-only">Remove</span>
                 </button>
               </form>
             )}
           </div>
           {canWrite && (
-            <details className="mt-2">
-              <summary className="cursor-pointer text-xs text-sky-700">Edit</summary>
+            <details className="mt-2 pl-9.5">
+              <summary className="cursor-pointer text-[12px] text-sky-700">Edit</summary>
               <div className="mt-2">
                 <StepForm action={editStep.bind(null, id, n.id)} labels={L} campaigns={C} initial={nodeInitial(n)} submitLabel="Save step" />
               </div>
@@ -86,11 +95,11 @@ export default async function AutomationPage({ params, searchParams }: { params:
         {n.kind === "condition" ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-2 border-l-2 border-emerald-300 pl-3">
-              <span className="text-xs font-medium text-emerald-700">Yes</span>
+              <span className="text-[10px] font-medium tracking-[0.14em] text-emerald-700 uppercase">Yes</span>
               <Flow nodeId={n.yes} from={{ from: n.id, branch: "yes" }} depth={depth + 1} />
             </div>
             <div className="flex flex-col gap-2 border-l-2 border-slate-300 pl-3">
-              <span className="text-xs font-medium text-slate-600">No</span>
+              <span className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">No</span>
               <Flow nodeId={n.no} from={{ from: n.id, branch: "no" }} depth={depth + 1} />
             </div>
           </div>
@@ -101,33 +110,59 @@ export default async function AutomationPage({ params, searchParams }: { params:
     );
   }
 
+  const box = "flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4";
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
-      <PageHeader
-        title={a.name}
-        actions={
+    <div className="-mx-4 -my-6 flex flex-col sm:-mx-6 lg:-mx-8">
+      <PageStrip
+        label="Automation"
+        back={{ href: "/app/automations", text: "Automations" }}
+        actions={canWrite ? (
           <>
-            <Link href="/app/automations" className="text-sm text-slate-600 hover:underline">
-              All automations
-            </Link>
-            {canWrite && (
-              <form action={toggleAutomation.bind(null, id, !a.enabled)}>
-                <Button type="submit" variant={a.enabled ? "secondary" : "primary"}>
-                  {a.enabled ? "Turn off" : "Turn on"}
-                </Button>
-              </form>
-            )}
+            <form action={toggleAutomation.bind(null, id, !a.enabled)}>
+              <Button type="submit" variant={a.enabled ? "secondary" : "primary"}>
+                <Power aria-hidden="true" className="size-3.5" />
+                {a.enabled ? "Turn off" : "Turn on"}
+              </Button>
+            </form>
+            <form action={deleteAutomation.bind(null, id)}>
+              <Button type="submit" variant="ghost" className="text-red-600 hover:bg-red-50 hover:text-red-700">
+                <Trash2 aria-hidden="true" className="size-3.5" />
+                Delete
+              </Button>
+            </form>
           </>
-        }
-      />
-      {error && <Alert>{error}</Alert>}
-      {msg && <Alert tone="info">{msg}</Alert>}
-      <Card className="flex flex-col gap-3 text-sm">
-        <p>
-          <span className="font-medium">{a.enabled ? "On" : "Off"}.</span> Starts when: {TRIGGER_LABELS[t.type]}.
-        </p>
+        ) : undefined}
+      >
+        <span className="inline-flex items-center gap-2">
+          <span className="font-medium text-slate-900">{a.name}</span>
+          <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-px text-[10px] font-medium tracking-[0.1em] uppercase ${a.enabled ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-500"}`}>
+            <span aria-hidden="true" className={`size-1.5 rounded-full ${a.enabled ? "bg-emerald-500" : "bg-slate-300"}`} />
+            {a.enabled ? "On" : "Off"}
+          </span>
+        </span>
+      </PageStrip>
+      {(error || msg) && (
+        <div className="flex flex-col gap-2 px-4 pt-3 sm:px-6 lg:px-8">
+          {error && <Alert>{error}</Alert>}
+          {msg && <Alert tone="info">{msg}</Alert>}
+        </div>
+      )}
+      <div className="grid gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:px-8">
+        <div className="flex min-w-0 flex-col gap-3">
+          <SectionLabel>Flow</SectionLabel>
+          <div className="rounded-xl border border-slate-200 bg-[var(--sidebar)] bg-[radial-gradient(circle,#e2e8f0_1px,transparent_1px)] bg-[size:16px_16px] p-4">
+            <div className="mb-2 flex items-center gap-2.5 rounded-lg border border-emerald-200 bg-white p-3 text-[13px] shadow-xs">
+              <span aria-hidden="true" className="grid size-7 place-items-center rounded-md bg-emerald-50 text-emerald-700"><Play className="size-3.5" /></span>
+              <span><span className="text-slate-500">When</span> <span className="font-medium text-slate-900">{TRIGGER_LABELS[t.type]}</span></span>
+            </div>
+            <Flow nodeId={graph.start} from={{ from: "start" }} depth={0} />
+          </div>
+        </div>
+        <aside className="flex flex-col gap-4">
+          <div className={`${box} text-[13px]`}>
+            <SectionLabel>Settings</SectionLabel>
         {canWrite && (
-          <form action={saveSettings.bind(null, id)} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <form action={saveSettings.bind(null, id)} className="flex flex-col gap-2">
             <Field label="Name">
               <Input name="name" defaultValue={a.name} maxLength={100} required />
             </Field>
@@ -170,7 +205,7 @@ export default async function AutomationPage({ params, searchParams }: { params:
                 </Select>
               </Field>
             )}
-            <div className="sm:col-span-2">
+            <div>
               <Button type="submit" variant="secondary">
                 Save settings
               </Button>
@@ -178,28 +213,24 @@ export default async function AutomationPage({ params, searchParams }: { params:
           </form>
         )}
         {canWrite && t.type === "inbound_webhook" && <HookBox id={id} />}
-      </Card>
-      <Card className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium">Steps</h2>
-        <Flow nodeId={graph.start} from={{ from: "start" }} depth={0} />
-      </Card>
-      <Card className="flex flex-col gap-2 text-sm">
-        <h2 className="font-medium">Run history</h2>
-        {R.length === 0 && <p className="text-slate-500">No runs yet.</p>}
-        <ul className="flex flex-col gap-2">
+          </div>
+          <div className={`${box} text-[13px]`}>
+            <SectionLabel>Run history</SectionLabel>
+        {R.length === 0 && <p className="text-[12px] text-slate-500">No runs yet.</p>}
+        <ul className="-mx-1 flex flex-col">
           {R.map((r) => (
-            <li key={r.id} className="rounded border border-slate-200 px-3 py-2">
-              <div className="flex flex-wrap justify-between gap-2">
-                <span>{email.get(r.contact_id) ?? "(contact removed)"}</span>
-                <span className="text-slate-500">
-                  {r.status}
-                  {r.error ? `: ${r.error}` : ""} · {new Date(r.created_at).toLocaleString()}
+            <li key={r.id} className="border-b border-slate-100 px-1 py-2 last:border-0">
+              <div className="flex items-start gap-2">
+                <span aria-hidden="true" className={`mt-1.5 size-1.5 shrink-0 rounded-full ${r.status === "failed" || r.error ? "bg-red-500" : r.status === "done" || r.status === "completed" ? "bg-emerald-500" : "bg-slate-300"}`} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{email.get(r.contact_id) ?? "(contact removed)"}</span>
+                  <span className="block text-[11px] text-slate-500">{r.status}{r.error ? `: ${r.error}` : ""} · {new Date(r.created_at).toLocaleString()}</span>
                 </span>
               </div>
               {r.log.length > 0 && (
                 <details>
-                  <summary className="cursor-pointer text-xs text-sky-700">Steps</summary>
-                  <ul className="mt-1 text-xs text-slate-600">
+                  <summary className="ml-3.5 cursor-pointer text-[11px] text-sky-700">Steps</summary>
+                  <ul className="mt-1 ml-3.5 text-[11px] text-slate-600">
                     {r.log.map((l, i) => (
                       <li key={i}>{l.note}</li>
                     ))}
@@ -209,14 +240,9 @@ export default async function AutomationPage({ params, searchParams }: { params:
             </li>
           ))}
         </ul>
-      </Card>
-      {canWrite && (
-        <form action={deleteAutomation.bind(null, id)}>
-          <Button type="submit" variant="danger">
-            Delete automation
-          </Button>
-        </form>
-      )}
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }

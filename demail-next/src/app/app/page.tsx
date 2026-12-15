@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { getOrgContext } from "@/lib/org";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { Card, PageHeader } from "@/components/ui/card";
+import { ArrowRight, Circle, CircleCheck } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { buttonClass } from "@/components/ui/button";
 import { getT } from "@/lib/i18n/server";
 import { HEARTBEAT_JOBS, jobState } from "@/lib/health/jobs";
 
@@ -45,74 +47,87 @@ export default async function WorkspaceHome() {
   const remaining = steps.filter((s) => !s.done);
   const next = remaining[0];
   const stats = [
-    { label: t("home.stat.contacts"), value: contacts.count, href: "/app/contacts" },
-    { label: t("home.stat.active"), value: activeCampaigns.count, href: "/app/campaigns" },
-    { label: t("home.stat.sent"), value: sent.count, href: "/app/campaigns" },
-    { label: t("home.stat.replies"), value: replies.count, href: "/app/unibox" },
+    { label: t("home.stat.contacts"), value: contacts.count, href: "/app/contacts", sub: t("home.all") },
+    { label: t("home.stat.active"), value: activeCampaigns.count, href: "/app/campaigns?status=active", sub: t("cp.sub.active") },
+    { label: t("home.stat.sentShort"), value: sent.count, href: "/app/campaigns", sub: t("home.last7") },
+    { label: t("home.stat.repliesShort"), value: replies.count, href: "/app/unibox", sub: t("home.last7") },
   ];
 
+  const done = steps.length - remaining.length;
+
   return (
-    <div className="flex max-w-5xl flex-col gap-6">
-      <PageHeader title={org.name} />
-      {canWrite && (next ? (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-          <Card className="flex flex-col items-start gap-3 border-sky-200 bg-sky-50/60">
-            <h2 className="text-sm font-medium text-sky-900">{t("home.nextStep")}</h2>
-            <p className="text-xl font-semibold text-slate-950">{next.title}</p>
-            <p className="text-sm text-slate-700">{next.text}</p>
-            <Link href={next.href} className="mt-1 rounded-lg bg-sky-800 px-3 py-2 text-sm font-medium text-white hover:bg-sky-900">{next.cta}</Link>
-          </Card>
-          <Card className="flex flex-col gap-4">
-            <div>
-              <h2 className="font-medium">{t("home.started")}</h2>
-              <p className="text-sm text-slate-600">
-                {t("home.checklistProgress", { done: steps.length - remaining.length, total: steps.length })}
-              </p>
-              <progress aria-label={t("home.started")} max={steps.length} value={steps.length - remaining.length}
-                className="mt-3 block h-2 w-full accent-sky-700" />
-            </div>
-            <ol className="flex flex-col gap-3">
-              {steps.map((s) => (
-                <li key={s.key} aria-current={s.key === next.key ? "step" : undefined} className="flex items-center gap-3 text-sm">
-                  <span
-                    aria-hidden
-                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-xs ${s.done ? "border-emerald-500 bg-emerald-500 text-white" : "border-slate-300 text-transparent"}`}
-                  >
-                    ✓
-                  </span>
-                  <span className="flex flex-col gap-0.5">
-                    {s.done || s.key === next.key ? (
-                      <span className={s.done ? "text-slate-600" : "font-semibold text-sky-950"}>{s.title}</span>
-                    ) : <Link href={s.href} className="text-slate-700 underline decoration-slate-300 underline-offset-2">{s.title}</Link>}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </Card>
-        </div>
-      ) : (
-        <p className="flex flex-wrap gap-x-3 text-sm text-slate-600">
-          <span>{t("home.complete")}</span>
-          <Link href="/app/unibox" className="text-sky-700">
-            {t("nav.unibox")}
+    <div className="-mx-4 -my-6 flex flex-col sm:-mx-6 lg:-mx-8">
+      <div className="flex min-h-12 flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-2.5 sm:px-6 lg:px-8">
+        <span className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{t("nav.overview")}</span>
+        <span aria-hidden="true" className="h-4 w-px bg-slate-200" />
+        <h1 className="min-w-0 truncate text-[13px] font-medium text-slate-900">{org.name}</h1>
+        {canWrite && next && <span className="ml-auto text-[12px] text-slate-500">{t("home.setupCount", { done, total: steps.length })}</span>}
+      </div>
+
+      <div className="grid grid-cols-2 border-b border-slate-200 md:grid-cols-4">
+        {stats.map((s, i) => (
+          <Link key={s.label} href={s.href}
+            className={`flex flex-col gap-1 border-slate-200 px-4 py-4 transition-colors hover:bg-slate-50 sm:px-5 ${i % 2 === 0 ? "border-r" : ""} ${i < 2 ? "max-md:border-b" : ""} ${i === 1 ? "md:border-r" : ""}`}>
+            <span className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{s.label}</span>
+            <span className="text-2xl text-slate-900 tabular-nums">{s.value ?? "–"}</span>
+            <span className="font-mono text-[11px] text-slate-400">{s.sub}</span>
           </Link>
-          <Link href="/app/deliverability" className="text-sky-700">
-            {t("nav.deliverability")}
-          </Link>
-        </p>
-      ))}
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {stats.map((s) => (
-          <div key={s.label} className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 sm:p-4">
-            <dt className="text-xs text-slate-600">
-              <Link href={s.href} className="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700">
-                {s.label}
-              </Link>
-            </dt>
-            <dd className="mt-1 text-2xl font-semibold tabular-nums">{s.value ?? "—"}</dd>
-          </div>
         ))}
-      </dl>
+      </div>
+
+      <div className="px-4 py-6 sm:px-6 lg:px-8">
+        {canWrite && (next ? (
+          <div className="grid max-w-5xl gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+            <Card className="flex flex-col items-start gap-2">
+              <h2 className="text-[10px] font-medium tracking-[0.14em] text-sky-700 uppercase">{t("home.nextStep")}</h2>
+              <p className="text-lg font-semibold tracking-tight text-slate-900">{next.title}</p>
+              <p className="max-w-prose text-[13px] text-slate-600">{next.text}</p>
+              <Link href={next.href} className={buttonClass("primary", "mt-2")}>
+                {next.cta}
+                <ArrowRight aria-hidden="true" className="size-3.5" />
+              </Link>
+            </Card>
+            <Card className="flex flex-col gap-4">
+              <div>
+                <div className="flex items-baseline justify-between gap-3">
+                  <h2 className="text-[13px] font-medium text-slate-900">{t("home.started")}</h2>
+                  <p className="text-[12px] text-slate-500 tabular-nums">{t("home.checklistProgress", { done, total: steps.length })}</p>
+                </div>
+                <div role="progressbar" aria-label={t("home.started")} aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done}
+                  className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-full rounded-full bg-sky-500" style={{ width: `${(done / steps.length) * 100}%` }} />
+                </div>
+              </div>
+              <ol className="flex flex-col">
+                {steps.map((s) => {
+                  const current = s.key === next.key;
+                  return (
+                    <li key={s.key} aria-current={current ? "step" : undefined}>
+                      <Link href={s.href}
+                        className={`-mx-2 flex h-9 items-center gap-3 rounded-md px-2 text-[13px] transition-colors hover:bg-slate-50 ${current ? "bg-sky-50/70" : ""}`}>
+                        {s.done ? (
+                          <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-emerald-500" />
+                        ) : (
+                          <Circle aria-hidden="true" className={`size-4 shrink-0 ${current ? "text-sky-500" : "text-slate-300"}`} />
+                        )}
+                        <span className={`min-w-0 flex-1 truncate ${s.done ? "text-slate-400 line-through decoration-slate-300" : current ? "font-medium text-slate-900" : "text-slate-600"}`}>{s.title}</span>
+                        {current && <ArrowRight aria-hidden="true" className="size-3.5 shrink-0 text-sky-600" />}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ol>
+            </Card>
+          </div>
+        ) : (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-600">
+            <CircleCheck aria-hidden="true" className="size-4 text-emerald-500" />
+            <span>{t("home.complete")}</span>
+            <Link href="/app/unibox" className="text-sky-700 hover:underline">{t("nav.unibox")}</Link>
+            <Link href="/app/deliverability" className="text-sky-700 hover:underline">{t("nav.deliverability")}</Link>
+          </p>
+        ))}
+      </div>
     </div>
   );
 }

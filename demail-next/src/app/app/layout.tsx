@@ -172,7 +172,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </header>
         <main id="workspace-content" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 focus:outline-none sm:px-6 lg:px-8">
-          <div className="mx-auto w-full max-w-6xl">
+          <div className="w-full">
             {!canWrite && gate === "ok" && <p className="mb-4 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-[13px] text-sky-800">{t("ro.banner")}</p>}
             {gate === "ok" ? children : <MfaPanel mode={gate} />}
           </div>

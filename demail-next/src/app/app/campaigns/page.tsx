@@ -1,73 +1,142 @@
 import Link from "next/link";
+import { CircleCheck, FileText, Pause, Plus, Search, type LucideIcon } from "lucide-react";
 import { getOrgContext } from "@/lib/org";
-import { Alert, Card, EmptyState, PageHeader } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/input";
-import { getT } from "@/lib/i18n/server";
+import { Alert, EmptyState } from "@/components/ui/card";
+import { buttonClass } from "@/components/ui/button";
+import { getLocale, getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n";
 
-const campaignStatusStyle = {
-  draft: "bg-slate-100 text-slate-700",
-  active: "bg-emerald-100 text-emerald-800",
-  paused: "bg-amber-100 text-amber-900",
-  completed: "bg-sky-100 text-sky-800",
-} as const;
-const campaignStatuses = ["draft", "active", "paused", "completed"] as const;
+const campaignStatuses = ["active", "paused", "draft", "completed"] as const;
+type CampaignStatus = (typeof campaignStatuses)[number];
 
-export default async function CampaignsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
+const statusStyle: Record<CampaignStatus, { text: string; icon: LucideIcon | null }> = {
+  active: { text: "text-emerald-600", icon: null },
+  paused: { text: "text-amber-600", icon: Pause },
+  draft: { text: "text-slate-500", icon: FileText },
+  completed: { text: "text-emerald-700", icon: CircleCheck },
+};
+
+function href(status: string | undefined, q: string) {
+  const params = new URLSearchParams();
+  if (status) params.set("status", status);
+  if (q) params.set("q", q);
+  const s = params.toString();
+  return s ? `/app/campaigns?${s}` : "/app/campaigns";
+}
+
+export default async function CampaignsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
   const { supabase, org, canWrite } = await getOrgContext();
   const t = await getT();
-  const { status } = await searchParams;
+  const locale = await getLocale();
+  const { status, q: rawQ } = await searchParams;
+  const q = (rawQ ?? "").trim().slice(0, 100);
   const selectedStatus = campaignStatuses.find((value) => value === status);
-  let query = supabase.from("campaigns").select("id, name, status").eq("organization_id", org.id).order("created_at", { ascending: false });
-  if (selectedStatus) query = query.eq("status", selectedStatus);
-  const { data: campaigns, error } = await query;
+  const { data: campaigns, error } = await supabase
+    .from("campaigns")
+    .select("id, name, status, created_at")
+    .eq("organization_id", org.id)
+    .order("created_at", { ascending: false });
+  const all = campaigns ?? [];
+  const counts = Object.fromEntries(campaignStatuses.map((s) => [s, all.filter((c) => c.status === s).length])) as Record<CampaignStatus, number>;
+  const needle = q.toLowerCase();
+  const shown = all.filter((c) => (!selectedStatus || c.status === selectedStatus) && (!needle || c.name.toLowerCase().includes(needle)));
+  const date = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
+  const tiles = [
+    { key: undefined, label: t("cp.all"), value: all.length, sub: t("cp.sub.all") },
+    ...campaignStatuses.map((s) => ({ key: s, label: t(`st.${s}` as MessageKey), value: counts[s], sub: t(`cp.sub.${s}` as MessageKey) })),
+  ];
+
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <PageHeader
-        title={t("nav.campaigns")}
-        actions={
-          canWrite ? (
-            <Link href="/app/campaigns/new" className="rounded-md bg-sky-600 px-3 py-2 text-sm font-medium text-white hover:bg-sky-700">
-              {t("cp.new")}
+    <div className="-mx-4 -my-6 flex flex-col sm:-mx-6 lg:-mx-8">
+      <div className="flex min-h-12 flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-2.5 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-3">
+          <h1 className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{t("nav.campaigns")}</h1>
+          <span aria-hidden="true" className="h-4 w-px bg-slate-200" />
+          <span className="text-[13px] text-slate-700">{t("cp.count", { n: all.length })}</span>
+        </div>
+        {canWrite && (
+          <Link href="/app/campaigns/new" className={buttonClass("primary")}>
+            <Plus aria-hidden="true" className="size-4" />
+            {t("cp.new")}
+          </Link>
+        )}
+      </div>
+
+      <nav aria-label={t("ub.status")} className="grid grid-cols-2 border-b border-slate-200 sm:grid-cols-5">
+        {tiles.map((tile) => {
+          const current = tile.key === selectedStatus;
+          return (
+            <Link
+              key={tile.label}
+              href={href(tile.key, q)}
+              aria-current={current ? "page" : undefined}
+              className={`flex flex-col gap-1 border-slate-200 px-4 py-4 transition-colors not-last:border-r max-sm:odd:border-r max-sm:not-last:border-b sm:px-5 ${current ? "bg-sky-50/60" : "hover:bg-slate-50"}`}
+            >
+              <span className={`flex items-center gap-1.5 text-[10px] font-medium tracking-[0.14em] uppercase ${current ? "text-sky-700" : "text-slate-500"}`}>
+                {tile.label}
+                {tile.key === "active" && tile.value > 0 && <span aria-hidden="true" className="size-1.5 rounded-full bg-sky-500" />}
+              </span>
+              <span className="text-2xl font-normal text-slate-900 tabular-nums">{tile.value}</span>
+              <span className="font-mono text-[11px] text-slate-400">{tile.sub}</span>
             </Link>
-          ) : undefined
-        }
-      />
-      <form className="flex flex-wrap items-center gap-2" method="get">
-        <Select name="status" defaultValue={selectedStatus ?? ""} aria-label={t("ub.status")} className="w-44">
-          <option value="">{t("ub.allStatuses")}</option>
-          {campaignStatuses.map((value) => <option key={value} value={value}>{t(`st.${value}`)}</option>)}
-        </Select>
-        <Button type="submit" variant="secondary">{t("contacts.filter")}</Button>
+          );
+        })}
+      </nav>
+
+      <form method="get" role="search" className="flex items-center gap-3 border-b border-slate-200 px-4 py-2 sm:px-6 lg:px-8">
+        {selectedStatus && <input type="hidden" name="status" value={selectedStatus} />}
+        <label className="relative w-full max-w-xs">
+          <span className="sr-only">{t("cp.search")}</span>
+          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
+          <input
+            name="q"
+            type="search"
+            defaultValue={q}
+            placeholder={t("cp.search")}
+            className="h-8 w-full rounded-md border border-slate-200 bg-white pr-2.5 pl-8 text-[13px] shadow-xs placeholder:text-slate-400 hover:border-slate-300 focus:border-sky-400 focus:ring-2 focus:ring-sky-100 focus:outline-none"
+          />
+        </label>
+        <span className="hidden text-[10px] font-medium tracking-[0.14em] text-slate-400 uppercase sm:inline">
+          {selectedStatus ? t(`st.${selectedStatus}` as MessageKey) : t("cp.all")} · {shown.length}
+        </span>
       </form>
-      {error ? <Alert>{t("cp.loadError")}</Alert> : <Card className="p-0">
+
+      {error ? (
+        <div className="p-4 sm:px-6 lg:px-8"><Alert>{t("cp.loadError")}</Alert></div>
+      ) : shown.length === 0 ? (
+        <EmptyState
+          title={t(q ? "cp.noneSearch" : selectedStatus ? "cp.noneFiltered" : "cp.none")}
+          action={
+            q || selectedStatus ? <Link href="/app/campaigns" className="text-sky-700 hover:underline">{t("ub.allStatuses")}</Link> :
+            canWrite ? <Link href="/app/campaigns/new" className={buttonClass("primary", "mt-1")}>{t("cp.first")}</Link> : undefined
+          }
+        >
+          {!q && !selectedStatus && t("cp.noneText")}
+        </EmptyState>
+      ) : (
         <ul>
-          {(campaigns ?? []).map((c) => (
-            <li key={c.id} className="border-b border-slate-100 last:border-0">
-              <Link href={`/app/campaigns/${c.id}`} className="flex items-start justify-between gap-3 p-3 text-sm hover:bg-slate-50">
-                <span className="min-w-0 break-words font-medium text-slate-900">{c.name}</span>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${campaignStatusStyle[c.status]}`}>{t(`st.${c.status}` as MessageKey)}</span>
-              </Link>
-            </li>
-          ))}
-          {(campaigns ?? []).length === 0 && (
-            <li>
-              <EmptyState
-                title={t(selectedStatus ? "cp.noneFiltered" : "cp.none")}
-                action={
-                  selectedStatus ? <Link href="/app/campaigns" className="text-sky-700">{t("ub.allStatuses")}</Link> :
-                  canWrite ? <Link href="/app/campaigns/new" className="text-sky-700">
-                    {t("cp.first")}
-                  </Link> : undefined
-                }
-              >
-                {!selectedStatus && t("cp.noneText")}
-              </EmptyState>
-            </li>
-          )}
+          {shown.map((c) => {
+            const style = statusStyle[c.status as CampaignStatus] ?? statusStyle.draft;
+            const Icon = style.icon;
+            return (
+              <li key={c.id} className="border-b border-slate-100">
+                <Link href={`/app/campaigns/${c.id}`} className="group flex min-h-11 items-center gap-3 px-4 py-2 transition-colors hover:bg-slate-50 sm:px-6 lg:px-8">
+                  <span aria-hidden="true" className={`grid size-4 shrink-0 place-items-center ${style.text}`}>
+                    {Icon ? <Icon className="size-4" strokeWidth={1.75} /> : <span className="size-2 animate-pulse rounded-full bg-emerald-500" />}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-900">{c.name}</span>
+                  <span className="hidden font-mono text-[11px] text-slate-400 md:inline">{c.id.slice(0, 7)}</span>
+                  <span className={`shrink-0 text-[10px] font-semibold tracking-[0.14em] uppercase ${style.text}`}>{t(`st.${c.status}` as MessageKey)}</span>
+                  <time dateTime={c.created_at} title={t("cp.created", { date: date.format(new Date(c.created_at)) })}
+                    className="hidden w-14 shrink-0 text-right font-mono text-[11px] text-slate-400 sm:inline">
+                    {date.format(new Date(c.created_at))}
+                  </time>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
-      </Card>}
+      )}
     </div>
   );
 }

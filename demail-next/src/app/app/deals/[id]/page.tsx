@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { TaskCheck } from "../task-check";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { CalendarPlus, CheckCircle2, Circle, MessageSquare, Megaphone, Trash2, User } from "lucide-react";
+import { CalendarPlus, MessageSquare, Megaphone, Trash2, User } from "lucide-react";
 import { getOrgContext } from "@/lib/org";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { money } from "@/lib/crm";
@@ -75,12 +76,7 @@ export default async function DealPage({ params, searchParams }: { params: Promi
             <ul className="flex flex-col divide-y divide-slate-100">
               {(tasks ?? []).map((task) => (
                 <li key={task.id} className="flex items-center gap-2 py-1.5 text-[12.5px]">
-                  <form action={toggleTask.bind(null, task.id, back)}>
-                    <button type="submit" disabled={!canWrite} title={task.done_at ? t("dc.taskReopen") : t("dc.taskDone")} className="grid size-7 place-items-center rounded-md text-slate-400 hover:bg-slate-50 hover:text-emerald-600 disabled:pointer-events-none">
-                      {task.done_at ? <CheckCircle2 aria-hidden="true" className="size-4 text-emerald-600" /> : <Circle aria-hidden="true" className="size-4" />}
-                      <span className="sr-only">{task.done_at ? t("dc.taskReopen") : t("dc.taskDone")}</span>
-                    </button>
-                  </form>
+                  <TaskCheck done={!!task.done_at} disabled={!canWrite} action={toggleTask.bind(null, task.id, back)} doneLabel={t("dc.taskDone")} reopenLabel={t("dc.taskReopen")} />
                   <span className={`min-w-0 flex-1 [overflow-wrap:anywhere] ${task.done_at ? "text-slate-400 line-through" : "text-slate-800"}`}>{task.title}</span>
                   {task.due_at && <time dateTime={task.due_at} className={`font-mono text-[11px] ${!task.done_at && task.due_at < now ? "text-red-700" : "text-slate-500"}`}>{dateFmt.format(new Date(task.due_at))}</time>}
                   {canWrite && (

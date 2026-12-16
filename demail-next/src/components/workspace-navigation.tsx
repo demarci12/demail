@@ -4,12 +4,13 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BarChart3, Blocks, Bot, Building2, Cable, ChevronRight, Code2, FileText, Filter, Globe, HeartPulse, Inbox, Handshake, LayoutDashboard, LayoutTemplate, LineChart,
+  BarChart3, Blocks, Bot, Building2, Cable, ChevronDown, ChevronRight, Settings, Code2, FileText, Filter, Globe, HeartPulse, Inbox, Handshake, LayoutDashboard, LayoutTemplate, LineChart,
   Mail, Map, Megaphone, Menu, ScrollText, ShieldCheck, ShieldOff, Sparkles, Users, Webhook, Workflow, X, type LucideIcon,
 } from "lucide-react";
 
 export type NavigationSection = {
   label: string;
+  collapsible?: boolean;
   links: { href: string; label: string; count?: number }[];
 };
 
@@ -39,6 +40,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/app/settings/security": ShieldCheck,
   "/app/settings/audit": ScrollText,
   "/app/agency": Building2,
+  "/app/settings": Settings,
 };
 
 function findActive(sections: NavigationSection[], pathname: string) {
@@ -74,6 +76,7 @@ export function CurrentSection({ sections, workspace }: { sections: NavigationSe
 export function WorkspaceNavigation({ sections, label }: { sections: NavigationSection[]; label: string }) {
   const pathname = usePathname();
   const [expanded, setExpanded] = useState(false);
+  const [moreOpen, setMoreOpen] = useState<boolean | null>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const active = findActive(sections, pathname);
 
@@ -98,10 +101,22 @@ export function WorkspaceNavigation({ sections, label }: { sections: NavigationS
         <span className="min-w-0 truncate text-left text-slate-900">{active?.label ?? label}</span>
       </button>
       <nav id="workspace-navigation" aria-label={label} className={expanded ? "mt-3 md:mt-0" : "hidden md:block"}>
-        {sections.map((section) => (
-          <section key={section.label} className="mb-4 last:mb-0">
-            <h2 className="mb-1 px-2.5 text-[10px] font-medium tracking-[0.14em] text-slate-400 uppercase">{section.label}</h2>
-            <ul className="grid gap-px sm:grid-cols-2 md:grid-cols-1">
+        {sections.map((section, index) => {
+          // A collapsible group starts closed, but opens by itself while one of its pages is open.
+          const holdsActive = section.links.some((l) => l.href === active?.href);
+          const open = !section.collapsible || (moreOpen ?? holdsActive);
+          return (
+          <section key={section.label || index} className="mb-4 last:mb-0">
+            {section.collapsible ? (
+              <button type="button" aria-expanded={open} aria-controls={`nav-group-${index}`} onClick={() => setMoreOpen(!open)}
+                className="mb-1 flex w-full items-center gap-1 rounded px-2.5 text-[10px] font-medium tracking-[0.14em] text-slate-400 uppercase hover:text-slate-600">
+                {section.label}
+                <ChevronDown aria-hidden="true" className={`size-3 transition-transform ${open ? "" : "-rotate-90"}`} />
+              </button>
+            ) : section.label ? (
+              <h2 className="mb-1 px-2.5 text-[10px] font-medium tracking-[0.14em] text-slate-400 uppercase">{section.label}</h2>
+            ) : null}
+            <ul id={`nav-group-${index}`} hidden={!open} className="grid gap-px sm:grid-cols-2 md:grid-cols-1">
               {section.links.map(({ href, label: title, count }) => {
                 const exact = pathname === href;
                 const current = active?.href === href;
@@ -123,7 +138,8 @@ export function WorkspaceNavigation({ sections, label }: { sections: NavigationS
               })}
             </ul>
           </section>
-        ))}
+          );
+        })}
       </nav>
     </div>
   );

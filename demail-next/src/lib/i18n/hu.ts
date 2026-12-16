@@ -27,6 +27,8 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "nav.templates": "Sablonok",
   "nav.deals": "Üzletek",
   "nav.groupOutreach": "Kampánykezelés",
+  "nav.groupSales": "Értékesítés",
+  "nav.groupMore": "További eszközök",
   "nav.groupAudience": "Közönség",
   "nav.groupIntegrations": "Integrációk",
   "nav.groupSettings": "Munkaterület beállításai",

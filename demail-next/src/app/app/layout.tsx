@@ -13,40 +13,31 @@ import { MfaPanel } from "@/components/mfa-panel";
 import { CurrentSection, WorkspaceNavigation } from "@/components/workspace-navigation";
 import { twoFactorGate } from "@/lib/security/two-factor";
 
-const nav: { label: MessageKey; links: { href: string; label: MessageKey }[] }[] = [
+// Ordered the way a first campaign is built: connect a mailbox, find people, write, send, answer, close.
+const nav: { label: MessageKey | null; collapsible?: boolean; links: { href: string; label: MessageKey }[] }[] = [
+  { label: null, links: [{ href: "/app", label: "nav.overview" }] },
   { label: "nav.groupOutreach", links: [
-    { href: "/app", label: "nav.overview" },
-    { href: "/app/analytics", label: "nav.analytics" },
-    { href: "/app/unibox", label: "nav.unibox" },
-    { href: "/app/campaigns", label: "nav.campaigns" },
-    { href: "/app/templates", label: "nav.templates" },
     { href: "/app/mailboxes", label: "nav.mailboxes" },
-    { href: "/app/deliverability", label: "nav.deliverability" },
-  ] },
-  { label: "nav.groupAudience", links: [
-    { href: "/app/contacts", label: "nav.contacts" },
-    { href: "/app/segments", label: "nav.segments" },
-    { href: "/app/deals", label: "nav.deals" },
     { href: "/app/leads", label: "nav.leads" },
-    { href: "/app/suppression", label: "nav.suppression" },
+    { href: "/app/contacts", label: "nav.contacts" },
+    { href: "/app/templates", label: "nav.templates" },
+    { href: "/app/campaigns", label: "nav.campaigns" },
+    { href: "/app/unibox", label: "nav.unibox" },
   ] },
-  { label: "nav.groupIntegrations", links: [
+  { label: "nav.groupSales", links: [
+    { href: "/app/deals", label: "nav.deals" },
+    { href: "/app/analytics", label: "nav.analytics" },
+  ] },
+  { label: "nav.groupMore", collapsible: true, links: [
+    { href: "/app/deliverability", label: "nav.deliverability" },
+    { href: "/app/segments", label: "nav.segments" },
+    { href: "/app/suppression", label: "nav.suppression" },
     { href: "/app/forms", label: "nav.forms" },
     { href: "/app/website", label: "nav.website" },
     { href: "/app/automations", label: "nav.automations" },
-    { href: "/app/settings/ai", label: "nav.ai" },
-    { href: "/app/settings/crm", label: "nav.crm" },
-    { href: "/app/settings/enrichment", label: "nav.enrichment" },
-    { href: "/app/settings/api", label: "nav.api" },
-    { href: "/app/settings/webhooks", label: "nav.webhooks" },
-  ] },
-  { label: "nav.groupSettings", links: [
-    { href: "/app/settings/members", label: "nav.members" },
-    { href: "/app/settings/health", label: "nav.health" },
-    { href: "/app/settings/security", label: "nav.security" },
-    { href: "/app/settings/audit", label: "nav.audit" },
     { href: "/app/agency", label: "nav.agency" },
   ] },
+  { label: null, links: [{ href: "/app/settings", label: "nav.settings" }] },
 ];
 
 const HEX_RE = /^#[0-9a-f]{6}$/;
@@ -56,7 +47,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: brand?.brand_name ?? "Demail", icons: brand?.logo_url ? { icon: brand.logo_url } : undefined };
 }
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { supabase, org, orgs, user, canManage, canWrite } = await getOrgContext();
+  const { supabase, org, orgs, user, canWrite } = await getOrgContext();
   // Independent reads run together; each one is a round trip to the database.
   const [{ data: security }, brand, t, { count: unread }, { count: alerts }] = await Promise.all([
     supabase.from("workspace_security").select("require_two_factor").eq("organization_id", org.id).maybeSingle(),
@@ -100,10 +91,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
 
   const sections = nav.map((section) => ({
-    label: t(section.label),
-    links: section.links
-      .filter(({ href }) => canManage || href !== "/app/settings/audit")
-      .map(({ href, label }) => ({ href, label: t(label), count: href === "/app/unibox" ? unread ?? 0 : undefined })),
+    label: section.label ? t(section.label) : "",
+    collapsible: section.collapsible,
+    links: section.links.map(({ href, label }) => ({ href, label: t(label), count: href === "/app/unibox" ? unread ?? 0 : undefined })),
   }));
   const email = user.email ?? "";
 

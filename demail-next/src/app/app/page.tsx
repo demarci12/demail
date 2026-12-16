@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { getOrgContext } from "@/lib/org";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ArrowRight, Circle, CircleCheck } from "lucide-react";
@@ -10,24 +11,67 @@ import { HEARTBEAT_JOBS, jobState } from "@/lib/health/jobs";
 type Step = { key: string; title: string; text: string; href: string; cta: string; done: boolean };
 
 export default async function WorkspaceHome() {
-  const { supabase, org, canManage, canWrite } = await getOrgContext();
+  const { org, canWrite } = await getOrgContext();
+  const t = await getT();
+  return (
+    <div className="-mx-4 -my-6 flex flex-col sm:-mx-6 lg:-mx-8">
+      <div className="flex min-h-12 flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-2.5 sm:px-6 lg:px-8">
+        <span className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{t("nav.overview")}</span>
+        <span aria-hidden="true" className="h-4 w-px bg-slate-200" />
+        <h1 className="min-w-0 truncate text-[13px] font-medium text-slate-900">{org.name}</h1>
+      </div>
+
+      {/* Figures and the checklist stream in on their own, so the page frame shows at once. */}
+      <Suspense fallback={<StatsSkeleton />}><HomeStats /></Suspense>
+      {canWrite && <Suspense fallback={<ChecklistSkeleton />}><HomeChecklist /></Suspense>}
+    </div>
+  );
+}
+
+async function HomeStats() {
+  const { supabase, org } = await getOrgContext();
   const t = await getT();
   const weekAgo = new Date();
   weekAgo.setDate(weekAgo.getDate() - 7);
   const since = weekAgo.toISOString();
-  const [mailboxes, contacts, campaigns, launched, activeCampaigns, sent, replies, beat] = await Promise.all([
+  const [contacts, activeCampaigns, sent, replies] = await Promise.all([
+    supabase.from("contacts").select("id", { count: "exact", head: true }).eq("organization_id", org.id),
+    supabase.from("campaigns").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("status", "active"),
+    supabase.from("messages").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("status", "sent").gte("sent_at", since),
+    supabase.from("thread_messages").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("direction", "in").eq("kind", "reply").gte("sent_at", since),
+  ]);
+  const stats = [
+    { label: t("home.stat.contacts"), value: contacts.count, href: "/app/contacts", sub: t("home.all") },
+    { label: t("home.stat.active"), value: activeCampaigns.count, href: "/app/campaigns?status=active", sub: t("cp.sub.active") },
+    { label: t("home.stat.sentShort"), value: sent.count, href: "/app/campaigns", sub: t("home.last7") },
+    { label: t("home.stat.repliesShort"), value: replies.count, href: "/app/unibox", sub: t("home.last7") },
+  ];
+  return (
+      <div className="grid grid-cols-2 border-b border-slate-200 md:grid-cols-4">
+        {stats.map((s, i) => (
+          <Link key={s.label} href={s.href}
+            className={`flex flex-col gap-1 border-slate-200 px-4 py-4 transition-colors hover:bg-slate-50 sm:px-5 ${i % 2 === 0 ? "border-r" : ""} ${i < 2 ? "max-md:border-b" : ""} ${i === 1 ? "md:border-r" : ""}`}>
+            <span className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{s.label}</span>
+            <span className="text-2xl text-slate-900 tabular-nums">{s.value ?? "–"}</span>
+            <span className="font-mono text-[11px] text-slate-400">{s.sub}</span>
+          </Link>
+        ))}
+      </div>
+  );
+}
+
+async function HomeChecklist() {
+  const { supabase, org, canManage } = await getOrgContext();
+  const t = await getT();
+  const [mailboxes, contacts, campaigns, launched, beat] = await Promise.all([
     supabase.from("mailboxes").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("status", "active").in("provider", ["google", "microsoft", "smtp"]),
     supabase.from("contacts").select("id", { count: "exact", head: true }).eq("organization_id", org.id),
     supabase.from("campaigns").select("id", { count: "exact", head: true }).eq("organization_id", org.id),
     supabase.from("campaigns").select("id", { count: "exact", head: true }).eq("organization_id", org.id).in("status", ["active", "paused", "completed"]),
-    supabase.from("campaigns").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("status", "active"),
-    supabase.from("messages").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("status", "sent").gte("sent_at", since),
-    supabase.from("thread_messages").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("direction", "in").eq("kind", "reply").gte("sent_at", since),
     canManage ? createAdminClient().from("cron_heartbeats").select("job, last_run_at, last_ok").in("job", ["send", "sync"]) : Promise.resolve({ data: null }),
   ]);
   const schedulerReady = HEARTBEAT_JOBS.filter(({ job }) => job === "send" || job === "sync")
     .every(({ job, everySeconds }) => jobState(beat.data?.find((row) => row.job === job), everySeconds) === "ok");
-
   const steps: Step[] = [
     {
       key: "mailbox",
@@ -46,37 +90,10 @@ export default async function WorkspaceHome() {
   ];
   const remaining = steps.filter((s) => !s.done);
   const next = remaining[0];
-  const stats = [
-    { label: t("home.stat.contacts"), value: contacts.count, href: "/app/contacts", sub: t("home.all") },
-    { label: t("home.stat.active"), value: activeCampaigns.count, href: "/app/campaigns?status=active", sub: t("cp.sub.active") },
-    { label: t("home.stat.sentShort"), value: sent.count, href: "/app/campaigns", sub: t("home.last7") },
-    { label: t("home.stat.repliesShort"), value: replies.count, href: "/app/unibox", sub: t("home.last7") },
-  ];
-
   const done = steps.length - remaining.length;
-
   return (
-    <div className="-mx-4 -my-6 flex flex-col sm:-mx-6 lg:-mx-8">
-      <div className="flex min-h-12 flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-2.5 sm:px-6 lg:px-8">
-        <span className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{t("nav.overview")}</span>
-        <span aria-hidden="true" className="h-4 w-px bg-slate-200" />
-        <h1 className="min-w-0 truncate text-[13px] font-medium text-slate-900">{org.name}</h1>
-        {canWrite && next && <span className="ml-auto text-[12px] text-slate-500">{t("home.setupCount", { done, total: steps.length })}</span>}
-      </div>
-
-      <div className="grid grid-cols-2 border-b border-slate-200 md:grid-cols-4">
-        {stats.map((s, i) => (
-          <Link key={s.label} href={s.href}
-            className={`flex flex-col gap-1 border-slate-200 px-4 py-4 transition-colors hover:bg-slate-50 sm:px-5 ${i % 2 === 0 ? "border-r" : ""} ${i < 2 ? "max-md:border-b" : ""} ${i === 1 ? "md:border-r" : ""}`}>
-            <span className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{s.label}</span>
-            <span className="text-2xl text-slate-900 tabular-nums">{s.value ?? "–"}</span>
-            <span className="font-mono text-[11px] text-slate-400">{s.sub}</span>
-          </Link>
-        ))}
-      </div>
-
       <div className="px-4 py-6 sm:px-6 lg:px-8">
-        {canWrite && (next ? (
+        {next ? (
           <div className="grid max-w-5xl gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
             <Card className="flex flex-col items-start gap-2">
               <h2 className="text-[10px] font-medium tracking-[0.14em] text-sky-700 uppercase">{t("home.nextStep")}</h2>
@@ -126,8 +143,24 @@ export default async function WorkspaceHome() {
             <Link href="/app/unibox" className="text-sky-700 hover:underline">{t("nav.unibox")}</Link>
             <Link href="/app/deliverability" className="text-sky-700 hover:underline">{t("nav.deliverability")}</Link>
           </p>
-        ))}
+        )}
       </div>
+  );
+}
+
+function StatsSkeleton() {
+  return (
+    <div aria-busy="true" className="grid grid-cols-2 gap-px border-b border-slate-200 bg-slate-200 md:grid-cols-4">
+      {[0, 1, 2, 3].map((i) => <div key={i} className="flex h-[92px] flex-col gap-2 bg-white px-4 py-4 sm:px-5"><div className="h-2.5 w-16 animate-pulse rounded bg-slate-100" /><div className="h-6 w-12 animate-pulse rounded bg-slate-100" /></div>)}
+    </div>
+  );
+}
+
+function ChecklistSkeleton() {
+  return (
+    <div aria-busy="true" className="grid max-w-5xl gap-4 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:px-8">
+      <div className="h-44 animate-pulse rounded-lg border border-slate-200 bg-slate-50" />
+      <div className="h-60 animate-pulse rounded-lg border border-slate-200 bg-slate-50" />
     </div>
   );
 }

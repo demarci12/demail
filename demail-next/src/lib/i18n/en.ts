@@ -26,6 +26,8 @@ export const en = {
   "nav.templates": "Templates",
   "nav.deals": "Deals",
   "nav.groupOutreach": "Outreach",
+  "nav.groupSales": "Sales",
+  "nav.groupMore": "More tools",
   "nav.groupAudience": "Audience",
   "nav.groupIntegrations": "Integrations",
   "nav.groupSettings": "Workspace settings",

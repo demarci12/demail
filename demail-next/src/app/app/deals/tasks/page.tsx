@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CheckCircle2, Circle } from "lucide-react";
+import { TaskCheck } from "../task-check";
 import { getOrgContext } from "@/lib/org";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { Alert, EmptyState, PageFrame, SectionLabel } from "@/components/ui/card";
@@ -51,12 +51,7 @@ export default async function DealTasks({ searchParams }: { searchParams: Promis
           <ul className="divide-y divide-slate-100 overflow-hidden rounded-md border border-slate-200 bg-white">
             {g.rows.map((x) => (
               <li key={x.id} className="flex items-center gap-2 px-2 py-1.5 text-[12.5px]">
-                <form action={toggleTask.bind(null, x.id, "/app/deals/tasks")}>
-                  <button type="submit" disabled={!canWrite} title={x.done_at ? t("dc.taskReopen") : t("dc.taskDone")} className="grid size-7 place-items-center rounded-md text-slate-400 hover:bg-slate-50 hover:text-emerald-600 disabled:pointer-events-none">
-                    {x.done_at ? <CheckCircle2 aria-hidden="true" className="size-4 text-emerald-600" /> : <Circle aria-hidden="true" className="size-4" />}
-                    <span className="sr-only">{x.done_at ? t("dc.taskReopen") : t("dc.taskDone")}</span>
-                  </button>
-                </form>
+                <TaskCheck done={!!x.done_at} disabled={!canWrite} action={toggleTask.bind(null, x.id, "/app/deals/tasks")} doneLabel={t("dc.taskDone")} reopenLabel={t("dc.taskReopen")} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className={`[overflow-wrap:anywhere] ${x.done_at ? "text-slate-400 line-through" : "text-slate-800"}`}>{x.title}</span>
                   <Link href={`/app/deals/${x.deal_id}`} className="truncate text-[11.5px] text-sky-700 hover:underline">{dealNames.get(x.deal_id)}</Link>

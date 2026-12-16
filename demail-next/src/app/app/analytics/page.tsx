@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { MailCheck, MousePointerClick, Reply, Send, TriangleAlert } from "lucide-react";
 import { getOrgContext } from "@/lib/org";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -16,13 +17,9 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const range: AnalyticsRange = sp.range && sp.range in ANALYTICS_RANGES ? (sp.range as AnalyticsRange) : "30d";
   const metric: Metric = (METRICS as readonly string[]).includes(sp.metric ?? "") ? (sp.metric as Metric) : "sent";
   const { supabase, org } = await getOrgContext();
-  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  const t = await getT();
   const { data: campaignList } = await supabase.from("campaigns").select("id, name").eq("organization_id", org.id).neq("status", "draft").order("name");
   const campaign = campaignList?.find((c) => c.id === sp.campaign) ?? null;
-  const a = await loadWorkspaceAnalytics(supabase, org.id, ANALYTICS_RANGES[range], campaign?.id);
-
-  const num = new Intl.NumberFormat(locale === "hu" ? "hu-HU" : "en-US");
-  const pct = (part: number, whole: number) => (whole > 0 ? `${((part / whole) * 100).toFixed(1)}%` : "–");
   const href = (patch: Record<string, string | null>) => {
     const q = new URLSearchParams();
     const next = { range, metric, campaign: campaign?.id ?? null, ...patch };
@@ -30,20 +27,6 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     const s = q.toString();
     return s ? `/app/analytics?${s}` : "/app/analytics";
   };
-  const kpis = [
-    { label: t("an.sent"), value: num.format(a.sent), sub: t("an.emails") },
-    { label: t("an.openRate"), value: a.trackingOn ? pct(a.opened, a.sent) : t("an.off"), sub: a.trackingOn ? t("an.uniqueOpens", { n: num.format(a.opened) }) : t("an.trackingOff") },
-    { label: t("an.replyRate"), value: pct(a.replied, a.sent), sub: t("an.replies", { n: num.format(a.replied) }) },
-    { label: t("an.bounceRate"), value: pct(a.bounced, a.sent), sub: t("an.bounces", { n: num.format(a.bounced) }) },
-  ];
-  const breakdown = [
-    { key: "sent", icon: Send, label: t("an.m.sent"), value: a.sent, note: null },
-    { key: "opens", icon: MailCheck, label: t("an.m.opens"), value: a.opened, note: a.autoOpens ? t("an.autoOpens", { n: num.format(a.autoOpens) }) : null },
-    { key: "clicks", icon: MousePointerClick, label: t("an.m.clicks"), value: a.clicked, note: a.autoClicks ? t("an.autoClicks", { n: num.format(a.autoClicks) }) : null },
-    { key: "replies", icon: Reply, label: t("an.m.replies"), value: a.replied, note: null },
-    { key: "bounces", icon: TriangleAlert, label: t("an.m.bounces"), value: a.bounced, note: a.complaints ? t("an.complaints", { n: num.format(a.complaints) }) : null },
-  ] as const;
-  const empty = a.sent === 0 && a.replied === 0;
 
   return (
     <PageFrame
@@ -72,6 +55,36 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         <button type="submit" className={buttonClass("secondary")}>{t("an.apply")}</button>
       </form>
 
+      {/* The figures stream in under a skeleton, so the page and its controls show at once. */}
+      <Suspense key={`${range}:${campaign?.id ?? ""}:${metric}`} fallback={<AnalyticsSkeleton />}>
+        <AnalyticsBody range={range} metric={metric} campaignId={campaign?.id} href={href} />
+      </Suspense>
+    </PageFrame>
+  );
+}
+
+async function AnalyticsBody({ range, metric, campaignId, href }: { range: AnalyticsRange; metric: Metric; campaignId?: string; href: (patch: Record<string, string | null>) => string }) {
+  const { supabase, org } = await getOrgContext();
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  const a = await loadWorkspaceAnalytics(supabase, org.id, ANALYTICS_RANGES[range], campaignId);
+  const num = new Intl.NumberFormat(locale === "hu" ? "hu-HU" : "en-US");
+  const pct = (part: number, whole: number) => (whole > 0 ? `${((part / whole) * 100).toFixed(1)}%` : "–");
+  const kpis = [
+    { label: t("an.sent"), value: num.format(a.sent), sub: t("an.emails") },
+    { label: t("an.openRate"), value: a.trackingOn ? pct(a.opened, a.sent) : t("an.off"), sub: a.trackingOn ? t("an.uniqueOpens", { n: num.format(a.opened) }) : t("an.trackingOff") },
+    { label: t("an.replyRate"), value: pct(a.replied, a.sent), sub: t("an.replies", { n: num.format(a.replied) }) },
+    { label: t("an.bounceRate"), value: pct(a.bounced, a.sent), sub: t("an.bounces", { n: num.format(a.bounced) }) },
+  ];
+  const breakdown = [
+    { key: "sent", icon: Send, label: t("an.m.sent"), value: a.sent, note: null },
+    { key: "opens", icon: MailCheck, label: t("an.m.opens"), value: a.opened, note: a.autoOpens ? t("an.autoOpens", { n: num.format(a.autoOpens) }) : null },
+    { key: "clicks", icon: MousePointerClick, label: t("an.m.clicks"), value: a.clicked, note: a.autoClicks ? t("an.autoClicks", { n: num.format(a.autoClicks) }) : null },
+    { key: "replies", icon: Reply, label: t("an.m.replies"), value: a.replied, note: null },
+    { key: "bounces", icon: TriangleAlert, label: t("an.m.bounces"), value: a.bounced, note: a.complaints ? t("an.complaints", { n: num.format(a.complaints) }) : null },
+  ] as const;
+  const empty = a.sent === 0 && a.replied === 0;
+  return (
+    <>
       {a.partial && <Alert tone="info">{t("an.partial")}</Alert>}
 
       <div className="grid grid-cols-2 overflow-hidden rounded-md border border-slate-200 bg-white md:grid-cols-4">
@@ -202,7 +215,19 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           </div>
         </>
       )}
-    </PageFrame>
+    </>
+  );
+}
+
+function AnalyticsSkeleton() {
+  return (
+    <div aria-busy="true" className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-slate-200 bg-slate-200 md:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => <div key={i} className="flex h-[92px] flex-col gap-2 bg-white px-4 py-4"><div className="h-2.5 w-16 animate-pulse rounded bg-slate-100" /><div className="h-6 w-20 animate-pulse rounded bg-slate-100" /></div>)}
+      </div>
+      <div className="h-64 animate-pulse rounded-md border border-slate-200 bg-slate-50" />
+      <div className="grid gap-4 lg:grid-cols-2"><div className="h-48 animate-pulse rounded-md bg-slate-50" /><div className="h-48 animate-pulse rounded-md bg-slate-50" /></div>
+    </div>
   );
 }
 

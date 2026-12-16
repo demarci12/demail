@@ -10,15 +10,16 @@ import { Alert } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { createGuidedCampaign, writeGuidedSequence } from "../actions";
+import type { PickableTemplate } from "../template-picker";
 
 type Mailbox = { id: string; email: string; name: string | null; active: boolean };
 type Option = { id: string; name: string };
-type Props = { error: string | null; canManage: boolean; templates: CampaignTemplate[]; mailboxes: Mailbox[]; labels: Option[]; segments: Option[]; contactCount: number; ai: "ready" | "setup" };
+type Props = { error: string | null; canManage: boolean; templates: CampaignTemplate[]; mailboxes: Mailbox[]; labels: Option[]; segments: Option[]; contactCount: number; ai: "ready" | "setup"; saved: PickableTemplate[] };
 const STEPS = ["goal", "sender", "audience", "emails", "review"] as const;
 const ICONS = [FileText, Inbox, Users, MailPlus, Rocket];
 const textarea = "min-h-40 w-full rounded-md border border-slate-200 bg-white p-3 text-[13px] shadow-xs focus:border-sky-400 focus:ring-2 focus:ring-sky-100 focus:outline-none";
 
-export function GuidedWizard({ error, canManage, templates, mailboxes, labels, segments, contactCount, ai }: Props) {
+export function GuidedWizard({ error, canManage, templates, mailboxes, labels, segments, contactCount, ai, saved }: Props) {
   const t = useT();
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState<"next" | "prev">("next");
@@ -225,6 +226,13 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
                         <span className="grid size-5 place-items-center rounded-full bg-sky-50 font-mono text-sky-700">{i + 1}</span>
                         {t(i === 0 ? "gd.firstEmail" : "gd.followUp")}
                       </span>
+                      {saved.length > 0 && (
+                        <select value="" aria-label={t("tp.startFrom")} className="ml-auto h-7 max-w-44 rounded-md border border-slate-200 bg-white px-1.5 text-[12px] text-slate-600"
+                          onChange={(ev) => { const tpl = saved.find((x) => x.id === ev.target.value); if (tpl) edit(i, { subject: tpl.subject, body: tpl.body }); }}>
+                          <option value="">{t("tp.useSaved")}</option>
+                          {saved.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                        </select>
+                      )}
                       {emails.length > 1 && (
                         <button type="button" onClick={() => setEmails((all) => all.filter((_, j) => j !== i))} title={t("gd.remove")} className="grid size-7 place-items-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600">
                           <Trash2 aria-hidden="true" className="size-3.5" />

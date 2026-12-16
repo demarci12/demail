@@ -15,6 +15,7 @@ import { PromotionPanel } from "./promotion";
 import { RulesCard, type RuleTarget } from "./rules";
 import { CampaignFields } from "../settings-fields";
 import { MergeInsert } from "../merge-insert";
+import { TemplatePicker, type PickableTemplate } from "../template-picker";
 import { addBranch, addStep, addVariant, applyAiDraftAsStep, deleteStep, deleteVariant, discardAiDraft, draftStepWithAi, enrollContacts, moveStep, pauseCampaign, saveSenders, sendTestStep, updateBranch, updateCampaign, updateStep, updateVariant } from "../actions";
 type StepRow = Database["public"]["Tables"]["campaign_steps"]["Row"];
 type Tracker = { id: string; name: string };
@@ -234,7 +235,7 @@ export default async function CampaignPage({
   const { supabase, org, user, canWrite } = await getOrgContext();
   const { data: campaign } = await supabase.from("campaigns").select("*").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!campaign) notFound();
-  const [{ data: steps }, { data: mailboxes }, { data: selected }, { data: labels }, { data: enrollments }, { data: sample }, { data: engagement, error: engagementError }, { data: messageStats, error: statsError }, { data: aiSettings }, { data: aiDrafts }, { data: trackerRows }, { data: branchRows }] = await Promise.all([
+  const [{ data: steps }, { data: mailboxes }, { data: selected }, { data: labels }, { data: enrollments }, { data: sample }, { data: engagement, error: engagementError }, { data: messageStats, error: statsError }, { data: aiSettings }, { data: aiDrafts }, { data: trackerRows }, { data: branchRows }, { data: templateRows }] = await Promise.all([
     supabase.from("campaign_steps").select("*").eq("campaign_id", id).eq("organization_id", org.id).order("position"),
     supabase.from("mailboxes").select("id, email, from_name, status").eq("organization_id", org.id).order("email"),
     supabase.from("campaign_mailboxes").select("mailbox_id").eq("campaign_id", id).eq("organization_id", org.id),
@@ -247,7 +248,10 @@ export default async function CampaignPage({
     supabase.from("ai_drafts").select("id, subject, body").eq("organization_id", org.id).eq("campaign_id", id).eq("kind", "step").eq("status", "draft").order("created_at", { ascending: false }).limit(3),
     supabase.from("site_trackers").select("id, name").eq("organization_id", org.id).order("name"),
     supabase.from("campaign_branch_results").select("step_id, outcome").eq("campaign_id", id).eq("organization_id", org.id).limit(10000),
+    supabase.from("email_templates").select("id, name, subject, body_plain").eq("organization_id", org.id).order("name").limit(200),
   ]);
+  // Empty when the templates migration has not run yet, so the picker simply hides.
+  const templates: PickableTemplate[] = (templateRows ?? []).map((x) => ({ id: x.id, name: x.name, subject: x.subject, body: x.body_plain }));
   const trackers: Tracker[] = trackerRows ?? [];
   const branchCounts = new Map<string, { yes: number; no: number }>();
   for (const r of branchRows ?? []) {
@@ -572,6 +576,7 @@ export default async function CampaignPage({
         <div className="mt-4 grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 md:grid-cols-2">
           <form action={addStep.bind(null, id, "email")} className="flex flex-col gap-3">
             <h3 className="text-[13px] font-medium text-slate-900">{t("cm.addEmailStep")}</h3>
+            <TemplatePicker templates={templates} />
             <EmailFields />
             <Button type="submit" disabled={locked}>
               {t("cm.addEmail")}

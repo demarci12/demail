@@ -170,6 +170,38 @@ export type Database = {
         Update: { job?: string; last_run_at?: string; last_ok_at?: string | null; last_ok?: boolean; last_ms?: number | null; runs?: number };
         Relationships: [];
       };
+      email_templates: {
+        Row: {
+          id: string;
+          organization_id: string;
+          name: string;
+          category: string | null;
+          subject: string;
+          body_plain: string;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          name: string;
+          category?: string | null;
+          subject: string;
+          body_plain: string;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          name?: string;
+          category?: string | null;
+          subject?: string;
+          body_plain?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       segments: {
         Row: {
           id: string;

@@ -13,11 +13,12 @@ export default async function GuidedCampaign({ searchParams }: { searchParams: P
   const { supabase, org, canWrite, canManage } = await getOrgContext();
   if (!canWrite) redirect("/app/campaigns");
   const [t, locale] = await Promise.all([getT(), getLocale()]);
-  const [mailboxes, labels, segments, contacts] = await Promise.all([
+  const [mailboxes, labels, segments, contacts, saved] = await Promise.all([
     supabase.from("mailboxes").select("id, email, from_name, status").eq("organization_id", org.id).order("email"),
     supabase.from("labels").select("id, name").eq("organization_id", org.id).order("name"),
     supabase.from("segments").select("id, name").eq("organization_id", org.id).order("name"),
     supabase.from("contacts").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("subscribed", true),
+    supabase.from("email_templates").select("id, name, subject, body_plain").eq("organization_id", org.id).order("name").limit(200),
   ]);
   // Only "off" and "no key" hide the AI writer; any other failure surfaces when it is used.
   const ai = await resolveAi(createAdminClient(), org.id).then(
@@ -38,6 +39,7 @@ export default async function GuidedCampaign({ searchParams }: { searchParams: P
         segments={segments.data ?? []}
         contactCount={contacts.count ?? 0}
         ai={ai}
+        saved={(saved.data ?? []).map((x) => ({ id: x.id, name: x.name, subject: x.subject, body: x.body_plain }))}
       />
     </div>
   );

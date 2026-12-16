@@ -26,6 +26,7 @@ const nav: { label: MessageKey; links: { href: string; label: MessageKey }[] }[]
   { label: "nav.groupAudience", links: [
     { href: "/app/contacts", label: "nav.contacts" },
     { href: "/app/segments", label: "nav.segments" },
+    { href: "/app/deals", label: "nav.deals" },
     { href: "/app/leads", label: "nav.leads" },
     { href: "/app/suppression", label: "nav.suppression" },
   ] },

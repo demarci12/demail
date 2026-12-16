@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BarChart3, Blocks, Bot, Building2, Cable, ChevronRight, Code2, FileText, Filter, Globe, HeartPulse, Inbox, LayoutDashboard, LayoutTemplate, LineChart,
+  BarChart3, Blocks, Bot, Building2, Cable, ChevronRight, Code2, FileText, Filter, Globe, HeartPulse, Inbox, Handshake, LayoutDashboard, LayoutTemplate, LineChart,
   Mail, Map, Megaphone, Menu, ScrollText, ShieldCheck, ShieldOff, Sparkles, Users, Webhook, Workflow, X, type LucideIcon,
 } from "lucide-react";
 
@@ -19,6 +19,7 @@ const ICONS: Record<string, LucideIcon> = {
   "/app/unibox": Inbox,
   "/app/campaigns": Megaphone,
   "/app/templates": LayoutTemplate,
+  "/app/deals": Handshake,
   "/app/mailboxes": Mail,
   "/app/deliverability": BarChart3,
   "/app/contacts": Users,

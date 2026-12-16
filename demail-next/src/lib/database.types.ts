@@ -202,6 +202,160 @@ export type Database = {
         };
         Relationships: [];
       };
+      pipelines: {
+        Row: {
+          id: string;
+          organization_id: string;
+          name: string;
+          position: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          name: string;
+          position?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          name?: string;
+          position?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      pipeline_stages: {
+        Row: {
+          id: string;
+          organization_id: string;
+          pipeline_id: string;
+          name: string;
+          color: string;
+          position: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          pipeline_id: string;
+          name: string;
+          color?: string;
+          position?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          pipeline_id?: string;
+          name?: string;
+          color?: string;
+          position?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      deals: {
+        Row: {
+          id: string;
+          organization_id: string;
+          pipeline_id: string;
+          stage_id: string;
+          contact_id: string | null;
+          campaign_id: string | null;
+          thread_id: string | null;
+          name: string;
+          value: number | null;
+          currency: string;
+          status: "open" | "won" | "lost";
+          expected_close_date: string | null;
+          won_at: string | null;
+          lost_at: string | null;
+          lost_reason: string | null;
+          notes: string | null;
+          owner_id: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          pipeline_id: string;
+          stage_id: string;
+          contact_id?: string | null;
+          campaign_id?: string | null;
+          thread_id?: string | null;
+          name: string;
+          value?: number | null;
+          currency?: string;
+          status?: "open" | "won" | "lost";
+          expected_close_date?: string | null;
+          won_at?: string | null;
+          lost_at?: string | null;
+          lost_reason?: string | null;
+          notes?: string | null;
+          owner_id?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          pipeline_id?: string;
+          stage_id?: string;
+          contact_id?: string | null;
+          campaign_id?: string | null;
+          thread_id?: string | null;
+          name?: string;
+          value?: number | null;
+          currency?: string;
+          status?: "open" | "won" | "lost";
+          expected_close_date?: string | null;
+          won_at?: string | null;
+          lost_at?: string | null;
+          lost_reason?: string | null;
+          notes?: string | null;
+          owner_id?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      deal_tasks: {
+        Row: {
+          id: string;
+          organization_id: string;
+          deal_id: string;
+          title: string;
+          due_at: string | null;
+          done_at: string | null;
+          assigned_to: string | null;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          deal_id: string;
+          title: string;
+          due_at?: string | null;
+          done_at?: string | null;
+          assigned_to?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          deal_id?: string;
+          title?: string;
+          due_at?: string | null;
+          done_at?: string | null;
+          assigned_to?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       segments: {
         Row: {
           id: string;
@@ -2649,6 +2803,7 @@ export type Database = {
       };
       create_organization: { Args: { org_name: string }; Returns: string };
       enroll_contacts: { Args: { p_campaign: string; p_contact_ids: string[] }; Returns: number };
+      ensure_default_pipeline: { Args: { p_org: string; p_name: string; p_stages: string[] }; Returns: string | null };
       has_org_role: {
         Args: { org: string; roles: Database["public"]["Enums"]["member_role"][] };
         Returns: boolean;

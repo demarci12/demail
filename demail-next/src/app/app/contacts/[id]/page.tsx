@@ -1,12 +1,14 @@
 import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
 import { cleanText } from "@/lib/input";
-import { Alert, Card, PageFrame } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Alert, Card, PageFrame, SectionLabel } from "@/components/ui/card";
+import { Button, buttonClass } from "@/components/ui/button";
 import { ContactFields } from "../fields";
 import { createLabel, deleteContact, setContactLabel, updateContact, verifyContacts } from "../actions";
 import { VerifyBadge } from "../verify-badge";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { money } from "@/lib/crm";
 
 export default async function ContactPage({
   params,
@@ -18,10 +20,11 @@ export default async function ContactPage({
   const { id } = await params;
   const sp = await searchParams;
   const t = await getT();
-  const { supabase, org, canManage } = await getOrgContext();
+  const { supabase, org, canManage, canWrite } = await getOrgContext();
+  const locale = await getLocale();
   const { data: contact } = await supabase.from("contacts").select("*").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!contact) notFound();
-  const [{ data: labels }, { data: links }, { data: sentMessages }, { data: events }, { data: threadRows }, { data: crmLink }, { data: crmConn }, { data: visitorRows }] = await Promise.all([
+  const [{ data: labels }, { data: links }, { data: sentMessages }, { data: events }, { data: threadRows }, { data: crmLink }, { data: crmConn }, { data: visitorRows }, { data: deals }] = await Promise.all([
     supabase.from("labels").select("id, name").eq("organization_id", org.id).order("name"),
     supabase.from("contact_labels").select("label_id").eq("contact_id", id).eq("organization_id", org.id),
     supabase.from("messages").select("id, subject, sent_at").eq("contact_id", id).eq("organization_id", org.id).eq("status", "sent").order("sent_at", { ascending: false }).limit(50),
@@ -30,6 +33,7 @@ export default async function ContactPage({
     supabase.from("crm_contact_links").select("external_id").eq("contact_id", id).eq("organization_id", org.id).eq("provider", "hubspot").maybeSingle(),
     supabase.from("crm_connections").select("portal_id").eq("organization_id", org.id).eq("provider", "hubspot").maybeSingle(),
     supabase.from("site_visitors").select("id").eq("contact_id", id).eq("organization_id", org.id).limit(100),
+    supabase.from("deals").select("id, name, status, value, currency").eq("contact_id", id).eq("organization_id", org.id).order("created_at", { ascending: false }).limit(20),
   ]);
   const threadIds = (threadRows ?? []).map((t) => t.id);
   const { data: inbound } = threadIds.length
@@ -76,6 +80,29 @@ export default async function ContactPage({
         </form>
       </Card>
       {!contact.subscribed && <Alert tone="info">{t("cd.unsub")}</Alert>}
+      {(canWrite || (deals ?? []).length > 0) && (
+        <Card className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <SectionLabel>{t("dc.title")}</SectionLabel>
+            {canWrite && <Link href={`/app/deals/new?contact=${id}`} className={buttonClass("secondary")}>{t("dc.createDeal")}</Link>}
+          </div>
+          {(deals ?? []).length === 0 ? (
+            <p className="text-[12.5px] text-slate-500">{t("dc.contactNoDeals")}</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-slate-100 text-[12.5px]">
+              {(deals ?? []).map((d) => (
+                <li key={d.id}>
+                  <Link href={`/app/deals/${d.id}`} className="flex items-center gap-2 py-1.5 hover:text-sky-700">
+                    <span className="min-w-0 flex-1 truncate font-medium">{d.name}</span>
+                    {d.value != null && <span className="font-mono text-slate-600">{money(Number(d.value), d.currency, locale)}</span>}
+                    <span className="text-[11px] text-slate-500">{t(d.status === "won" ? "dc.statusWon" : d.status === "lost" ? "dc.statusLost" : "dc.statusOpen")}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
       {crmLink && (
         <p className="text-sm text-slate-600">
           {t("cd.hubspot")}

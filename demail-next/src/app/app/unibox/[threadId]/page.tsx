@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
-import { Archive, ArchiveRestore, ArrowLeft, Reply, Sparkles } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Handshake, Reply, Sparkles } from "lucide-react";
 import { Alert } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,10 +27,11 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
     thread.campaign_id ? supabase.from("campaigns").select("id, name").eq("id", thread.campaign_id).eq("organization_id", org.id).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("mailboxes").select("email").eq("id", thread.mailbox_id).eq("organization_id", org.id).maybeSingle(),
   ]);
-  const [{ data: aiSettings }, { data: draft }, { data: intentRows }] = await Promise.all([
+  const [{ data: aiSettings }, { data: draft }, { data: intentRows }, { data: deal }] = await Promise.all([
     supabase.from("ai_settings").select("enabled").eq("organization_id", org.id).maybeSingle(),
     supabase.from("ai_drafts").select("id, body").eq("organization_id", org.id).eq("thread_id", thread.id).eq("kind", "reply").eq("status", "draft").order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("reply_intents").select("thread_message_id, intent, summary").eq("thread_id", thread.id).eq("organization_id", org.id).eq("status", "done"),
+    supabase.from("deals").select("id").eq("thread_id", thread.id).eq("organization_id", org.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const intents = new Map((intentRows ?? []).map((r) => [r.thread_message_id, r]));
   const archived = thread.status === "archived";
@@ -50,6 +51,11 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
         <span className="hidden text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase sm:inline">{t("ub.thread")}</span>
         <span aria-hidden="true" className="hidden h-4 w-px bg-slate-200 sm:inline" />
         <h1 className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-900">{thread.subject || t("ub.nosubject")}</h1>
+        {deal ? (
+          <Link href={`/app/deals/${deal.id}`} className={buttonClass("ghost")}><Handshake aria-hidden="true" className="size-4" /><span className="hidden sm:inline">{t("dc.openDeal")}</span></Link>
+        ) : canWrite && (
+          <Link href={`/app/deals/new?thread=${thread.id}`} className={buttonClass("ghost")}><Handshake aria-hidden="true" className="size-4" /><span className="hidden sm:inline">{t("dc.createDeal")}</span></Link>
+        )}
         {canWrite && (
           <form action={setThreadStatus.bind(null, thread.id, archived ? "open" : "archived")}>
             <button type="submit" className={buttonClass("ghost")}>

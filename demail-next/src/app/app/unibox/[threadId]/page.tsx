@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
-import { Archive, ArchiveRestore, ArrowLeft, Handshake, Reply, Sparkles } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, CalendarPlus, Handshake, Reply, Sparkles } from "lucide-react";
 import { Alert } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,6 +55,9 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
           <Link href={`/app/deals/${deal.id}`} className={buttonClass("ghost")}><Handshake aria-hidden="true" className="size-4" /><span className="hidden sm:inline">{t("dc.openDeal")}</span></Link>
         ) : canWrite && (
           <Link href={`/app/deals/new?thread=${thread.id}`} className={buttonClass("ghost")}><Handshake aria-hidden="true" className="size-4" /><span className="hidden sm:inline">{t("dc.createDeal")}</span></Link>
+        )}
+        {canWrite && (
+          <Link href={deal ? `/app/deals/meetings/new?deal=${deal.id}` : `/app/deals/meetings/new?thread=${thread.id}`} className={buttonClass("ghost")}><CalendarPlus aria-hidden="true" className="size-4" /><span className="hidden sm:inline">{t("mt.schedule")}</span></Link>
         )}
         {canWrite && (
           <form action={setThreadStatus.bind(null, thread.id, archived ? "open" : "archived")}>

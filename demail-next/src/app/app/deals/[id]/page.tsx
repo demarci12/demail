@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { CheckCircle2, Circle, MessageSquare, Megaphone, Trash2, User } from "lucide-react";
+import { CalendarPlus, CheckCircle2, Circle, MessageSquare, Megaphone, Trash2, User } from "lucide-react";
 import { getOrgContext } from "@/lib/org";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { money } from "@/lib/crm";
@@ -9,6 +9,9 @@ import { Alert, Card, PageFrame, SectionLabel } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { DealForm } from "../deal-form";
+import { LocalTime } from "@/components/ui/local-time";
+import { STATUS_KEY as MEETING_KEY, STATUS_TONE as MEETING_TONE } from "@/lib/meetings";
+import { buttonClass } from "@/components/ui/button";
 import { addTask, deleteDeal, deleteTask, moveDealForm, setDealOutcome, toggleTask, updateDeal } from "../actions";
 
 const STATUS_TONE = { open: "bg-sky-50 text-sky-700", won: "bg-emerald-50 text-emerald-700", lost: "bg-slate-100 text-slate-600" } as const;
@@ -23,12 +26,13 @@ export default async function DealPage({ params, searchParams }: { params: Promi
     .select("id, pipeline_id, stage_id, contact_id, campaign_id, thread_id, name, value, currency, status, expected_close_date, won_at, lost_at, lost_reason, notes, created_at")
     .eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!deal) notFound();
-  const [{ data: stages }, { data: campaigns }, { data: contacts }, { data: tasks }, { data: c }] = await Promise.all([
+  const [{ data: stages }, { data: campaigns }, { data: contacts }, { data: tasks }, { data: c }, { data: meetings }] = await Promise.all([
     supabase.from("pipeline_stages").select("id, name, color").eq("pipeline_id", deal.pipeline_id).eq("organization_id", org.id).order("position").order("created_at"),
     supabase.from("campaigns").select("id, name").eq("organization_id", org.id).order("created_at", { ascending: false }).limit(200),
     supabase.from("contacts").select("email").eq("organization_id", org.id).order("updated_at", { ascending: false }).limit(300),
     supabase.from("deal_tasks").select("id, title, due_at, done_at").eq("deal_id", id).eq("organization_id", org.id).order("done_at", { ascending: true, nullsFirst: true }).order("due_at", { ascending: true, nullsFirst: false }).limit(200),
     deal.contact_id ? supabase.from("contacts").select("email, first_name, last_name").eq("id", deal.contact_id).eq("organization_id", org.id).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from("meetings").select("id, title, starts_at, status").eq("deal_id", id).eq("organization_id", org.id).order("starts_at", { ascending: false }).limit(50),
   ]);
   const campaignName = (campaigns ?? []).find((x) => x.id === deal.campaign_id)?.name ?? null;
   const stage = (stages ?? []).find((s) => s.id === deal.stage_id);
@@ -127,6 +131,18 @@ export default async function DealPage({ params, searchParams }: { params: Promi
                 {canWrite && <form action={setDealOutcome.bind(null, id, "open")}><Button type="submit" variant="secondary">{t("dc.reopen")}</Button></form>}
               </>
             )}
+          </Card>
+          <Card className="flex flex-col gap-2 text-[12.5px]">
+            <div className="flex items-center justify-between gap-2">
+              <SectionLabel>{t("mt.title")}</SectionLabel>
+              {canWrite && <Link href={`/app/deals/meetings/new?deal=${id}`} className={buttonClass("ghost")}><CalendarPlus aria-hidden="true" className="size-3.5" />{t("mt.schedule")}</Link>}
+            </div>
+            {(meetings ?? []).length === 0 ? <p className="text-slate-500">{t("mt.noneForDeal")}</p> : (meetings ?? []).map((m) => (
+              <Link key={m.id} href={`/app/deals/meetings/${m.id}`} className="flex items-center justify-between gap-2 hover:underline">
+                <span className="min-w-0 truncate text-slate-800"><span className="font-mono text-[11.5px] text-slate-500"><LocalTime iso={m.starts_at} locale={locale} style="date" /></span> {m.title}</span>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-medium ${MEETING_TONE[m.status]}`}>{t(MEETING_KEY[m.status])}</span>
+              </Link>
+            ))}
           </Card>
           <Card className="flex flex-col gap-2 text-[12.5px]">
             <SectionLabel>{t("dc.related")}</SectionLabel>

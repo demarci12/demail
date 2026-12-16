@@ -356,6 +356,18 @@ export type Database = {
         };
         Relationships: [];
       };
+      notifications: {
+        Row: { id: string; user_id: string; organization_id: string; category: "reply" | "mailbox" | "campaign" | "deal" | "form"; params: Json; link: string; group_key: string | null; count: number; read_at: string | null; created_at: string; updated_at: string };
+        Insert: { id?: string; user_id: string; organization_id: string; category: "reply" | "mailbox" | "campaign" | "deal" | "form"; params?: Json; link: string; group_key?: string | null; count?: number; read_at?: string | null; created_at?: string; updated_at?: string };
+        Update: { read_at?: string | null };
+        Relationships: [];
+      };
+      notification_settings: {
+        Row: { user_id: string; muted: string[]; updated_at: string };
+        Insert: { user_id?: string; muted?: string[]; updated_at?: string };
+        Update: { muted?: string[]; updated_at?: string };
+        Relationships: [];
+      };
       segments: {
         Row: {
           id: string;

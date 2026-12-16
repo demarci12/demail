@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { getOrgContext, setOrgCookie } from "@/lib/org";
 import { getWorkspaceBranding } from "@/lib/branding";
 import { signOut } from "../(auth)/actions";
-import { LogOut, Send } from "lucide-react";
+import { Bell, LogOut, Send } from "lucide-react";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n";
@@ -58,12 +58,25 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { supabase, org, orgs, user, canManage, canWrite } = await getOrgContext();
   // Independent reads run together; each one is a round trip to the database.
-  const [{ data: security }, brand, t, { count: unread }] = await Promise.all([
+  const [{ data: security }, brand, t, { count: unread }, { count: alerts }] = await Promise.all([
     supabase.from("workspace_security").select("require_two_factor").eq("organization_id", org.id).maybeSingle(),
     getWorkspaceBranding(supabase, org.id),
     getT(),
     supabase.from("threads").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("status", "open").eq("is_unread", true),
+    supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("organization_id", org.id).is("read_at", null),
   ]);
+  const alertCount = alerts ?? 0;
+  const bell = (
+    <Link href="/app/notifications" title={t("nt.title")} className="relative grid size-8 place-items-center rounded-md text-slate-500 hover:bg-slate-200/70 hover:text-slate-800">
+      <Bell aria-hidden="true" className="size-4" />
+      <span className="sr-only">{alertCount > 0 ? t("nt.unreadN", { n: alertCount }) : t("nt.title")}</span>
+      {alertCount > 0 && (
+        <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-sky-600 px-1 font-mono text-[10px] leading-none font-medium text-white">
+          {alertCount > 99 ? "99+" : alertCount}
+        </span>
+      )}
+    </Link>
+  );
   const { data: aal } = security?.require_two_factor ? await supabase.auth.mfa.getAuthenticatorAssuranceLevel() : { data: null };
   const gate = twoFactorGate({ required: !!security?.require_two_factor, currentLevel: aal?.currentLevel, nextLevel: aal?.nextLevel });
   const links = brand
@@ -121,6 +134,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </Link>
           )}
           <div className="ml-auto flex shrink-0 items-center gap-2 md:hidden">
+            {bell}
             <LocaleSwitch />
             <form action={signOut}>
               <button type="submit" title={t("nav.signout")} className="grid size-8 place-items-center rounded-md text-slate-500 hover:bg-slate-200/70">
@@ -172,6 +186,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <header className="sticky top-0 z-30 hidden h-14 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white/90 px-4 backdrop-blur sm:px-6 md:flex lg:px-8">
           <CurrentSection sections={sections} workspace={org.name} />
           <div className="flex shrink-0 items-center gap-3">
+            {bell}
             <LocaleSwitch />
             <form action={signOut} className="md:hidden">
               <button type="submit" title={t("nav.signout")} className="grid size-8 place-items-center rounded-md text-slate-500 hover:bg-slate-100">

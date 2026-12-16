@@ -7,6 +7,8 @@ export default async function SettingsLayout({ children }: { children: React.Rea
   const t = await getT();
   const { org, canManage } = await getOrgContext();
   const items = [
+    { href: "/app/settings/profile", label: t("pf.title") },
+    { href: "/app/settings/workspace", label: t("ws2.title") },
     { href: "/app/settings/members", label: t("nav.members") },
     { href: "/app/settings/security", label: t("nav.security") },
     { href: "/app/settings/health", label: t("nav.health") },

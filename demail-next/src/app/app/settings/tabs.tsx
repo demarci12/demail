@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bot, Cable, Code2, HeartPulse, Palette, ScrollText, ShieldCheck, Sparkles, Users, Webhook } from "lucide-react";
+import { Bot, Building2, Cable, Code2, HeartPulse, Palette, ScrollText, ShieldCheck, Sparkles, UserRound, Users, Webhook } from "lucide-react";
 
 const ICONS: Record<string, typeof Bot> = {
+  "/app/settings/profile": UserRound,
+  "/app/settings/workspace": Building2,
   "/app/settings/members": Users,
   "/app/settings/security": ShieldCheck,
   "/app/settings/health": HeartPulse,

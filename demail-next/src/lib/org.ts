@@ -11,9 +11,9 @@ export type Workspace = { id: string; name: string; is_agency: boolean; agency_i
 // Resolves the signed-in user and current organization; the cookie is only a hint checked against my_workspaces.
 export const getOrgContext = cache(async () => {
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
+  // The workspace list is read under the caller's own JWT, so it can run alongside the user check instead of after it.
+  const [{ data: auth }, { data: rows, error }] = await Promise.all([supabase.auth.getUser(), supabase.rpc("my_workspaces")]);
   if (!auth.user) redirect("/login");
-  const { data: rows, error } = await supabase.rpc("my_workspaces");
   if (error) throw new Error("Could not load workspaces.");
   if (!rows || rows.length === 0) redirect("/onboarding");
   const sorted = [...rows].sort((a, b) => a.name.localeCompare(b.name));

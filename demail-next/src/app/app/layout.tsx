@@ -57,11 +57,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { supabase, org, orgs, user, canManage, canWrite } = await getOrgContext();
-  const { data: security } = await supabase.from("workspace_security").select("require_two_factor").eq("organization_id", org.id).maybeSingle();
+  // Independent reads run together; each one is a round trip to the database.
+  const [{ data: security }, brand, t, { count: unread }] = await Promise.all([
+    supabase.from("workspace_security").select("require_two_factor").eq("organization_id", org.id).maybeSingle(),
+    getWorkspaceBranding(supabase, org.id),
+    getT(),
+    supabase.from("threads").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("status", "open").eq("is_unread", true),
+  ]);
   const { data: aal } = security?.require_two_factor ? await supabase.auth.mfa.getAuthenticatorAssuranceLevel() : { data: null };
   const gate = twoFactorGate({ required: !!security?.require_two_factor, currentLevel: aal?.currentLevel, nextLevel: aal?.nextLevel });
-  const brand = await getWorkspaceBranding(supabase, org.id);
-  const t = await getT();
   const links = brand
     ? [
         { href: brand.support_url, label: t("nav.support") },
@@ -70,12 +74,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ].filter((l): l is { href: string; label: string } => !!l.href)
     : [];
 
-  const { count: unread } = await supabase
-    .from("threads")
-    .select("id", { count: "exact", head: true })
-    .eq("organization_id", org.id)
-    .eq("status", "open")
-    .eq("is_unread", true);
   const direct = orgs.filter((o) => !o.via_agency);
   const agencies = orgs
     .filter((o) => o.is_agency && !o.via_agency)

@@ -99,6 +99,7 @@ export const EXCLUDED_TABLES: readonly { table: string; reason: string }[] = [
   { table: "lead_credentials", reason: "secret: lead provider API key (ciphertext)" },
   { table: "agency_attach_invites", reason: "secret: single-use invite token hashes" },
   { table: "unsubscribe_tickets", reason: "secret: unsubscribe link digests" },
+  { table: "booking_integrations", reason: "secret: booking webhook URL tokens and signing keys; reconnect after import" },
   { table: "warmup_content_bank", reason: "internal: shared warmup content library" },
   { table: "warmup_jobs", reason: "internal: scheduler queue" },
   { table: "mailbox_sync_state", reason: "internal: mailbox sync cursors" },

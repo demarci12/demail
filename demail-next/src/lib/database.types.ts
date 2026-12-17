@@ -3,6 +3,7 @@ export type ReplyIntent = "interested" | "meeting" | "question" | "not_intereste
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 export type MeetingStatus = "booked" | "rescheduled" | "canceled" | "completed" | "no_show";
+export type BookingProvider = "cal" | "calendly";
 export type Database = {
   public: {
     Tables: {
@@ -357,6 +358,18 @@ export type Database = {
         };
         Relationships: [];
       };
+      booking_integrations: {
+        Row: {
+          id: string; organization_id: string; provider: BookingProvider; token: string; signing_secret: string; enabled: boolean;
+          last_event_at: string | null; created_by: string | null; created_at: string; updated_at: string;
+        };
+        Insert: {
+          id?: string; organization_id: string; provider: BookingProvider; token: string; signing_secret: string; enabled?: boolean;
+          last_event_at?: string | null; created_by?: string | null; created_at?: string; updated_at?: string;
+        };
+        Update: { token?: string; signing_secret?: string; enabled?: boolean; last_event_at?: string | null };
+        Relationships: [];
+      };
       meetings: {
         Row: {
           id: string; organization_id: string; source: "manual" | "calendly" | "calcom"; external_event_id: string | null; title: string;
@@ -373,7 +386,7 @@ export type Database = {
           created_by?: string | null; created_at?: string; updated_at?: string;
         };
         Update: {
-          title?: string; starts_at?: string; ends_at?: string | null; status?: MeetingStatus; invitee_email?: string | null; invitee_name?: string | null;
+          external_event_id?: string | null; title?: string; starts_at?: string; ends_at?: string | null; status?: MeetingStatus; invitee_email?: string | null; invitee_name?: string | null;
           join_url?: string | null; location?: string | null; notes?: string | null; canceled_reason?: string | null;
           contact_id?: string | null; campaign_id?: string | null; deal_id?: string | null; thread_id?: string | null;
         };

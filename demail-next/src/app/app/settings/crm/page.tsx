@@ -6,6 +6,7 @@ import { Field, Input, Select } from "@/components/ui/input";
 import Link from "next/link";
 import { connectHubSpot, disconnectCrm, dismissSkippedReplies, retrySkippedReplies, saveCrmOptions, syncCrmNow } from "./actions";
 import { getT } from "@/lib/i18n/server";
+import { BookingCard } from "./booking-card";
 import type { Translate } from "@/lib/i18n";
 const when = (at: string | null, t: Translate) => (at ? `${new Date(at).toISOString().replace("T", " ").slice(0, 16)} UTC` : t("crm.never"));
 export default async function CrmSettingsPage({ searchParams }: { searchParams: Promise<{ error?: string; msg?: string }> }) {
@@ -167,6 +168,7 @@ export default async function CrmSettingsPage({ searchParams }: { searchParams: 
           )}
         </>
       )}
+      <BookingCard orgId={org.id} canManage={canManage} />
     </div>
   );
 }

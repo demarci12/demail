@@ -379,6 +379,12 @@ export type Database = {
         };
         Relationships: [];
       };
+      report_links: {
+        Row: { id: string; organization_id: string; campaign_id: string | null; token: string; title: string; created_by: string | null; expires_at: string | null; revoked_at: string | null; created_at: string };
+        Insert: { id?: string; organization_id: string; campaign_id?: string | null; token: string; title: string; created_by?: string | null; expires_at?: string | null; revoked_at?: string | null; created_at?: string };
+        Update: { revoked_at?: string | null };
+        Relationships: [];
+      };
       notifications: {
         Row: { id: string; user_id: string; organization_id: string; category: "reply" | "mailbox" | "campaign" | "deal" | "form"; params: Json; link: string; group_key: string | null; count: number; read_at: string | null; created_at: string; updated_at: string };
         Insert: { id?: string; user_id: string; organization_id: string; category: "reply" | "mailbox" | "campaign" | "deal" | "form"; params?: Json; link: string; group_key?: string | null; count?: number; read_at?: string | null; created_at?: string; updated_at?: string };

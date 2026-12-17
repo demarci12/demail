@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
-import { ArrowLeft, Clock, GitBranch, Inbox, Mail, Pause, Rocket } from "lucide-react";
+import { ArrowLeft, Clock, GitBranch, Inbox, Mail, Pause, Rocket, Share2 } from "lucide-react";
 import { Alert, SectionLabel } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
@@ -13,6 +13,8 @@ import { tLabel, type MessageKey, type Translate } from "@/lib/i18n";
 import { parsePromotion, type PromotionState } from "@/lib/send/rules";
 import { PromotionPanel } from "./promotion";
 import { RulesCard, type RuleTarget } from "./rules";
+import { ReportsSection } from "./reports";
+import { listCampaignReportLinks } from "@/lib/client-reports";
 import { CampaignFields } from "../settings-fields";
 import { MergeInsert } from "../merge-insert";
 import { TemplatePicker, type PickableTemplate } from "../template-picker";
@@ -266,10 +268,11 @@ export default async function CampaignPage({
     : { data: [] };
   const variantsByStep = new Map<string, NonNullable<typeof variantRows>>();
   for (const v of variantRows ?? []) variantsByStep.set(v.step_id, [...(variantsByStep.get(v.step_id) ?? []), v]);
-  const [{ data: ruleRows }, { data: moveRows }, { data: otherCampaigns }] = await Promise.all([
+  const [{ data: ruleRows }, { data: moveRows }, { data: otherCampaigns }, reportLinks] = await Promise.all([
     supabase.from("campaign_rules").select("*").eq("campaign_id", id).eq("organization_id", org.id).order("created_at"),
     supabase.from("campaign_rule_moves").select("rule_id, outcome").eq("from_campaign_id", id).eq("organization_id", org.id).limit(10000),
     supabase.from("campaigns").select("id, name, status").eq("organization_id", org.id).neq("id", id).neq("status", "completed").order("name").limit(200),
+    listCampaignReportLinks(supabase, org.id, id),
   ]);
   const moveCounts = new Map<string, Record<string, number>>();
   for (const m of moveRows ?? []) {
@@ -364,6 +367,10 @@ export default async function CampaignPage({
         <h1 className="min-w-0 truncate text-[14px] font-semibold text-slate-900">{campaign.name}</h1>
         <span className={`rounded-full border px-2 py-0.5 text-[10px] font-medium tracking-[0.1em] uppercase ${statusTone[campaign.status] ?? statusTone.draft}`}>{tLabel(t, "st", campaign.status)}</span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          <a href="#campaign-reports" className={buttonClass("ghost")}>
+            <Share2 aria-hidden="true" className="size-3.5" />
+            {t("rp.shareReport")}
+          </a>
           <Link href={`/app/unibox?campaign=${id}`} className={buttonClass("ghost")}>
             <Inbox aria-hidden="true" className="size-3.5" />
             {t("ub.campaignReplies")}
@@ -384,7 +391,7 @@ export default async function CampaignPage({
       </div>
       <nav aria-label={t("nav.campaigns")} className="sticky top-0 z-10 flex gap-1 md:top-14 overflow-x-auto border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
         {([
-          ["campaign-results", "cm.results"], ["campaign-steps", "cm.steps"], ["campaign-senders", "cm.senders"],
+          ["campaign-results", "cm.results"], ["campaign-reports", "rp.section"], ["campaign-steps", "cm.steps"], ["campaign-senders", "cm.senders"],
           ["campaign-contacts", "nav.contacts"], ["campaign-settings", "cm.settings"],
         ] as const).map(([section, label]) => (
           <a key={section} href={`#${section}`} className="inline-flex h-10 shrink-0 items-center px-2.5 text-[12.5px] text-slate-600 hover:text-slate-900">{t(label)}</a>
@@ -419,6 +426,7 @@ export default async function CampaignPage({
         {mailboxLines.length > 0 && <StatsTable title={t("cm.byMailbox")} first={t("cm.mailbox")} lines={mailboxLines} />}
         <p className="mt-3 text-[11px] text-slate-500">{t("cm.opensNote")}</p>
       </section>
+      <ReportsSection campaignId={id} links={reportLinks} canWrite={canWrite} t={t} className={SECTION} />
       <section className={SECTION}>
         <SectionLabel className="mb-4"><span id="campaign-steps" tabIndex={-1}>{t("cm.steps")}</span></SectionLabel>
         {locked && <p className="mb-3 text-sm text-slate-500">{t("cm.pauseToChange")}</p>}

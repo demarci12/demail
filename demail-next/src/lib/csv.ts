@@ -48,6 +48,15 @@ function csvHeader(text: string): { offset: number; delimiter?: string; mixed: b
   return { offset, delimiter, mixed: candidates > 1 };
 }
 
+// One CSV block for export: objects become JSON, null becomes empty, and escapeFormulae keeps a spreadsheet from running a cell as a formula.
+export function rowsToCsv(columns: readonly string[], rows: Record<string, unknown>[], header = true): string {
+  const cell = (value: unknown) => (value === null || value === undefined ? "" : typeof value === "object" ? JSON.stringify(value) : String(value));
+  return Papa.unparse(
+    { fields: [...columns], data: rows.map((row) => columns.map((column) => cell(row[column]))) },
+    { escapeFormulae: true, newline: "\r\n", header },
+  );
+}
+
 export async function parseCsv(file: File): Promise<{ headers: string[]; rows: Record<string, string>[] }> {
   const { headers, rows } = parseCsvText(await file.text());
   return { headers, rows };

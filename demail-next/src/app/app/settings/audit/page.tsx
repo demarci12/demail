@@ -11,7 +11,7 @@ const PAGE = 50;
 const ACTIONS = [
   "member.invited", "member.role_changed", "mailbox.added", "mailbox.removed", "campaign.launched", "campaign.paused",
   "ai_key.set", "ai_key.removed", "domain.added", "domain.checked", "domain.removed", "portal_domain.added",
-  "portal_domain.removed", "crm.connected", "crm.disconnected", "security.settings_changed",
+  "portal_domain.removed", "crm.connected", "crm.disconnected", "security.settings_changed", "workspace.exported",
 ];
 
 // The cursor is the created_at and id of the last row shown; an invalid one is ignored and starts from the newest.

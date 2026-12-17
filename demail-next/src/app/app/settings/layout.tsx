@@ -20,6 +20,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
     { group: "integrations", href: "/app/settings/webhooks", label: t("nav.webhooks") },
     { group: "system", href: "/app/settings/health", label: t("nav.health") },
     ...(canManage ? [{ group: "system", href: "/app/settings/audit", label: t("nav.audit") }] : []),
+    ...(canManage ? [{ group: "system", href: "/app/settings/data", label: t("nav.data") }] : []),
   ];
   return (
     <div className="-mx-4 -my-6 flex flex-col sm:-mx-6 lg:-mx-8">

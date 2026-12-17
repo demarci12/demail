@@ -12,11 +12,12 @@ import { dailyTarget, type Band } from "@/lib/warmup/plan";
 import { readPlacementSignals } from "@/lib/warmup/placement-signals";
 import { readActiveCampaignMailboxes } from "@/lib/warmup/campaign-mailboxes";
 import { MAX_FILTER_TAG_LENGTH } from "@/lib/warmup/tag";
-import { addMailbox, deleteMailbox, revokeConnectLink, setMailboxStatus, setRamp, setWarmup, setWarmupFilterTag, setWarmupWindow } from "./actions";
+import { addMailbox, deleteMailbox, revokeConnectLink, setMailboxStatus, setSendingLimits, setWarmup, setWarmupFilterTag, setWarmupWindow } from "./actions";
 import { ConnectLinkForm } from "./connect-link-form";
 import { getT } from "@/lib/i18n/server";
-import { tLabel } from "@/lib/i18n";
+import { tLabel, type MessageKey } from "@/lib/i18n";
 import { describeReplyTransport } from "@/lib/mail/reply-transport";
+const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 const BAND_STYLE: Record<string, string> = {
   healthy: "bg-emerald-100 text-emerald-800",
   watch: "bg-amber-100 text-amber-800",
@@ -166,19 +167,61 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                 <SectionLabel className="mt-2">{t("mb.coldRamp")}</SectionLabel>
                 <p>{m.ramp_enabled ? t("mb.rampOn", { now: rampLimit({ enabled: true, start: m.ramp_start, step: m.ramp_step, startedAt: m.ramp_started_at }, coldCeilings.get(m.id) ?? m.daily_limit, now), max: m.daily_limit }) : t("mb.rampOff")}</p>
                 {coldCeilings.has(m.id) && <p>{t("mb.coldCeiling", { cap: coldCeilings.get(m.id)! })}</p>}
+                {m.send_window_enabled && <p>{t("mb.windowOn", { start: m.send_start.slice(0, 5), end: m.send_end.slice(0, 5), tz: m.timezone })}</p>}
+                {m.daily_limit > 100 && <p className="text-amber-700">{t("mb.capWarn")}</p>}
                 {canManage && (
-                  <form action={setRamp.bind(null, m.id)} className="flex flex-wrap items-end gap-2">
-                    <label className="flex h-8 items-center gap-2 text-[13px] text-slate-700">
-                      <input type="checkbox" name="ramp_enabled" defaultChecked={m.ramp_enabled} className="wb-check" />
-                      {t("mb.rampLabel")}
-                    </label>
-                    <Field label={t("mb.rampStart")}>
-                      <Input name="ramp_start" type="number" min={1} max={5000} defaultValue={m.ramp_start} required className="w-28" />
-                    </Field>
-                    <Field label={t("mb.rampStep")}>
-                      <Input name="ramp_step" type="number" min={0} max={5000} defaultValue={m.ramp_step} required className="w-28" />
-                    </Field>
-                    <Button type="submit" variant="secondary">{t("mb.saveRamp")}</Button>
+                  <form action={setSendingLimits.bind(null, m.id)} className="flex flex-col gap-3 rounded-md border border-slate-200 bg-white p-3">
+                    <SectionLabel>{t("mb.limits")}</SectionLabel>
+                    <p className="text-slate-500">{t("mb.limitsIntro")}</p>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="flex flex-col gap-1">
+                        <Field label={t("mb.dailyLimit")}>
+                          <Input name="daily_limit" type="number" min={1} max={5000} defaultValue={m.daily_limit} required />
+                        </Field>
+                        <p className="text-slate-500">{t("mb.capHint")}</p>
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <Field label={t("mb.minGapLabel")}>
+                          <Input name="min_gap_seconds" type="number" min={0} max={86400} defaultValue={m.min_gap_seconds} required />
+                        </Field>
+                        <p className="text-slate-500">{t("mb.gapHint")}</p>
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="flex items-center gap-2 text-[13px] text-slate-700">
+                        <input type="checkbox" name="ramp_enabled" defaultChecked={m.ramp_enabled} className="wb-check" />
+                        {t("mb.rampLabel")}
+                      </label>
+                      <p className="text-slate-500">{t("mb.rampHint")}</p>
+                      <div className="flex flex-wrap gap-2">
+                        <Field label={t("mb.rampStart")}>
+                          <Input name="ramp_start" type="number" min={1} max={5000} defaultValue={m.ramp_start} required className="w-28" />
+                        </Field>
+                        <Field label={t("mb.rampStep")}>
+                          <Input name="ramp_step" type="number" min={0} max={5000} defaultValue={m.ramp_step} required className="w-28" />
+                        </Field>
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="flex items-center gap-2 text-[13px] text-slate-700">
+                        <input type="checkbox" name="send_window_enabled" defaultChecked={m.send_window_enabled} className="wb-check" />
+                        {t("mb.window")}
+                      </label>
+                      <p className="text-slate-500">{t("mb.windowHint", { tz: m.timezone })}</p>
+                      <div className="flex flex-wrap gap-3 text-[13px] text-slate-700">
+                        {WEEKDAYS.map((d, i) => (
+                          <label key={d} className="flex items-center gap-1">
+                            <input type="checkbox" name="send_days" value={i} defaultChecked={(m.send_days & (1 << i)) !== 0} className="wb-check" />
+                            {t(`day.${d}` as MessageKey)}
+                          </label>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Field label={t("mb.windowStart")}><Input name="send_start" type="time" defaultValue={m.send_start.slice(0, 5)} required className="w-28" /></Field>
+                        <Field label={t("mb.windowEnd")}><Input name="send_end" type="time" defaultValue={m.send_end.slice(0, 5)} required className="w-28" /></Field>
+                      </div>
+                    </div>
+                    <div><Button type="submit" variant="secondary">{t("mb.saveLimits")}</Button></div>
                   </form>
                 )}
                 {canManage && (

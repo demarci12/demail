@@ -12,7 +12,7 @@ import { ticketUnsubscribeUrls } from "@/lib/unsubscribe-tickets";
 import { MailAuthError } from "@/lib/mail/credentials";
 import { sendThrough } from "@/lib/mail/send";
 import type { MailThread } from "@/lib/mail/types";
-import { localDateKey, localDayStart, nextWindowStart } from "./schedule";
+import { isInWindow, localDateKey, localDayStart, nextWindowStart } from "./schedule";
 import { chooseVariant } from "./variants";
 import { branchTarget } from "./branch";
 import { contactCountry, isHoliday } from "./holidays";
@@ -383,6 +383,7 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
     let gapBlocked = false;
     let instanceBlocked = false;
     let healthBlocked = false;
+    let windowBlocked = false;
     for (const m of pinnedTo ? ordered.filter((x) => x.id === pinnedTo) : ordered) {
       // The instance cap covers Resend only.
       if (m.provider === "resend" && instanceLeft <= 0) {
@@ -394,6 +395,16 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
         retryAt = Math.min(retryAt, now.getTime() + DEFER_MS);
         healthBlocked = true;
         continue;
+      }
+      // The mailbox's own send window applies on top of the campaign window.
+      if (m.send_window_enabled) {
+        const own = { timezone: m.timezone, sendDays: m.send_days, start: m.send_start, end: m.send_end };
+        if (!isInWindow(now, own)) {
+          const opens = nextWindowStart(now, own);
+          retryAt = Math.min(retryAt, opens ? opens.getTime() : now.getTime() + DEFER_MS);
+          windowBlocked = true;
+          continue;
+        }
       }
       const throttled = band === "throttled";
       const cap = rampLimit({ enabled: m.ramp_enabled, start: m.ramp_start, step: m.ramp_step, startedAt: m.ramp_started_at }, coldCeilings.get(m.id) ?? m.daily_limit, now);
@@ -417,7 +428,7 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       chosen = chooseSender(eligible, e.mailbox_id, campaign.esp_matching, esp)?.m ?? null;
     }
     if (!chosen) {
-      if (instanceBlocked && !gapBlocked && !healthBlocked && !pinnedTo) {
+      if (instanceBlocked && !gapBlocked && !healthBlocked && !windowBlocked && !pinnedTo) {
         await defer(e, nextUtcMidnight(now));
         continue;
       }

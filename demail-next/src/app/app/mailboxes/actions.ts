@@ -124,22 +124,54 @@ export async function setWarmupFilterTag(id: string, enabled: boolean, formData:
   if (error) return fail("Could not save the filter tag.");
   revalidatePath("/app/mailboxes");
 }
-const rampSchema = z.object({ ramp_enabled: z.boolean(), ramp_start: z.coerce.number().int().min(1).max(5000), ramp_step: z.coerce.number().int().min(0).max(5000) });
-// The ramp restarts from week 1 each time it is switched on. The mailbox daily limit and health band still apply.
-export async function setRamp(id: string, formData: FormData) {
-  const { supabase, org, canManage } = await getOrgContext();
-  if (!canManage) return fail("Only owners and admins can change the ramp.");
-  const parsed = rampSchema.safeParse({ ramp_enabled: formData.get("ramp_enabled") === "on", ramp_start: formData.get("ramp_start"), ramp_step: formData.get("ramp_step") });
-  if (!parsed.success) return fail("Enter a start of 1 to 5000 a day and a weekly step of 0 to 5000.");
+const limitsSchema = z.object({
+  daily_limit: z.coerce.number().int().min(1).max(5000),
+  min_gap_seconds: z.coerce.number().int().min(0).max(86400),
+  ramp_enabled: z.boolean(),
+  ramp_start: z.coerce.number().int().min(1).max(5000),
+  ramp_step: z.coerce.number().int().min(0).max(5000),
+  send_window_enabled: z.boolean(),
+  send_days: z.number().int().min(0).max(127),
+  send_start: z.string().regex(/^\d{2}:\d{2}$/),
+  send_end: z.string().regex(/^\d{2}:\d{2}$/),
+});
+// Saves the cold sending safety settings of one mailbox: daily cap, minimum gap, new mailbox ramp and send window.
+export async function setSendingLimits(id: string, formData: FormData) {
+  const { supabase, org, user, canManage } = await getOrgContext();
+  if (!canManage) return fail("Only owners and admins can change sending limits.");
+  const days = formData.getAll("send_days").map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+  const parsed = limitsSchema.safeParse({
+    daily_limit: formData.get("daily_limit"),
+    min_gap_seconds: formData.get("min_gap_seconds"),
+    ramp_enabled: formData.get("ramp_enabled") === "on",
+    ramp_start: formData.get("ramp_start"),
+    ramp_step: formData.get("ramp_step"),
+    send_window_enabled: formData.get("send_window_enabled") === "on",
+    send_days: days.reduce((mask, d) => mask | (1 << d), 0),
+    send_start: formData.get("send_start"),
+    send_end: formData.get("send_end"),
+  });
+  if (!parsed.success) return fail("Enter a daily cap of 1 to 5000, a gap of 0 to 86400 seconds and a ramp start of 1 to 5000.");
+  const v = parsed.data;
+  if (v.send_end <= v.send_start) return fail("The send window must end after it starts.");
+  if (v.send_window_enabled && v.send_days === 0) return fail("Pick at least one sending day, or turn the send window off.");
   const { data: m } = await supabase.from("mailboxes").select("ramp_enabled").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!m) return fail("Mailbox not found.");
-  const restart = parsed.data.ramp_enabled && !m.ramp_enabled;
+  const restart = v.ramp_enabled && !m.ramp_enabled;
   const { error } = await supabase
     .from("mailboxes")
-    .update({ ...parsed.data, ...(restart ? { ramp_started_at: new Date().toISOString() } : {}) })
+    .update({ ...v, ...(restart ? { ramp_started_at: new Date().toISOString() } : {}) })
     .eq("id", id)
     .eq("organization_id", org.id);
-  if (error) return fail("Could not save the ramp.");
+  if (error) return fail("Could not save the sending limits.");
+  await recordAudit({
+    orgId: org.id,
+    actor: user.id,
+    action: "mailbox.limits_updated",
+    targetType: "mailbox",
+    targetId: id,
+    metadata: { daily_limit: v.daily_limit, min_gap_seconds: v.min_gap_seconds, ramp_enabled: v.ramp_enabled, send_window_enabled: v.send_window_enabled },
+  });
   revalidatePath("/app/mailboxes");
 }
 export type ConnectLinkState = { link?: string; error?: string };

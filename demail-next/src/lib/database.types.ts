@@ -524,6 +524,10 @@ export type Database = {
           ramp_start: number;
           ramp_step: number;
           ramp_started_at: string | null;
+          send_days: number;
+          send_end: string;
+          send_start: string;
+          send_window_enabled: boolean;
         };
         Insert: {
           id?: string;
@@ -555,6 +559,10 @@ export type Database = {
           ramp_start?: number;
           ramp_step?: number;
           ramp_started_at?: string | null;
+          send_days?: number;
+          send_end?: string;
+          send_start?: string;
+          send_window_enabled?: boolean;
         };
         Update: {
           id?: string;
@@ -586,6 +594,10 @@ export type Database = {
           ramp_start?: number;
           ramp_step?: number;
           ramp_started_at?: string | null;
+          send_days?: number;
+          send_end?: string;
+          send_start?: string;
+          send_window_enabled?: boolean;
         };
         Relationships: [];
       };

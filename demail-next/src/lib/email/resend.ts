@@ -11,6 +11,7 @@ export type OutgoingMail = {
   unsubscribeUrl: string;
   oneClickUrl: string;
   idempotencyKey: string;
+  ref?: string;
 };
 export type SendOutcome =
   | { ok: true; id: string }
@@ -29,8 +30,11 @@ export async function sendMail(mail: OutgoingMail): Promise<SendOutcome> {
         text: mail.text,
         html: mail.html,
         // System mail (form notices, double opt-in links) passes no unsubscribe address and gets no header.
-        headers: mail.oneClickUrl
-          ? { "List-Unsubscribe": `<${mail.oneClickUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }
+        headers: mail.oneClickUrl || mail.ref
+          ? {
+              ...(mail.oneClickUrl ? { "List-Unsubscribe": `<${mail.oneClickUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : {}),
+              ...(mail.ref ? { "X-Demail-Ref": mail.ref } : {}),
+            }
           : undefined,
       },
       { idempotencyKey: mail.idempotencyKey },

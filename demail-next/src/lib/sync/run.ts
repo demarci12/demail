@@ -7,6 +7,7 @@ import { syncGraph } from "./graph";
 import { syncImap } from "./imap";
 import { SyncError } from "./types";
 import { ingest } from "./ingest";
+import { recordPlacements } from "@/lib/placement/record";
 
 export type SyncTickResult = { claimed: number; synced: number; stored: number; replies: number; bounces: number; failed: number };
 
@@ -45,6 +46,7 @@ export async function runSyncTick(opts: { organizationId?: string; viaPoller?: b
         if (kind === "reply") result.replies++;
         if (kind === "bounce") result.bounces++;
       }
+      await recordPlacements(admin, mailbox, out.messages);
       const { data: saved, error: cursorError } = await admin.rpc("finish_mailbox_sync", {
         p_org: state.organization_id, p_mailbox: state.mailbox_id, p_lease: state.next_sync_at,
         p_next: new Date(Date.now() + (state.hot ? HOT_MS : IDLE_MS)).toISOString(), p_cursor: out.cursor,

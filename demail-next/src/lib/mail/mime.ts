@@ -53,6 +53,7 @@ export function buildMime(mail: OutgoingMail, domain: string, includeUnsubscribe
     ...(mail.thread?.inReplyToRfcId ? [`In-Reply-To: ${clean(mail.thread.inReplyToRfcId)}`] : []),
     ...(mail.thread && mail.thread.references.length ? [`References: ${mail.thread.references.map(clean).join(" ")}`] : []),
     ...(includeUnsubscribeHeaders ? [`List-Unsubscribe: <${clean(mail.oneClickUrl)}>`, "List-Unsubscribe-Post: List-Unsubscribe=One-Click"] : []),
+    ...(mail.ref ? [`X-Demail-Ref: ${clean(mail.ref)}`] : []),
     "MIME-Version: 1.0",
     `Content-Type: multipart/alternative; boundary="${boundary}"`,
   ];

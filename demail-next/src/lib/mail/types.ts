@@ -17,6 +17,8 @@ export type OutgoingMail = {
   messageId?: string;
   thread?: MailThread;
   plain?: boolean;
+  // Sent as X-Demail-Ref so a placement test is recognised in the recipient mailbox.
+  ref?: string;
 };
 
 export type SendOutcome =

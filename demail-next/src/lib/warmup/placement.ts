@@ -22,6 +22,9 @@ async function authed(admin: Admin, mailbox: Target, provider: "google" | "micro
   }
   return res;
 }
+function gmailPlacement(labels: string[] = []): Placement {
+  return labels.includes("SPAM") ? "spam" : labels.includes("INBOX") ? "inbox" : "other";
+}
 async function findGmail(admin: Admin, mailbox: Target, rfcMessageId: string): Promise<Found | null> {
   const id = rfcMessageId.replace(/^<|>$/g, "");
   const list = await authed(admin, mailbox, "google", `${GMAIL}/messages?q=${encodeURIComponent(`rfc822msgid:${id}`)}&includeSpamTrash=true&maxResults=1`);
@@ -31,9 +34,7 @@ async function findGmail(admin: Admin, mailbox: Target, rfcMessageId: string): P
   const res = await authed(admin, mailbox, "google", `${GMAIL}/messages/${encodeURIComponent(found.id)}?format=minimal`);
   if (!res.ok) throw new Error(`Gmail read returned HTTP ${res.status}`);
   const msg = (await res.json()) as { id: string; threadId?: string; labelIds?: string[] };
-  const labels = msg.labelIds ?? [];
-  const placement: Placement = labels.includes("SPAM") ? "spam" : labels.includes("INBOX") ? "inbox" : "other";
-  return { providerMessageId: msg.id, providerThreadId: msg.threadId ?? null, placement };
+  return { providerMessageId: msg.id, providerThreadId: msg.threadId ?? null, placement: gmailPlacement(msg.labelIds) };
 }
 async function folders(admin: Admin, mailbox: Target) {
   const cached = folderIds.get(mailbox.id);
@@ -47,21 +48,48 @@ async function folders(admin: Admin, mailbox: Target) {
   folderIds.set(mailbox.id, value);
   return value;
 }
+type GraphHit = { id: string; conversationId?: string; parentFolderId?: string };
+async function graphPlacement(admin: Admin, mailbox: Target, msg: GraphHit): Promise<Placement> {
+  const { inbox, junk } = await folders(admin, mailbox);
+  return msg.parentFolderId === junk ? "spam" : msg.parentFolderId === inbox ? "inbox" : "other";
+}
 async function findGraph(admin: Admin, mailbox: Target, rfcMessageId: string): Promise<Found | null> {
   const filter = encodeURIComponent(`internetMessageId eq '${rfcMessageId.replace(/'/g, "''")}'`);
   const res = await authed(admin, mailbox, "microsoft", `${GRAPH}/messages?$filter=${filter}&$select=id,conversationId,parentFolderId&$top=1`);
   if (!res.ok) throw new Error(`Microsoft Graph search returned HTTP ${res.status}`);
-  const msg = ((await res.json()) as { value?: { id: string; conversationId?: string; parentFolderId?: string }[] }).value?.[0];
+  const msg = ((await res.json()) as { value?: GraphHit[] }).value?.[0];
   if (!msg) return null;
-  const { inbox, junk } = await folders(admin, mailbox);
-  const placement: Placement = msg.parentFolderId === junk ? "spam" : msg.parentFolderId === inbox ? "inbox" : "other";
-  return { providerMessageId: msg.id, providerThreadId: msg.conversationId ?? null, placement };
+  return { providerMessageId: msg.id, providerThreadId: msg.conversationId ?? null, placement: await graphPlacement(admin, mailbox, msg) };
 }
 // Looks for the message in the recipient mailbox, spam and trash included; null while it has not arrived.
 export async function findInRecipient(admin: Admin, recipient: Target, rfcMessageId: string): Promise<Found | null> {
   if (recipient.provider === "google") return findGmail(admin, recipient, rfcMessageId);
   if (recipient.provider === "microsoft") return findGraph(admin, recipient, rfcMessageId);
   return null;
+}
+// Finds a message by its X-Demail-Ref header among recent mail from one sender, for when the provider rewrote the Message-ID.
+export async function findByRef(admin: Admin, recipient: Target, sender: string, ref: string, since: Date): Promise<Found | null> {
+  if (recipient.provider === "google") {
+    const q = `from:${sender} after:${Math.floor(since.getTime() / 1000)}`;
+    const list = await authed(admin, recipient, "google", `${GMAIL}/messages?q=${encodeURIComponent(q)}&includeSpamTrash=true&maxResults=10`);
+    if (!list.ok) throw new Error(`Gmail search returned HTTP ${list.status}`);
+    for (const { id } of ((await list.json()) as { messages?: { id: string }[] }).messages ?? []) {
+      const res = await authed(admin, recipient, "google", `${GMAIL}/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=X-Demail-Ref`);
+      if (!res.ok) continue;
+      const msg = (await res.json()) as { id: string; threadId?: string; labelIds?: string[]; payload?: { headers?: { name: string; value: string }[] } };
+      if (msg.payload?.headers?.some((h) => h.name.toLowerCase() === "x-demail-ref" && h.value.trim() === ref)) {
+        return { providerMessageId: msg.id, providerThreadId: msg.threadId ?? null, placement: gmailPlacement(msg.labelIds) };
+      }
+    }
+    return null;
+  }
+  if (recipient.provider !== "microsoft") return null;
+  const filter = encodeURIComponent(`receivedDateTime ge ${since.toISOString()} and from/emailAddress/address eq '${sender.replace(/'/g, "''")}'`);
+  const res = await authed(admin, recipient, "microsoft", `${GRAPH}/messages?$filter=${filter}&$select=id,conversationId,parentFolderId,internetMessageHeaders&$top=25`);
+  if (!res.ok) throw new Error(`Microsoft Graph search returned HTTP ${res.status}`);
+  const found = ((await res.json()) as { value?: (GraphHit & { internetMessageHeaders?: { name: string; value: string }[] })[] }).value ?? [];
+  const msg = found.find((m) => m.internetMessageHeaders?.some((h) => h.name.toLowerCase() === "x-demail-ref" && h.value.trim() === ref));
+  return msg ? { providerMessageId: msg.id, providerThreadId: msg.conversationId ?? null, placement: await graphPlacement(admin, recipient, msg) } : null;
 }
 // Microsoft only: Gmail would need the gmail.modify scope, which Demail does not request. Returns the moved message id.
 export async function rescueFromSpam(admin: Admin, recipient: Target, providerMessageId: string): Promise<string | null> {

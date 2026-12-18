@@ -36,6 +36,8 @@ export function toInbound(folder: string, uidValidity: number, f: Fetched): Inbo
       failedRecipient: normalizeFailedRecipient(h.get("x-failed-recipients")),
       xAutoreply: h.get("x-autoreply"),
       xAutoResponseSuppress: h.get("x-auto-response-suppress"),
+      ref: h.get("x-demail-ref"),
     },
+    folder: folder === "INBOX" ? "inbox" : "spam",
   };
 }

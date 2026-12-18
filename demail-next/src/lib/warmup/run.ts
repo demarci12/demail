@@ -39,11 +39,11 @@ const PROVIDERS = ["google", "microsoft"];
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 const after = (from: Date, ms: number) => new Date(from.getTime() + ms);
 const skip = (reason: string): Result => ({ kind: "skip", reason });
-function senderAddress(m: Mailbox) {
+export function senderAddress(m: Mailbox) {
   const name = m.from_name.replace(/["<>\r\n]/g, "").trim();
   return name ? `${name} <${m.email}>` : m.email;
 }
-function firstName(m: Mailbox) {
+export function firstName(m: Mailbox) {
   const keep = (s: string) => s.replace(/[^\p{L}'-]/gu, "");
   const named = keep(m.from_name.trim().split(/\s+/)[0] ?? "");
   const word = named || keep((m.email.split("@")[0] ?? "").split(/[._+-]/)[0] ?? "");

@@ -9,7 +9,11 @@ import { readPlacementSignals } from "@/lib/warmup/placement-signals";
 import { readActiveCampaignMailboxes } from "@/lib/warmup/campaign-mailboxes";
 import { getT } from "@/lib/i18n/server";
 import { tLabel } from "@/lib/i18n";
+import { PlacementCard } from "./placement-card";
 import { addDomain, checkDomainNow, removeDomain, resumeDnsblDomain, setDnsblAutoPause } from "./actions";
+
+// Placement test emails are sent after the response, within this limit.
+export const maxDuration = 60;
 
 const BAND_STYLE: Record<string, string> = {
   healthy: "bg-emerald-100 text-emerald-800",
@@ -192,6 +196,7 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
           </tbody>
         </table>
       </Card>
+      <PlacementCard />
       <h2 className="mt-2 text-lg font-semibold">{t("dl.blocklists")}</h2>
       <p className="text-sm text-slate-600">
         {t("dl.blocklistsText")}

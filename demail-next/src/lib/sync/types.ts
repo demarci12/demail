@@ -4,6 +4,7 @@ export type InboundHeaders = {
   precedence?: string;
   xAutoreply?: string;
   xAutoResponseSuppress?: string;
+  ref?: string;
 };
 export type Inbound = {
   providerMessageId: string;
@@ -20,6 +21,8 @@ export type Inbound = {
   contentType: string;
   deliveryStatus?: string;
   headers: InboundHeaders;
+  // Set by IMAP, which reads the inbox and the spam folder; the Google and Microsoft syncs read the inbox only.
+  folder?: "inbox" | "spam";
 };
 export type SyncResult = { messages: Inbound[]; cursor: string };
 export type SyncMailbox = { id: string; organization_id: string; created_at: string };

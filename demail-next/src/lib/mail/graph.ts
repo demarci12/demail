@@ -21,6 +21,7 @@ export async function sendGraph(admin: SupabaseClient<Database>, mailbox: Mailbo
     body: { contentType: "HTML", content: mail.html ?? `<div style="white-space:pre-wrap">${escapeHtml(mail.text)}</div>` },
     toRecipients: [{ emailAddress: { address: mail.to } }],
     ...(mail.replyTo ? { replyTo: [{ emailAddress: { address: parseAddress(mail.replyTo).address } }] } : {}),
+    ...(mail.ref ? { internetMessageHeaders: [{ name: "X-Demail-Ref", value: mail.ref }] } : {}),
   };
   let token = "";
   const call = (path: string, init?: RequestInit) =>

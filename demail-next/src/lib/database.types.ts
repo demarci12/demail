@@ -392,6 +392,18 @@ export type Database = {
         };
         Relationships: [];
       };
+      placement_tests: {
+        Row: { id: string; organization_id: string; sender_mailbox_id: string; token: string; subject: string; created_by: string | null; created_at: string };
+        Insert: { id?: string; organization_id: string; sender_mailbox_id: string; token: string; subject: string; created_by?: string | null; created_at?: string };
+        Update: { subject?: string };
+        Relationships: [];
+      };
+      placement_test_results: {
+        Row: { id: string; organization_id: string; test_id: string; recipient_mailbox_id: string; recipient_provider: "google" | "microsoft" | "other"; status: "sending" | "sent" | "failed"; error: string | null; rfc_message_id: string | null; sent_at: string | null; placement: "inbox" | "spam" | "other" | null; placed_at: string | null; created_at: string };
+        Insert: { id?: string; organization_id: string; test_id: string; recipient_mailbox_id: string; recipient_provider: "google" | "microsoft" | "other"; status?: "sending" | "sent" | "failed"; error?: string | null; rfc_message_id?: string | null; sent_at?: string | null; placement?: "inbox" | "spam" | "other" | null; placed_at?: string | null; created_at?: string };
+        Update: { status?: "sending" | "sent" | "failed"; error?: string | null; rfc_message_id?: string | null; sent_at?: string | null; placement?: "inbox" | "spam" | "other" | null; placed_at?: string | null };
+        Relationships: [];
+      };
       report_links: {
         Row: { id: string; organization_id: string; campaign_id: string | null; token: string; title: string; created_by: string | null; expires_at: string | null; revoked_at: string | null; created_at: string };
         Insert: { id?: string; organization_id: string; campaign_id?: string | null; token: string; title: string; created_by?: string | null; expires_at?: string | null; revoked_at?: string | null; created_at?: string };

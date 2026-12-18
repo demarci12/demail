@@ -22,7 +22,9 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  const { data } = await supabase.auth.getUser();
+  // getClaims verifies the ES256 session JWT locally (cached JWKS) and still refreshes an expired session, so no Auth round trip per page.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const data = { user: claimsData?.claims?.sub ? { id: claimsData.claims.sub } : null };
   const path = request.nextUrl.pathname;
   // Connect links reach the OAuth callbacks without a session; the route checks the session for member flows.
   const oauthCallback = path === "/app/mailboxes/connect/google/callback" || path === "/app/mailboxes/connect/microsoft/callback";

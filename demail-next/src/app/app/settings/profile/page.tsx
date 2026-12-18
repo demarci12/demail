@@ -17,7 +17,10 @@ const ERR = {
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ msg?: string; error?: string }> }) {
   const sp = await searchParams;
-  const [{ user }, t] = await Promise.all([getOrgContext(), getT()]);
+  const [{ supabase }, t] = await Promise.all([getOrgContext(), getT()]);
+  // Read from Auth, not the JWT, so a just-saved name or pending email change shows at once.
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
   const name = cleanText(user.user_metadata?.full_name, 50);
   const pending = user.new_email && user.new_email !== user.email ? user.new_email : null;
   return (

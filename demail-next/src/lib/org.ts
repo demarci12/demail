@@ -7,13 +7,17 @@ import { createClient } from "@/lib/supabase/server";
 export const ORG_COOKIE = "demail_org";
 export type Role = "owner" | "admin" | "member" | "viewer";
 
+// The session user as the verified JWT states it; pages needing fresh Auth fields (pending email change) call getUser themselves.
+export type SessionUser = { id: string; email: string | undefined; user_metadata: Record<string, unknown> };
 export type Workspace = { id: string; name: string; is_agency: boolean; agency_id: string | null; via_agency: boolean };
 // Resolves the signed-in user and current organization; the cookie is only a hint checked against my_workspaces.
 export const getOrgContext = cache(async () => {
   const supabase = await createClient();
   // The workspace list is read under the caller's own JWT, so it can run alongside the user check instead of after it.
-  const [{ data: auth }, { data: rows, error }] = await Promise.all([supabase.auth.getUser(), supabase.rpc("my_workspaces")]);
-  if (!auth.user) redirect("/login");
+  const [{ data: auth }, { data: rows, error }] = await Promise.all([supabase.auth.getClaims(), supabase.rpc("my_workspaces")]);
+  const claims = auth?.claims;
+  if (!claims?.sub) redirect("/login");
+  const user: SessionUser = { id: claims.sub, email: typeof claims.email === "string" ? claims.email : undefined, user_metadata: (claims.user_metadata as Record<string, unknown> | undefined) ?? {} };
   if (error) throw new Error("Could not load workspaces.");
   if (!rows || rows.length === 0) redirect("/onboarding");
   const sorted = [...rows].sort((a, b) => a.name.localeCompare(b.name));
@@ -29,7 +33,7 @@ export const getOrgContext = cache(async () => {
   }));
   const org = orgs.find((o) => o.id === current.id)!;
   const role: Role = current.role;
-  return { supabase, user: auth.user, org, orgs, role, canManage: role === "owner" || role === "admin", canWrite: role !== "viewer" };
+  return { supabase, user, org, orgs, role, canManage: role === "owner" || role === "admin", canWrite: role !== "viewer" };
 });
 export async function setOrgCookie(id: string) {
   (await cookies()).set(ORG_COOKIE, id, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });

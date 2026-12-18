@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bot, Building2, Cable, Code2, HeartPulse, Palette, ScrollText, ShieldCheck, Sparkles, UserRound, Users, Webhook } from "lucide-react";
+import { Bot, Building2, Cable, Code2, Database, HeartPulse, Palette, ScrollText, ShieldCheck, Sparkles, UserRound, Users, Webhook } from "lucide-react";
 
 const ICONS: Record<string, typeof Bot> = {
   "/app/settings/profile": UserRound,
@@ -17,13 +17,15 @@ const ICONS: Record<string, typeof Bot> = {
   "/app/settings/api": Code2,
   "/app/settings/webhooks": Webhook,
   "/app/settings/audit": ScrollText,
+  "/app/settings/data": Database,
 };
 
-// Settings tab bar: active tab gets the sky underline, the strip scrolls sideways on narrow screens.
+// Settings tab bar: active tab gets the sky underline; on narrow screens the strip scrolls, fades its cut-off edge and keeps the active tab in view.
 export function SettingsTabs({ items }: { items: { group: string; href: string; label: string }[] }) {
   const path = usePathname();
   return (
-    <nav aria-label="Settings" className="sticky top-0 z-10 flex gap-1 md:top-14 overflow-x-auto border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+    <div className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur md:top-14">
+    <nav aria-label="Settings" className="flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] sm:px-6 lg:px-8 [&::-webkit-scrollbar]:hidden">
       {items.map(({ group, href, label }, i) => {
         const Icon = ICONS[href] ?? Bot;
         const active = path === href || path.startsWith(`${href}/`);
@@ -32,6 +34,7 @@ export function SettingsTabs({ items }: { items: { group: string; href: string; 
           <span key={href} className="flex shrink-0 items-center gap-1">
           {divider && <span aria-hidden="true" className="mx-1 h-4 w-px bg-slate-200" />}
           <Link href={href} aria-current={active ? "page" : undefined}
+            ref={active ? (el) => { el?.scrollIntoView({ block: "nearest", inline: "nearest" }); } : undefined}
             className={`relative inline-flex h-10 shrink-0 items-center gap-1.5 px-2.5 text-[12.5px] ${active ? "font-medium text-slate-900" : "text-slate-500 hover:text-slate-900"}`}>
             <Icon aria-hidden="true" className="size-3.5" />
             {label}
@@ -41,5 +44,7 @@ export function SettingsTabs({ items }: { items: { group: string; href: string; 
         );
       })}
     </nav>
+    <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-white to-transparent lg:hidden" />
+    </div>
   );
 }

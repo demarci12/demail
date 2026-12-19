@@ -21,12 +21,13 @@ function withTimeout<T>(p: Promise<T>): Promise<T> {
   return Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("dns timeout")), TIMEOUT_MS))]);
 }
 
-// Returns null when the name has no answer or the lookup fails, so the caller reports "missing".
+// An empty list means the name has no TXT answer; null means the lookup itself failed, which proves nothing about the record.
 async function txt(name: string): Promise<string[] | null> {
   try {
     return (await withTimeout(resolveTxt(name))).map((chunks) => chunks.join(""));
-  } catch {
-    return null;
+  } catch (e) {
+    const code = (e as { code?: unknown }).code;
+    return code === "ENODATA" || code === "ENOTFOUND" ? [] : null;
   }
 }
 
@@ -59,19 +60,22 @@ export async function checkDomain(domain: string, providerHint: ProviderHint, dk
 
   const spfRecords = (rootTxt ?? []).filter((r) => /^v=spf1(\s|$)/i.test(r));
   let spf: DomainCheck["spf"];
-  if (spfRecords.length === 0) spf = { status: "missing", record: null };
+  if (!rootTxt) spf = { status: "unknown", record: null };
+  else if (spfRecords.length === 0) spf = { status: "missing", record: null };
   else if (spfRecords.length > 1) spf = { status: "fail", record: spfRecords[0] };
   else {
     const record = spfRecords[0];
     const include = SPF_INCLUDE[providerHint];
     const strictAll = /\s[~-]all\s*$/i.test(record);
     const hasInclude = !include || record.toLowerCase().includes(`include:${include}`);
-    spf = { status: strictAll && hasInclude ? "pass" : "fail", record };
+    // A redirect hands the policy to another domain's record, which this check does not follow.
+    const redirected = /\sredirect=/i.test(record) && !/\s[~\-?+]?all(\s|$)/i.test(record);
+    spf = { status: redirected ? "unknown" : strictAll && hasInclude ? "pass" : "fail", record };
   }
 
   const dmarcRecord = (dmarcTxt ?? []).find((r) => /^v=DMARC1\s*;?/i.test(r)) ?? null;
   const policy = dmarcRecord?.match(/;\s*p=([a-z]+)/i)?.[1]?.toLowerCase() ?? null;
-  const dmarc: DomainCheck["dmarc"] = dmarcRecord ? { status: policy ? "pass" : "fail", record: dmarcRecord, policy } : { status: "missing", record: null, policy: null };
+  const dmarc: DomainCheck["dmarc"] = dmarcRecord ? { status: policy ? "pass" : "fail", record: dmarcRecord, policy } : { status: dmarcTxt ? "missing" : "unknown", record: null, policy: null };
 
   // The selector cannot be known, so no hit means unknown rather than missing.
   let dkim: CheckStatus = "unknown";

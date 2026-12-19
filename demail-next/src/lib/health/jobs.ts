@@ -11,6 +11,7 @@ export const HEARTBEAT_JOBS = [
   { job: "dnsbl", label: "Blocklist checks", everySeconds: 1800 },
   { job: "webhooks", label: "Webhook delivery", everySeconds: 60 },
   { job: "automations", label: "Automations", everySeconds: 60 },
+  { job: "migrate", label: "Move from another tool", everySeconds: 60 },
 ] as const;
 
 export type JobState = "never" | "ok" | "late" | "failing";

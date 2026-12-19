@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bot, Building2, Cable, Code2, Database, HeartPulse, Palette, ScrollText, ShieldCheck, Sparkles, UserRound, Users, Webhook } from "lucide-react";
+import { Bot, Building2, Cable, Code2, Database, FolderInput, HeartPulse, Palette, ScrollText, ShieldCheck, Sparkles, UserRound, Users, Webhook } from "lucide-react";
 
 const ICONS: Record<string, typeof Bot> = {
   "/app/settings/profile": UserRound,
@@ -18,6 +18,7 @@ const ICONS: Record<string, typeof Bot> = {
   "/app/settings/webhooks": Webhook,
   "/app/settings/audit": ScrollText,
   "/app/settings/data": Database,
+  "/app/settings/move": FolderInput,
 };
 
 // Settings tab bar: active tab gets the sky underline; on narrow screens the strip scrolls, fades its cut-off edge and keeps the active tab in view.

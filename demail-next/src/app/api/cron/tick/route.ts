@@ -4,6 +4,7 @@ import { withHeartbeat } from "@/lib/cron-heartbeat";
 import { runAiTick } from "@/lib/ai/classify";
 import { runAutomations } from "@/lib/automations/engine";
 import { runFormsTick } from "@/lib/forms/run";
+import { runMigrateTick } from "@/lib/migrate/run";
 import { runSendTick } from "@/lib/send/run";
 import { runSyncTick } from "@/lib/sync/run";
 import { runWarmupTick } from "@/lib/warmup/run";
@@ -20,6 +21,7 @@ const LANES = {
   forms: runFormsTick,
   webhooks: runWebhooks,
   automations: runAutomations,
+  migrate: runMigrateTick,
 } as const;
 async function handle(request: Request) {
   if (!cronAuthorized(request)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });

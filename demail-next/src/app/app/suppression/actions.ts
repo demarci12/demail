@@ -17,6 +17,13 @@ export async function addSuppression(formData: FormData) {
   revalidatePath("/app/suppression");
   redirect("/app/suppression");
 }
+// People already unsubscribed by the block stay unsubscribed, as when an address is removed.
+export async function removeBlockedDomain(id: string) {
+  const { supabase, org, canManage } = await getOrgContext();
+  if (!canManage) redirect("/app/suppression?error=" + encodeURIComponent("Only owners and admins can remove addresses."));
+  await supabase.from("suppressed_domains").delete().eq("id", id).eq("organization_id", org.id);
+  revalidatePath("/app/suppression");
+}
 export async function removeSuppression(id: string) {
   const { supabase, org, canManage } = await getOrgContext();
   if (!canManage) redirect("/app/suppression?error=" + encodeURIComponent("Only owners and admins can remove addresses."));

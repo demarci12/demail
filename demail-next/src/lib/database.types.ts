@@ -398,6 +398,30 @@ export type Database = {
         Update: { severity?: "critical" | "high" | "medium"; hidden_until?: string | null; created_by?: string | null; created_at?: string };
         Relationships: [];
       };
+      suppressed_domains: {
+        Row: { id: string; organization_id: string; domain: string; reason: string | null; source: string; created_at: string };
+        Insert: { id?: string; organization_id: string; domain: string; reason?: string | null; source?: string; created_at?: string };
+        Update: { reason?: string | null };
+        Relationships: [];
+      };
+      tool_migrations: {
+        Row: { id: string; organization_id: string; provider: string; status: string; options: Json; preview: Json; progress: Json; counts: Json; error: string | null; attempts: number; next_run_at: string; lease_token: string | null; lease_until: string | null; created_by: string | null; created_at: string; started_at: string | null; finished_at: string | null; updated_at: string };
+        Insert: { id?: string; organization_id: string; provider: string; status?: string; created_by?: string | null };
+        Update: { status?: string; options?: Json; preview?: Json; progress?: Json; counts?: Json; error?: string | null; attempts?: number; next_run_at?: string; lease_token?: string | null; lease_until?: string | null; started_at?: string | null; finished_at?: string | null };
+        Relationships: [];
+      };
+      tool_migration_campaigns: {
+        Row: { id: string; organization_id: string; migration_id: string; provider: string; source_id: string; campaign_id: string | null; name: string; senders: string[]; notes: Json; created_at: string };
+        Insert: { id?: string; organization_id: string; migration_id: string; provider: string; source_id: string; campaign_id?: string | null; name: string; senders?: string[]; notes?: Json };
+        Update: { campaign_id?: string | null; name?: string; senders?: string[]; notes?: Json };
+        Relationships: [];
+      };
+      tool_migration_leads: {
+        Row: { migration_id: string; organization_id: string; email: string; source_id: string; steps: number; replied: boolean; bounced: boolean; unsubscribed: boolean; held: boolean };
+        Insert: { migration_id: string; organization_id: string; email: string; source_id: string; steps?: number; replied?: boolean; bounced?: boolean; unsubscribed?: boolean; held?: boolean };
+        Update: { held?: boolean };
+        Relationships: [];
+      };
       placement_tests: {
         Row: { id: string; organization_id: string; sender_mailbox_id: string; token: string; subject: string; created_by: string | null; created_at: string };
         Insert: { id?: string; organization_id: string; sender_mailbox_id: string; token: string; subject: string; created_by?: string | null; created_at?: string };
@@ -2820,6 +2844,13 @@ export type Database = {
         Returns: Database["public"]["Tables"]["campaign_contacts"]["Row"][];
       };
       dnsbl_due_targets: { Args: { p_limit: number; p_stale_hours: number }; Returns: { organization_id: string; domain: string; kind: string }[] };
+      create_tool_migration: { Args: { p_org: string; p_provider: string; p_key: string; p_user: string }; Returns: string };
+      claim_tool_migration: { Args: { p_lease_seconds: number }; Returns: { id: string; organization_id: string; provider: string; status: string; options: Json; preview: Json; progress: Json; attempts: number; lease_token: string; key_sealed: string | null; authorized: boolean }[] };
+      import_tool_blocklist: { Args: { p_migration: string; p_token: string; p_rows: Json; p_reason: string; p_progress: Json }; Returns: boolean };
+      import_tool_campaign: { Args: { p_migration: string; p_token: string; p_source: string; p_campaign: Json; p_progress: Json }; Returns: boolean };
+      save_tool_lead_stats: { Args: { p_migration: string; p_token: string; p_source: string; p_rows: Json; p_progress: Json }; Returns: boolean };
+      import_tool_leads: { Args: { p_migration: string; p_token: string; p_source: string; p_rows: Json; p_label: string; p_tool: string; p_progress: Json }; Returns: boolean };
+      link_tool_senders: { Args: { p_org: string }; Returns: number };
       record_cron_heartbeat: { Args: { p_job: string; p_ok: boolean; p_ms: number }; Returns: undefined };
       contacts_to_verify: { Args: { p_limit: number }; Returns: { id: string; organization_id: string; email: string }[] };
       set_contact_verification: { Args: { p_org: string; p_results: Json }; Returns: number };

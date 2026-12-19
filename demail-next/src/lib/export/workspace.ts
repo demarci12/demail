@@ -51,6 +51,7 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   t("warmup_messages", "id,thread_id,turn,sender_mailbox_id,recipient_mailbox_id,subject,sent_at,placement,placement_checked_at,rescued"),
   t("placement_tests", "id,sender_mailbox_id,subject,created_by,created_at"),
   t("placement_test_results", "id,test_id,recipient_mailbox_id,recipient_provider,status,error,rfc_message_id,sent_at,placement,placed_at,created_at"),
+  t("advisor_dismissals", "id,rule,subject,severity,hidden_until,created_by,created_at"),
   t("pipelines", "id,name,position,created_at,updated_at"),
   t("pipeline_stages", "id,pipeline_id,name,color,position,created_at,updated_at"),
   t("deals", "id,pipeline_id,stage_id,contact_id,campaign_id,thread_id,name,value,currency,status,expected_close_date,won_at,lost_at,lost_reason,notes,owner_id,created_by,created_at,updated_at"),

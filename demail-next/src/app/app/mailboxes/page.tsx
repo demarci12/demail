@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { getOrgContext } from "@/lib/org";
 import { oauthProviders } from "@/lib/env";
 import { ChevronDown, Inbox, Pause, Play, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
@@ -13,6 +14,7 @@ import { readPlacementSignals } from "@/lib/warmup/placement-signals";
 import { readActiveCampaignMailboxes } from "@/lib/warmup/campaign-mailboxes";
 import { MAX_FILTER_TAG_LENGTH } from "@/lib/warmup/tag";
 import { addMailbox, deleteMailbox, revokeConnectLink, setMailboxStatus, setSendingLimits, setWarmup, setWarmupFilterTag, setWarmupWindow } from "./actions";
+import { AdvisorFlag, AdvisorNotes } from "../advisor-card";
 import { ConnectLinkForm } from "./connect-link-form";
 import { getT } from "@/lib/i18n/server";
 import { tLabel, type MessageKey } from "@/lib/i18n";
@@ -125,7 +127,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
           : m.last_synced_at ? new Date(m.last_synced_at).toLocaleString() : t("mb.replySyncPending");
         const initial = (m.from_name || m.email).trim().charAt(0).toUpperCase();
         return (
-          <details key={m.id} className="group border-b border-slate-100 open:bg-slate-50/40">
+          <details key={m.id} id={`mailbox-${m.id}`} className="group border-b border-slate-100 open:bg-slate-50/40">
             <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 hover:bg-slate-50 sm:px-6 lg:grid-cols-[minmax(0,1fr)_7rem_8rem_9rem_6rem_2rem] lg:px-8 [&::-webkit-details-marker]:hidden">
               <span className="flex min-w-0 items-center gap-2.5">
                 <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-sky-50 text-[11px] font-semibold text-sky-700">{initial}</span>
@@ -134,6 +136,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                   <span className="flex items-center gap-1.5 truncate text-[12px] text-slate-500">
                     {m.from_name && <span className="truncate">{m.email}</span>}
                     <span className="rounded border border-slate-200 bg-white px-1 font-mono text-[10px] text-slate-500 uppercase">{m.provider}</span>
+                    <Suspense fallback={null}><AdvisorFlag kind="mailbox" id={m.id} /></Suspense>
                   </span>
                 </span>
               </span>
@@ -159,6 +162,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
               </span>
             </summary>
             <div className="grid gap-5 border-t border-slate-100 px-4 py-4 text-[12px] text-slate-600 sm:px-6 lg:grid-cols-2 lg:px-8">
+              <Suspense fallback={null}><AdvisorNotes kind="mailbox" id={m.id} /></Suspense>
               <div className="flex flex-col gap-3">
                 <SectionLabel>{t("cm.settings")}</SectionLabel>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-1 lg:hidden">

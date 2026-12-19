@@ -6,11 +6,12 @@ import { ArrowRight, Circle, CircleCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { buttonClass } from "@/components/ui/button";
 import { getT } from "@/lib/i18n/server";
+import { AdvisorCard } from "./advisor-card";
 import { HEARTBEAT_JOBS, jobState } from "@/lib/health/jobs";
 
 type Step = { key: string; title: string; text: string; href: string; cta: string; done: boolean };
 
-export default async function WorkspaceHome() {
+export default async function WorkspaceHome({ searchParams }: { searchParams: Promise<{ advisor?: string }> }) {
   const { org, canWrite } = await getOrgContext();
   const t = await getT();
   return (
@@ -23,6 +24,7 @@ export default async function WorkspaceHome() {
 
       {/* Figures and the checklist stream in on their own, so the page frame shows at once. */}
       <Suspense fallback={<StatsSkeleton />}><HomeStats /></Suspense>
+      <Suspense fallback={null}><AdvisorCard searchParams={searchParams} /></Suspense>
       {canWrite && <Suspense fallback={<ChecklistSkeleton />}><HomeChecklist /></Suspense>}
     </div>
   );

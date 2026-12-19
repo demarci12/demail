@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { CircleCheck, FileText, Pause, Plus, Search, Sparkles, type LucideIcon } from "lucide-react";
 import { getOrgContext } from "@/lib/org";
 import { Alert, EmptyState } from "@/components/ui/card";
 import { buttonClass } from "@/components/ui/button";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n";
+import { AdvisorFlag } from "../advisor-card";
 
 const campaignStatuses = ["active", "paused", "draft", "completed"] as const;
 type CampaignStatus = (typeof campaignStatuses)[number];
@@ -131,6 +133,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                     {Icon ? <Icon className="size-4" strokeWidth={1.75} /> : <span className="size-2 animate-pulse rounded-full bg-emerald-500" />}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-900">{c.name}</span>
+                  {c.status === "active" && <Suspense fallback={null}><AdvisorFlag kind="campaign" id={c.id} /></Suspense>}
                   <span className="hidden font-mono text-[11px] text-slate-400 md:inline">{c.id.slice(0, 7)}</span>
                   <span className={`shrink-0 text-[10px] font-semibold tracking-[0.14em] uppercase ${style.text}`}>{t(`st.${c.status}` as MessageKey)}</span>
                   <time dateTime={c.created_at} title={t("cp.created", { date: date.format(new Date(c.created_at)) })}

@@ -392,6 +392,12 @@ export type Database = {
         };
         Relationships: [];
       };
+      advisor_dismissals: {
+        Row: { id: string; organization_id: string; rule: string; subject: string; severity: "critical" | "high" | "medium"; hidden_until: string | null; created_by: string | null; created_at: string };
+        Insert: { id?: string; organization_id: string; rule: string; subject: string; severity: "critical" | "high" | "medium"; hidden_until?: string | null; created_by?: string | null; created_at?: string };
+        Update: { severity?: "critical" | "high" | "medium"; hidden_until?: string | null; created_by?: string | null; created_at?: string };
+        Relationships: [];
+      };
       placement_tests: {
         Row: { id: string; organization_id: string; sender_mailbox_id: string; token: string; subject: string; created_by: string | null; created_at: string };
         Insert: { id?: string; organization_id: string; sender_mailbox_id: string; token: string; subject: string; created_by?: string | null; created_at?: string };
@@ -2697,6 +2703,14 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      advisor_mailbox_stats: {
+        Args: { p_org: string };
+        Returns: { mailbox_id: string; sent_30d: number; sent_1d: number; bounces_30d: number; complaints_30d: number; active_campaigns: number }[];
+      };
+      advisor_campaign_stats: {
+        Args: { p_org: string };
+        Returns: { campaign_id: string; name: string; enrolled: number; waiting: number; senders: number; sendable: number; fed: boolean }[];
+      };
       campaign_audience_readiness: {
         Args: { p_org: string; p_campaign: string };
         Returns: { enrolled: number; active: number; blocked_active: number }[];

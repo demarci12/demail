@@ -205,7 +205,8 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
         const lists = v.rows.filter((r) => r.status === "listed").map((r) => r.list).join(", ");
         const paused = pausedDomains.has(domain);
         return (
-          <Card key={domain} className="flex flex-wrap items-center gap-3 border-red-200 bg-red-50">
+          <div key={domain} id={`listed-${domain}`}>
+          <Card className="flex flex-wrap items-center gap-3 border-red-200 bg-red-50">
             <div className="text-sm text-red-900">
               <span className="font-medium">{domain}</span> {t("dl.listedOn", { lists })}{" "}
               {paused ? t("dl.pausedNow") : v.kind !== "sending" ? t("dl.portal") : autoPause ? t("dl.pauseNext") : t("dl.pauseOff")} {t("dl.askOperator")}
@@ -218,6 +219,7 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
               </form>
             )}
           </Card>
+          </div>
         );
       })}
       {[...pausedDomains.keys()].filter((d) => !listedDomains.some(([x]) => x === d)).map((domain) => (
@@ -287,7 +289,8 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
         const hint = d.provider_hint as ProviderHint;
         const rec = recordsToPublish(d.domain, hint, user.email ?? "postmaster@" + d.domain, d.spf_record, d.dkim_selector);
         return (
-          <Card key={d.id} className="flex flex-col gap-3">
+          <div key={d.id} id={`domain-${d.domain}`}>
+          <Card className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <span className="font-medium">{d.domain}</span>
               <span className="text-xs text-slate-500">{d.provider_hint}</span>
@@ -325,6 +328,7 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
               <RecordBlock title="DMARC (TXT)" host={rec.dmarc.host} value={rec.dmarc.value} note={t("dl.dmarcNote")} />
             </div>
           </Card>
+          </div>
         );
       })}
       {canManage && (

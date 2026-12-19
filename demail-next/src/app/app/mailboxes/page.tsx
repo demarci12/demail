@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getOrgContext } from "@/lib/org";
 import { oauthProviders } from "@/lib/env";
-import { ChevronDown, Inbox, Pause, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronDown, Inbox, Pause, Play, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
 import { Alert, SectionLabel } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
@@ -85,6 +85,10 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                 {t("mb.connectMicrosoft")}
               </Link>
             )}
+            <Link href="/app/mailboxes/import" prefetch={false} className={buttonClass("secondary")}>
+              <Upload aria-hidden="true" className="size-3.5" />
+              {t("mi.open")}
+            </Link>
             <Link href="/app/mailboxes/connect/smtp" prefetch={false} className={buttonClass("primary")}>
               <Plus aria-hidden="true" className="size-4" />
               {t("mb.connectSmtp")}

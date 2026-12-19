@@ -18,7 +18,7 @@
 | WB-010 | Partial | Mailbox management creates connect links and public OAuth presents them. Add private connection history, consent-aware defaults and current creator authorization at every claim. |
 | WB-011 | Gap | Ordinary connect links exist. Add partner identity, bounded single-mailbox links, expected address and outcome reporting after WB-015. |
 | WB-012 | Partial | The sealed public OAuth cookie binds provider, link and workspace. Add expected address, workspace OAuth application binding and a single-mailbox claim before storing credentials. |
-| WB-013 | Partial | The mailbox UI has individual SMTP and OAuth connection routes. Add workspace-scoped batches and per-mailbox create or renewal outcomes. |
+| WB-013 | Partial | The mailbox UI has individual SMTP and OAuth connection routes, and `/app/mailboxes/import` connects up to 500 SMTP/IMAP mailboxes from a CSV or pasted list with a test and result per row. It runs while the page is open and has no API or MCP entry point, because credentials stay with the person who holds them. Verify it against live mail servers. Add workspace-scoped batches and per-mailbox create or renewal outcomes. |
 | WB-014 | Gap | Workspace webhooks have transport tests. Add a partner/mode-scoped feed, durable event identities and overlapping signatures. |
 | WB-015 | Gap | Workspace API keys are implemented; `tests/db/api.test.ts` covers workspace rules. Add partner service identities and distinct live/test credentials. |
 | WB-016 | Gap | Sending has workspace and mailbox controls. Add reseller standing shared by onboarding and workers, plus durable reconciliation events. |

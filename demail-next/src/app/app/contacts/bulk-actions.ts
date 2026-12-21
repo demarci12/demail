@@ -72,10 +72,10 @@ export async function bulkContacts(formData: FormData) {
 
   if (op === "delete") {
     if (!canManage) done(returnTo, "error", "Only owners and admins can delete contacts.");
-    const { error } = await supabase.from("contacts").delete().eq("organization_id", org.id).in("id", ids);
+    const { count, error } = await supabase.from("contacts").delete({ count: "exact" }).eq("organization_id", org.id).in("id", ids);
     if (error) done(returnTo, "error", "Could not delete the contacts.");
     revalidatePath("/app/contacts");
-    done(returnTo, "msg", `Deleted ${ids.length} contacts.`);
+    done(returnTo, "msg", `Deleted ${count ?? 0} contacts.`);
   }
 
   done(returnTo, "error", "Pick an action.");

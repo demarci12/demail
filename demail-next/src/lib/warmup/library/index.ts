@@ -1,5 +1,5 @@
 import { createHash, randomInt } from "node:crypto";
-import type { WarmupThread } from "../types";
+import type { Language, WarmupThread } from "../types";
 import { validateWarmupWording } from "../wording";
 import { threads as workPlanning } from "./work-planning";
 import { threads as scheduling } from "./scheduling";
@@ -7,6 +7,8 @@ import { threads as vendorsAndOrders } from "./vendors-and-orders";
 import { threads as eventsAndTravel } from "./events-and-travel";
 import { threads as creativeAndCraft } from "./creative-and-craft";
 import { threads as everydayLife } from "./everyday-life";
+import { threads as hungarianWork } from "./hu-work";
+import { threads as hungarianLife } from "./hu-life";
 
 export type LibraryThread = WarmupThread & { key: string };
 
@@ -17,15 +19,7 @@ function keyOf(t: WarmupThread): string {
     .slice(0, 12);
 }
 
-function build(): LibraryThread[] {
-  const all = [
-    ...workPlanning,
-    ...scheduling,
-    ...vendorsAndOrders,
-    ...eventsAndTravel,
-    ...creativeAndCraft,
-    ...everydayLife,
-  ];
+function build(all: WarmupThread[]): LibraryThread[] {
   const live = new Set(all.map(keyOf));
   const out: LibraryThread[] = [];
   for (const t of all) {
@@ -46,7 +40,21 @@ function build(): LibraryThread[] {
   return out;
 }
 
-export const library: LibraryThread[] = build();
+export const library: LibraryThread[] = build([
+  ...workPlanning,
+  ...scheduling,
+  ...vendorsAndOrders,
+  ...eventsAndTravel,
+  ...creativeAndCraft,
+  ...everydayLife,
+]);
+export const hungarianLibrary: LibraryThread[] = build(
+  [...hungarianWork, ...hungarianLife].map((t) => ({ ...t, language: "hu" as const })),
+);
+
+export function libraryFor(language: Language): LibraryThread[] {
+  return language === "hu" ? hungarianLibrary : library;
+}
 
 function keysOf(t: LibraryThread): string[] {
   return [t.key, ...(t.previousKeys ?? [])];
@@ -54,7 +62,7 @@ function keysOf(t: LibraryThread): string[] {
 
 // Resolves a stored library_key, including one a thread had before an edit.
 export function findThread(key: string): LibraryThread | null {
-  return library.find((t) => keysOf(t).includes(key)) ?? null;
+  return [...library, ...hungarianLibrary].find((t) => keysOf(t).includes(key)) ?? null;
 }
 
 // Prefers a thread not seen recently, else the least recently seen one.
@@ -62,8 +70,9 @@ export function pickThread(opts: {
   seenRecently: Set<string>;
   seenEver: Map<string, number>;
   generated?: readonly LibraryThread[];
+  language?: Language;
 }): LibraryThread | null {
-  const candidates = [...library, ...(opts.generated ?? [])];
+  const candidates = [...libraryFor(opts.language ?? "en"), ...(opts.generated ?? [])];
   if (candidates.length === 0) return null;
   const lastSeen = (t: LibraryThread) =>
     Math.max(0, ...keysOf(t).map((k) => opts.seenEver.get(k) ?? 0));
@@ -83,13 +92,14 @@ export function pickThread(opts: {
   return best;
 }
 
+// An empty name takes the space before it along, so a greeting without a known name still reads well.
 export function render(
   text: string,
   vars: { to_first: string; from_first: string },
 ): string {
-  return text.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_m, name: string) => {
-    if (name === "to_first") return vars.to_first;
-    if (name === "from_first") return vars.from_first;
-    throw new Error(`unknown placeholder: ${name}`);
+  const out = text.replace(/( ?)\{\{\s*([a-z_]+)\s*\}\}/g, (_m, space: string, name: string) => {
+    if (name !== "to_first" && name !== "from_first") throw new Error(`unknown placeholder: ${name}`);
+    return vars[name] ? space + vars[name] : "";
   });
+  return vars.from_first ? out : out.trimEnd();
 }

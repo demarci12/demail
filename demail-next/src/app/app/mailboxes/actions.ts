@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getOrgContext } from "@/lib/org";
@@ -10,7 +11,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { readRefreshToken } from "@/lib/mail/credentials";
 import { revokeGoogle } from "@/lib/mail/oauth";
 import { newFilterTag, parseFilterTag } from "@/lib/warmup/tag";
+import { canWarm } from "@/lib/warmup/status";
 import { recordAudit } from "@/lib/audit";
+import { isLocale, LOCALE_COOKIE } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 const schema = z.object({
   email: z.string().trim().toLowerCase().regex(EMAIL_PATTERN).max(320),
   from_name: z.string(),
@@ -59,19 +63,23 @@ export async function deleteMailbox(id: string) {
   revalidatePath("/app/mailboxes");
 }
 const notice = (message: string): never => redirect("/app/mailboxes?message=" + encodeURIComponent(message));
-const WARMUP_PROVIDERS = ["google", "microsoft"];
-// Turns warmup on or off for a Gmail or Microsoft mailbox. The ramp restarts when it was off for more than 7 days.
+const warms = (m: { provider: string; mailbox_servers: unknown }) => {
+  const servers = [m.mailbox_servers].flat() as ({ imap_host: string | null } | null)[];
+  return canWarm(m.provider, !!servers[0]?.imap_host);
+};
+// Turns warmup on or off for a Google, Microsoft or SMTP and IMAP mailbox. The ramp restarts when it was off for more than 7 days.
 export async function setWarmup(id: string, enabled: boolean) {
   const { supabase, org, canManage } = await getOrgContext();
   if (!canManage) return fail("Only owners and admins can change warmup.");
   const { data: m } = await supabase
     .from("mailboxes")
-    .select("provider, warmup_started_at, warmup_disabled_at")
+    .select("provider, warmup_started_at, warmup_disabled_at, mailbox_servers(imap_host)")
     .eq("id", id)
     .eq("organization_id", org.id)
     .maybeSingle();
   if (!m) return fail("Mailbox not found.");
-  if (!WARMUP_PROVIDERS.includes(m.provider)) return fail("Warmup works with Google and Microsoft mailboxes, not Resend senders.");
+  const t = await getT();
+  if (enabled && !warms(m)) return fail(t(m.provider === "smtp" ? "mb.whyNoImap" : "mb.warmupNoProvider"));
   const now = new Date();
   if (!enabled) {
     await supabase.from("mailboxes").update({ warmup_enabled: false, warmup_disabled_at: now.toISOString() }).eq("id", id).eq("organization_id", org.id);
@@ -85,15 +93,30 @@ export async function setWarmup(id: string, enabled: boolean) {
     .update({ warmup_enabled: true, warmup_disabled_at: null, ...(restart ? { warmup_started_at: now.toISOString() } : {}) })
     .eq("id", id)
     .eq("organization_id", org.id);
-  if (error) return fail("Could not turn warmup on.");
-  const { count } = await supabase
+  if (error) return fail(error.code === "23514" ? t("mb.warmupNotReady") : "Could not turn warmup on.");
+  if (!m.warmup_started_at) {
+    // The first start follows the saved interface language; warmup works in English when this cannot be stored.
+    const locale = (await cookies()).get(LOCALE_COOKIE)?.value;
+    if (isLocale(locale)) await supabase.from("mailboxes").update({ warmup_language: locale }).eq("id", id).eq("organization_id", org.id);
+  }
+  const { data: active } = await supabase
     .from("mailboxes")
-    .select("id", { count: "exact", head: true })
+    .select("provider, mailbox_servers(imap_host)")
     .eq("organization_id", org.id)
     .eq("status", "active")
-    .in("provider", ["google", "microsoft"]);
+    .eq("warmup_enabled", true);
   revalidatePath("/app/mailboxes");
-  if ((count ?? 0) < 2) notice("Warmup is on, but it needs at least two active Google or Microsoft mailboxes in this workspace before any mail is sent.");
+  if ((active ?? []).filter(warms).length < 2) notice(t("mb.whyAlone"));
+}
+export async function setWarmupLanguage(id: string, formData: FormData) {
+  const { supabase, org, canManage } = await getOrgContext();
+  if (!canManage) return fail("Only owners and admins can change warmup.");
+  const t = await getT();
+  const language = formData.get("warmup_language");
+  if (language !== "en" && language !== "hu") return fail(t("mb.languageFailed"));
+  const { error } = await supabase.from("mailboxes").update({ warmup_language: language }).eq("id", id).eq("organization_id", org.id);
+  if (error) return fail(t("mb.languageFailed"));
+  revalidatePath("/app/mailboxes");
 }
 const windowSchema = z.object({ warmup_start: z.string().regex(/^\d{2}:\d{2}$/), warmup_end: z.string().regex(/^\d{2}:\d{2}$/), timezone: z.string().trim().min(1).max(64) });
 export async function setWarmupWindow(id: string, formData: FormData) {
@@ -114,9 +137,9 @@ export async function setWarmupWindow(id: string, formData: FormData) {
 export async function setWarmupFilterTag(id: string, enabled: boolean, formData: FormData) {
   const { supabase, org, canManage } = await getOrgContext();
   if (!canManage) return fail("Only owners and admins can change warmup.");
-  const { data: m } = await supabase.from("mailboxes").select("provider, warmup_filter_tag").eq("id", id).eq("organization_id", org.id).maybeSingle();
+  const { data: m } = await supabase.from("mailboxes").select("provider, warmup_filter_tag, mailbox_servers(imap_host)").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!m) return fail("Mailbox not found.");
-  if (!WARMUP_PROVIDERS.includes(m.provider)) return fail("Filter tags require a Google or Microsoft mailbox.");
+  if (!warms(m)) return fail((await getT())(m.provider === "smtp" ? "mb.whyNoImap" : "mb.warmupNoProvider"));
   const choice = parseFilterTag(enabled ? formData.get("warmup_filter_tag") : null);
   if (!choice.ok) return fail("Use 6 to 40 letters, digits, spaces, hyphens or underscores. The tag must not describe the mail as warmup or a test.");
   const tag = enabled ? choice.tag || m.warmup_filter_tag || newFilterTag() : m.warmup_filter_tag;

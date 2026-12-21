@@ -597,6 +597,7 @@ export type Database = {
           warmup_end: string;
           warmup_filter_tag_enabled: boolean;
           warmup_filter_tag: string | null;
+          warmup_language: string;
           ramp_enabled: boolean;
           ramp_start: number;
           ramp_step: number;
@@ -632,6 +633,7 @@ export type Database = {
           warmup_end?: string;
           warmup_filter_tag_enabled?: boolean;
           warmup_filter_tag?: string | null;
+          warmup_language?: string;
           ramp_enabled?: boolean;
           ramp_start?: number;
           ramp_step?: number;
@@ -667,6 +669,7 @@ export type Database = {
           warmup_end?: string;
           warmup_filter_tag_enabled?: boolean;
           warmup_filter_tag?: string | null;
+          warmup_language?: string;
           ramp_enabled?: boolean;
           ramp_start?: number;
           ramp_step?: number;
@@ -2839,6 +2842,7 @@ export type Database = {
         Returns: Database["public"]["Tables"]["campaign_steps"]["Row"];
       };
       warmup_placement_signals: { Args: { p_org: string; p_now: string; p_mailbox_ids: string[] }; Returns: { mailbox_id: string; frozen_ms: number; latest_at: string | null }[] };
+      warmup_mailbox_stats: { Args: { p_org: string; p_now: string }; Returns: { mailbox_id: string; sent_today: number; checked_7d: number; inbox_7d: number }[] };
       warmup_campaign_mailboxes: { Args: { p_org: string; p_mailbox_ids: string[] }; Returns: { mailbox_id: string }[] };
       save_reviewed_warmup_thread: {
         Args: { p_org: string; p_theme: string; p_subject: string; p_turns: string[]; p_subject_key: string; p_opening_key: string };

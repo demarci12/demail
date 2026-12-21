@@ -207,3 +207,18 @@ export function capabilities(responses: Response[]): string[] {
   }
   return caps;
 }
+
+// `[COPYUID 38505 304 3956]`, on the tagged answer or on an untagged OK.
+export function parseCopyUid(responses: Response[]): { uidValidity: number; uid: number } | null {
+  for (const res of responses) {
+    const m = /^COPYUID\s+(\d+)\s+\d+\s+(\d+)$/i.exec((res.code ?? "").trim());
+    if (m) return { uidValidity: Number(m[1]), uid: Number(m[2]) };
+  }
+  return null;
+}
+
+export function parseFetchedHeaders(raw: Buffer): { messageId: string | null; ref: string | null; references: string | null } {
+  const text = raw.toString("utf8").replace(/\r?\n[ \t]+/g, " ");
+  const value = (name: string) => new RegExp(`^${name}:[ \\t]*(.*)$`, "im").exec(text)?.[1].trim() || null;
+  return { messageId: value("message-id"), ref: value("x-demail-ref"), references: value("references") };
+}

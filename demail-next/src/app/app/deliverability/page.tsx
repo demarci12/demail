@@ -158,10 +158,12 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
         </table>
       </Card>
       <Card>
-        <h2 className="mb-1 font-medium">{t("dl.bands")}</h2>
-        <p className="text-sm text-slate-600">
-          {t("dl.bandsText")}
-        </p>
+        <details>
+          <summary className="cursor-pointer font-medium">{t("dl.bandsHow")}</summary>
+          <p className="mt-2 text-sm text-slate-600">
+            {t("dl.bandsText")}
+          </p>
+        </details>
       </Card>
       <Card className="p-0">
         <div className="p-3">

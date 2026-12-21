@@ -401,6 +401,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "dc.noRate": "Még nincs",
   "auto.example": "Például: amikor valaki kitölt egy űrlapot, a kapcsolat kerüljön be egy kampányba. Vagy amikor válasz érkezik, értesüljön a csapat.",
   "dl.records": "Hozzáadandó DNS rekordok",
+  "dl.bandsHow": "Hogyan működnek a sávok",
   "cd.back": "Vissza a névjegyekhez",
   "cd.saved": "Mentve.",
   "cd.verifyAgain": "Ellenőrzés újra",

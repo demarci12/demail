@@ -8,7 +8,7 @@ import type { MessageKey } from "@/lib/i18n";
 import type { BookingProvider } from "@/lib/database.types";
 import { bookingWebhookUrl } from "@/lib/booking";
 import { connectCal, connectCalendly, disconnectBooking, rotateBooking } from "./booking-actions";
-import { CopyField } from "./copy-field";
+import { CopyField } from "@/components/ui/copy-field";
 
 const when = (at: string) => `${new Date(at).toISOString().replace("T", " ").slice(0, 16)} UTC`;
 

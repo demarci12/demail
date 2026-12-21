@@ -1324,6 +1324,8 @@ export const en = {
   "sp.reason": "Reason",
   "sp.none": "Nothing suppressed",
   "sp.noneText": "Unsubscribes, hard bounces and complaints are added here automatically. You can add an address yourself.",
+  "dl.name": "Name (some DNS panels want only the part before your domain)",
+  "dl.value": "Value",
   "dl.host": "Host: {host}",
   "dl.intro": "Bands and DNS checks are guidance based on the last 7 days of your own sending. Nothing here guarantees inbox placement or improves your sender reputation. Bands refresh every few minutes when the database schedule from the setup guide is installed.",
   "dl.band": "Band",

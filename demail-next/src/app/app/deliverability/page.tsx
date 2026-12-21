@@ -1,3 +1,4 @@
+import { CopyField } from "@/components/ui/copy-field";
 import { readRows } from "@/lib/read-rows";
 import { getOrgContext } from "@/lib/org";
 import { recordsToPublish, type ProviderHint } from "@/lib/deliverability/dns";
@@ -39,8 +40,8 @@ async function RecordBlock({ title, host, value, note }: { title: string; host: 
   return (
     <div className="flex flex-col gap-1">
       <div className="text-xs font-medium text-slate-600">{title}</div>
-      <div className="text-xs text-slate-500">{t("dl.host", { host })}</div>
-      {value && <code className="block select-all break-all rounded-md bg-slate-100 p-2 text-xs">{value}</code>}
+      <CopyField label={t("dl.name")} value={host} />
+      {value && <CopyField label={t("dl.value")} value={value} />}
       <div className="text-xs text-slate-500">{note}</div>
     </div>
   );

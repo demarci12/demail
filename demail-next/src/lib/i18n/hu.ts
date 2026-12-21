@@ -1325,6 +1325,8 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "sp.reason": "Ok",
   "sp.none": "Nincs tiltott cím",
   "sp.noneText": "A leiratkozások, a végleges visszapattanások és a panaszok automatikusan ide kerülnek. Címet Ön is hozzáadhat.",
+  "dl.name": "Név (egyes DNS-felületek csak a domain előtti részt kérik)",
+  "dl.value": "Érték",
   "dl.host": "Gazdanév: {host}",
   "dl.intro": "A sávok és a DNS-ellenőrzések a saját küldései elmúlt 7 napján alapuló iránymutatások. Semmi itt nem garantálja a beérkező levelek közé kerülést, és nem javítja a feladói hírnevet. A sávok néhány percenként frissülnek, ha a telepítési útmutatóban szereplő adatbázis-ütemezés telepítve van.",
   "dl.band": "Sáv",

@@ -18,6 +18,18 @@ const statusStyle: Record<CampaignStatus, { text: string; icon: LucideIcon | nul
   completed: { text: "text-emerald-700", icon: CircleCheck },
 };
 
+// Sent and replied for one campaign, streamed per row; left out when it cannot be read.
+async function CampaignFigures({ id }: { id: string }) {
+  const { supabase } = await getOrgContext();
+  const t = await getT();
+  const { data, error } = await supabase.rpc("campaign_message_stats", { p_campaign: id });
+  if (error || !data) return null;
+  const sent = data.reduce((n, row) => n + Number(row.sent), 0);
+  const replied = data.reduce((n, row) => n + Number(row.replied), 0);
+  if (sent === 0) return null;
+  return <span className="hidden shrink-0 text-[11px] text-slate-500 tabular-nums sm:inline">{t("cp.figures", { sent, replied })}</span>;
+}
+
 function href(status: string | undefined, q: string) {
   const params = new URLSearchParams();
   if (status) params.set("status", status);
@@ -140,6 +152,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                   </span>
                   <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-900">{c.name}</span>
                   {c.status === "active" && <Suspense fallback={null}><AdvisorFlag kind="campaign" id={c.id} /></Suspense>}
+                  {c.status !== "draft" && <Suspense fallback={null}><CampaignFigures id={c.id} /></Suspense>}
                   <span className="hidden font-mono text-[11px] text-slate-500 md:inline">{c.id.slice(0, 7)}</span>
                   <span className={`shrink-0 text-[10px] font-semibold tracking-[0.14em] uppercase ${idle ? "text-slate-600" : style.text}`}>{idle ? t("cp.nothingLeft") : t(`st.${c.status}` as MessageKey)}</span>
                   <time dateTime={c.created_at} title={t("cp.created", { date: date.format(new Date(c.created_at)) })}

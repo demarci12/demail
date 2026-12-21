@@ -332,6 +332,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "cp.sub.paused": "folytatható",
   "cp.sub.draft": "nem indult el",
   "cp.sub.completed": "befejeződött",
+  "cp.figures": "{sent} elküldve · {replied} válasz",
   "cp.nothingLeft": "nincs több küldendő",
   "cm.nothingLeft": "A kampány be van kapcsolva, de most nem küld, mert senki sem vár benne levélre. Mindenki végigért a lépéseken, vagy leállt nála a küldés, például mert válaszolt. Ha új névjegyeket ad hozzá, a küldés magától elindul.",
   "cp.created": "Létrehozva: {date}",

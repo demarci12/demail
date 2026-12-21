@@ -133,7 +133,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             label={t("nav.workspace")}
             go={t("nav.go")}
           />
-          <WorkspaceNavigation label={t("nav.navigation")} sections={sections} />
+          <WorkspaceNavigation label={t("nav.navigation")} sections={sections} organizationId={org.id} />
           {brand && (links.length > 0 || !brand.hide_powered_by) && (
             <div className="mt-auto flex flex-col gap-1 px-2.5 text-[11px] text-slate-500">
               {links.length > 0 && (

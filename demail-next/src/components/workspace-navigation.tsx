@@ -7,6 +7,7 @@ import {
   BarChart3, Blocks, Bot, Building2, Cable, ChevronDown, ChevronRight, Settings, Code2, FileText, Filter, Globe, HeartPulse, Inbox, Handshake, LayoutDashboard, LayoutTemplate, LineChart,
   Mail, Map, Megaphone, Menu, ScrollText, ShieldCheck, ShieldOff, Sparkles, Users, Webhook, Workflow, X, type LucideIcon,
 } from "lucide-react";
+import { UnreadThreads } from "@/components/unread-threads";
 
 export type NavigationSection = {
   label: string;
@@ -73,7 +74,7 @@ export function CurrentSection({ sections, workspace }: { sections: NavigationSe
   );
 }
 
-export function WorkspaceNavigation({ sections, label }: { sections: NavigationSection[]; label: string }) {
+export function WorkspaceNavigation({ sections, label, organizationId }: { sections: NavigationSection[]; label: string; organizationId: string }) {
   const pathname = usePathname();
   const [expanded, setExpanded] = useState(false);
   const [moreOpen, setMoreOpen] = useState<boolean | null>(null);
@@ -131,7 +132,7 @@ export function WorkspaceNavigation({ sections, label }: { sections: NavigationS
                     >
                       <Icon aria-hidden="true" strokeWidth={1.75} className={`size-4 shrink-0 ${current ? "text-slate-900" : "text-slate-400 group-hover:text-slate-600"}`} />
                       <span className="min-w-0 flex-1 truncate">{title}</span>
-                      {!!count && <span className="min-w-5 rounded-full bg-sky-600 px-1.5 text-center text-[11px] leading-[18px] font-medium text-white tabular-nums">{count}</span>}
+                      {count !== undefined && <UnreadThreads organizationId={organizationId} unread={count} />}
                     </Link>
                   </li>
                 );

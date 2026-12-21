@@ -286,6 +286,12 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                 <div className="flex flex-col gap-3">
                   <SectionLabel>{t("mb.warmup")}</SectionLabel>
                   <Alert tone="info">{t(REASON_KEY[reason])}</Alert>
+                  {canManage && reason === "no_imap" && (
+                    <Link href={`/app/mailboxes/inbox/${m.id}`} prefetch={false} className={buttonClass("primary", "w-fit")}>
+                      <Inbox aria-hidden="true" className="size-3.5" />
+                      {t("ib.title")}
+                    </Link>
+                  )}
                 </div>
               )}
               {canWarmUp && (

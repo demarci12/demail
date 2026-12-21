@@ -112,11 +112,23 @@ function chunks<T>(list: T[], size: number): T[][] {
   return out;
 }
 
-export async function importContacts(rows: unknown): Promise<ImportResult> {
+// Finds or creates a label for an import, so the imported contacts can be picked as a campaign audience.
+export async function importLabel(name: string): Promise<{ id?: string; error?: string }> {
+  const { supabase, org } = await getOrgContext();
+  const clean = name.trim().slice(0, 60);
+  if (!clean) return {};
+  const { error } = await supabase.from("labels").insert({ name: clean, organization_id: org.id });
+  if (error && error.code !== "23505") return { error: "Could not create the label." };
+  const { data } = await supabase.from("labels").select("id").eq("organization_id", org.id).eq("name", clean).maybeSingle();
+  return data ? { id: data.id } : { error: "Could not create the label." };
+}
+
+export async function importContacts(rows: unknown, labelId?: string): Promise<ImportResult> {
   const result: ImportResult = { created: 0, updated: 0, skipped: 0, invalid: 0 };
   const { supabase, org } = await getOrgContext();
   const parsed = importSchema.safeParse(rows);
   if (!parsed.success) return { ...result, error: "The file could not be read. Check the column mapping." };
+  if (labelId !== undefined && !z.string().uuid().safeParse(labelId).success) return { ...result, error: "Could not create the label." };
 
   const merged = mergeDuplicateContacts(readTimezones(parsed.data).rows.map((row) => ({
     ...row,
@@ -140,6 +152,13 @@ export async function importContacts(rows: unknown): Promise<ImportResult> {
     result.created += batch.created;
     result.updated += batch.updated;
     result.skipped += batch.skipped;
+    if (labelId) {
+      // Composite foreign keys refuse a label from another workspace; suppressed addresses have no contact row to tag.
+      const { data: found, error: readError } = await supabase.from("contacts").select("id").eq("organization_id", org.id).in("email", part.map((row) => row.email));
+      const tagged = readError ? readError : (await supabase.from("contact_labels").upsert(
+        (found ?? []).map((c) => ({ contact_id: c.id, label_id: labelId, organization_id: org.id })), { ignoreDuplicates: true })).error;
+      if (tagged) return { ...result, error: "The contacts were imported but could not all be labelled." };
+    }
   }
   revalidatePath("/app/contacts");
   return result;

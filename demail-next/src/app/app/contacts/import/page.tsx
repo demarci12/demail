@@ -7,7 +7,7 @@ import { Field, Select } from "@/components/ui/input";
 import { applyMapping, CONTACT_FIELDS, guessTarget, importEmail, mergeDuplicateContacts, parseCsv, readTimezones, type ColumnTarget } from "@/lib/csv";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n";
-import { importContacts, verifyPendingContacts, type ImportResult } from "../actions";
+import { importContacts, importLabel, verifyPendingContacts, type ImportResult } from "../actions";
 
 const LABELS: Record<ColumnTarget, MessageKey> = {
   email: "contacts.col.email",
@@ -30,6 +30,8 @@ export default function ImportPage() {
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<ReturnType<typeof mergeDuplicateContacts> | null>(null);
   const [unreadable, setUnreadable] = useState(0);
+  const [labelName, setLabelName] = useState("");
+  const [labelId, setLabelId] = useState<string | null>(null);
   const [verify, setVerify] = useState<{ checked: number; invalid: number; remaining: number } | null>(null);
   const fileVersion = useRef(0);
 
@@ -39,6 +41,8 @@ export default function ImportPage() {
     setError("");
     setPreview(null);
     setVerify(null);
+    setLabelId(null);
+    setLabelName(file ? file.name.replace(/\.[^.]+$/, "").slice(0, 60) : "");
     setHeaders([]);
     setRows([]);
     setMapping({});
@@ -69,9 +73,15 @@ export default function ImportPage() {
     const { rows: mapped, skipped } = preview;
     const total: ImportResult = { created: 0, updated: 0, skipped, invalid: 0 };
     try {
+      const label = labelName.trim() ? await importLabel(labelName) : {};
+      if (label.error) {
+        setError(label.error);
+        return;
+      }
+      setLabelId(label.id ?? null);
       // Send in slices so each request stays well under the body size limit.
       for (let i = 0; i < mapped.length; i += 2000) {
-        const part = await importContacts(mapped.slice(i, i + 2000));
+        const part = await importContacts(mapped.slice(i, i + 2000), label.id);
         total.created += part.created;
         total.updated += part.updated;
         total.skipped += part.skipped;
@@ -169,6 +179,11 @@ export default function ImportPage() {
               ))}
             </ul>
           )}
+          <Field label={t("ci.label")}>
+            <input value={labelName} maxLength={60} disabled={busy} onChange={(e) => setLabelName(e.target.value)}
+              className="h-9 w-full rounded-md border border-slate-300 px-3 text-sm" />
+          </Field>
+          <p className="-mt-2 text-xs text-slate-500">{t("ci.labelHint")}</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setPreview(null)} disabled={busy}>{t("ci.mapping")}</Button>
             <Button onClick={run} disabled={busy || !valid.length}>{busy ? t("ci.importing") : t("ci.import")}</Button>
@@ -181,7 +196,7 @@ export default function ImportPage() {
           <h2 ref={stageHeading} tabIndex={-1} className="font-semibold outline-none">{t("ci.summary")}</h2>
           <p className="text-sm text-slate-700">{t("ci.result", { created: result.created, updated: result.updated, skipped: result.skipped, invalid: result.invalid })}</p>
           <div className="flex flex-wrap items-center gap-3">
-            {result.created + result.updated > 0 && <Link href="/app/campaigns/guided" className={buttonClass()}>{t("ci.next")}</Link>}
+            {result.created + result.updated > 0 && <Link href={labelId ? `/app/campaigns/guided?audience=label:${labelId}` : "/app/campaigns/guided"} className={buttonClass()}>{t("ci.next")}</Link>}
             <Link href="/app/contacts" className="text-sm font-medium text-sky-700 underline">{t("nav.contacts")}</Link>
           </div>
         </Card>

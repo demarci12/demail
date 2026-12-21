@@ -14,12 +14,12 @@ import type { PickableTemplate } from "../template-picker";
 
 type Mailbox = { id: string; email: string; name: string | null; active: boolean };
 type Option = { id: string; name: string };
-type Props = { error: string | null; canManage: boolean; templates: CampaignTemplate[]; mailboxes: Mailbox[]; labels: Option[]; segments: Option[]; contactCount: number; ai: "ready" | "setup"; saved: PickableTemplate[] };
+type Props = { error: string | null; canManage: boolean; templates: CampaignTemplate[]; mailboxes: Mailbox[]; labels: Option[]; segments: Option[]; contactCount: number; initialAudience?: string | null; ai: "ready" | "setup"; saved: PickableTemplate[] };
 const STEPS = ["goal", "sender", "audience", "emails", "review"] as const;
 const ICONS = [FileText, Inbox, Users, MailPlus, Rocket];
 const textarea = "min-h-40 w-full rounded-md border border-slate-200 bg-white p-3 text-[13px] shadow-xs focus:border-sky-400 focus:ring-2 focus:ring-sky-100 focus:outline-none";
 
-export function GuidedWizard({ error, canManage, templates, mailboxes, labels, segments, contactCount, ai, saved }: Props) {
+export function GuidedWizard({ error, canManage, templates, mailboxes, labels, segments, contactCount, initialAudience, ai, saved }: Props) {
   const t = useT();
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState<"next" | "prev">("next");
@@ -27,7 +27,7 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
   const [template, setTemplate] = useState<CampaignTemplate["id"]>("meeting");
   const [name, setName] = useState("");
   const [senders, setSenders] = useState<string[]>(() => mailboxes.filter((m) => m.active).slice(0, 1).map((m) => m.id));
-  const [audience, setAudience] = useState(contactCount > 0 ? "all" : "");
+  const [audience, setAudience] = useState(initialAudience ?? (contactCount > 0 ? "all" : ""));
   const [emails, setEmails] = useState<TemplateEmail[]>(() => templates[0].emails);
   const focus = useRef<{ i: number; field: "subject" | "body"; el: HTMLInputElement | HTMLTextAreaElement } | null>(null);
   const submitting = useRef(false);

@@ -243,6 +243,8 @@ export const en = {
   "ci.noEmail": "(empty email)",
   "ci.moreRejected": "and {n} more",
   "ci.next": "Next: write a campaign for them",
+  "ci.label": "Label these contacts",
+  "ci.labelHint": "Lets you send a campaign to exactly this import. Leave it empty for no label.",
   "ci.result": "Created {created}, updated {updated}, skipped {skipped}, invalid {invalid}.",
   "ci.verified": "Checked {checked} addresses, {invalid} invalid. Invalid addresses are never enrolled in a campaign.",
   "ci.remaining": "{remaining} still to check.",

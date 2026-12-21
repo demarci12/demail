@@ -513,4 +513,5 @@ export const messagesHu: Record<string, string> = {
   "Every branch must point to a later step or end its path": "Minden feltételnek egy későbbi lépésre kell mutatnia, vagy le kell zárnia az útvonalát.",
   "Resolve pending sends before changing step order": "A lépések sorrendjének módosítása előtt rendezze a függőben lévő küldéseket.",
   "That move would send a condition backwards. Change its targets first": "Ezzel a feltétel visszafelé mutatna. Először módosítsa a céljait.",
+  "The contacts were imported but could not all be labelled": "A névjegyek importálása megtörtént, de nem mindegyik kapta meg a címkét.",
 };

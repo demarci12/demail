@@ -8,8 +8,8 @@ import { AiError } from "@/lib/ai/provider";
 import { resolveAi } from "@/lib/ai/run";
 import { GuidedWizard } from "./wizard";
 
-export default async function GuidedCampaign({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
+export default async function GuidedCampaign({ searchParams }: { searchParams: Promise<{ error?: string; audience?: string }> }) {
+  const { error, audience } = await searchParams;
   const { supabase, org, canWrite, canManage } = await getOrgContext();
   if (!canWrite) redirect("/app/campaigns");
   const [t, locale] = await Promise.all([getT(), getLocale()]);
@@ -38,6 +38,7 @@ export default async function GuidedCampaign({ searchParams }: { searchParams: P
         labels={labels.data ?? []}
         segments={segments.data ?? []}
         contactCount={contacts.count ?? 0}
+        initialAudience={audience?.startsWith("label:") && (labels.data ?? []).some((l) => `label:${l.id}` === audience) ? audience : null}
         ai={ai}
         saved={(saved.data ?? []).map((x) => ({ id: x.id, name: x.name, subject: x.subject, body: x.body_plain }))}
       />

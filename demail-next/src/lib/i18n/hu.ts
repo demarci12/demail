@@ -244,6 +244,8 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "ci.noEmail": "(üres e-mail)",
   "ci.moreRejected": "és még {n}",
   "ci.next": "Következő lépés: kampány írása nekik",
+  "ci.label": "Címke ezekhez a névjegyekhez",
+  "ci.labelHint": "Így pontosan ennek az importnak küldhet kampányt. Hagyja üresen, ha nem kér címkét.",
   "ci.result": "Létrehozva: {created}, frissítve: {updated}, kihagyva: {skipped}, érvénytelen: {invalid}.",
   "ci.verified": "Ellenőrzött címek: {checked}, ebből érvénytelen: {invalid}. Érvénytelen címet nem iratunk be kampányba.",
   "ci.remaining": "Még {remaining} cím vár ellenőrzésre.",

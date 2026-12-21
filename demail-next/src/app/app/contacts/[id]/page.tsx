@@ -6,16 +6,20 @@ import { Alert, Card, PageFrame, SectionLabel } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { ContactFields } from "../fields";
 import { createLabel, deleteContact, setContactLabel, updateContact, verifyContacts } from "../actions";
+import { ResearchCard } from "./research-card";
 import { VerifyBadge } from "../verify-badge";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { money } from "@/lib/crm";
+
+// Research started here keeps running after the answer is sent.
+export const maxDuration = 60;
 
 export default async function ContactPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; saved?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; rs_error?: string; rs_msg?: string }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -80,6 +84,7 @@ export default async function ContactPage({
         </form>
       </Card>
       {!contact.subscribed && <Alert tone="info">{t("cd.unsub")}</Alert>}
+      <ResearchCard id={id} custom={contact.custom_fields} error={sp.rs_error} message={sp.rs_msg} />
       {(canWrite || (deals ?? []).length > 0) && (
         <Card className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">

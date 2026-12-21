@@ -3,6 +3,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getOrgContext } from "@/lib/org";
+import { getT } from "@/lib/i18n/server";
+import { queueResearch } from "@/lib/research/queue";
 import { consensusVerify, enrichContacts } from "@/lib/enrichment/run";
 
 const uuid = z.string().uuid();
@@ -19,7 +21,8 @@ function done(returnTo: string, key: "error" | "msg", message: string): never {
 
 // Bulk actions on the rows ticked in the contacts list. Every statement is scoped to the caller's organization.
 export async function bulkContacts(formData: FormData) {
-  const { supabase, org, canManage } = await getOrgContext();
+  const ctx = await getOrgContext();
+  const { supabase, org, canManage } = ctx;
   const returnTo = String(formData.get("return") ?? "/app/contacts");
   const ids = [...new Set(formData.getAll("id").map(String))];
   if (ids.length === 0) done(returnTo, "error", "Tick at least one contact.");
@@ -58,6 +61,11 @@ export async function bulkContacts(formData: FormData) {
     const out = op === "consensus" ? await consensusVerify(org.id, ids) : await enrichContacts(org.id, ids, [op === "enrich_phone" ? "phone" : "email"]);
     revalidatePath("/app/contacts");
     done(returnTo, out.ok ? "msg" : "error", out.message);
+  }
+
+  if (op === "research") {
+    const out = await queueResearch(ctx, ids, false);
+    done(returnTo, out.ok ? "msg" : "error", (await getT())(out.key, out.vars));
   }
 
   if (op === "delete") {

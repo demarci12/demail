@@ -13,6 +13,7 @@ export const HEARTBEAT_JOBS = [
   { job: "automations", label: "Automations", everySeconds: 60 },
   { job: "migrate", label: "Move from another tool", everySeconds: 60 },
   { job: "slack", label: "Slack notifications", everySeconds: 60 },
+  { job: "research", label: "Contact research", everySeconds: 60 },
 ] as const;
 
 export type JobState = "never" | "ok" | "late" | "failing";

@@ -398,6 +398,7 @@ export const en = {
   "sh.hint.proxy": "Optional. TRUSTED_PROXY_HOPS tells forms and tracking which proxy header to trust.",
   "cp.blanks": "Blanks to fill",
   "dc.noRate": "Not yet",
+  "auto.example": "For example: when a form is submitted, add the contact to a campaign. Or when a reply is received, tell your team.",
   "cd.back": "Back to contacts",
   "cd.saved": "Saved.",
   "cd.verifyAgain": "Verify again",

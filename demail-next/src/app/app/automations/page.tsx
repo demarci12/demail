@@ -72,6 +72,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
           <li className="px-4 py-12 text-center sm:px-6 lg:px-8">
             <Zap aria-hidden="true" className="mx-auto mb-2 size-6 text-slate-300" />
             <p className="text-[13px] text-slate-500">{t("auto.empty")}</p>
+            <p className="mt-1 text-[13px] text-slate-500">{t("auto.example")}</p>
           </li>
         )}
       </ul>

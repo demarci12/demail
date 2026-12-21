@@ -7,14 +7,21 @@ import { KeepForm } from "@/components/ui/keep-form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { composeMessage } from "../actions";
+import { deafMailboxes } from "@/lib/mail/reply-transport";
 import { getT } from "@/lib/i18n/server";
 export default async function ComposePage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
   const t = await getT();
   const { supabase, org, canWrite } = await getOrgContext();
   if (!canWrite) redirect("/app/unibox");
-  const { data } = await supabase.from("mailboxes").select("id, email").eq("organization_id", org.id).eq("status", "active").in("provider", ["google", "microsoft"]).order("email");
-  const boxes = data ?? [];
+  const [{ data }, { data: servers }] = await Promise.all([
+    supabase.from("mailboxes").select("id, email, provider, status, reply_to, last_synced_at").eq("organization_id", org.id).order("email"),
+    supabase.from("mailbox_servers").select("mailbox_id, smtp_host, imap_host").eq("organization_id", org.id),
+  ]);
+  const boxes = (data ?? []).filter((m) => m.status === "active" && m.provider !== "resend");
+  const serverOf = new Map((servers ?? []).map((s) => [s.mailbox_id, s]));
+  const deaf = deafMailboxes((data ?? []).map((m) => ({ ...m, mailbox_servers: serverOf.get(m.id) ?? null })));
+  const unheard = boxes.filter((m) => deaf.has(m.id)).map((m) => m.email);
   return (
     <PageFrame label={t("ub.compose")} back={{ href: "/app/unibox", text: t("nav.unibox") }} className="max-w-3xl">
       <Link href="/app/unibox" className="text-sm text-slate-500 underline">
@@ -35,6 +42,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
                 ))}
               </Select>
             </Field>
+            {unheard.length > 0 && <p className="text-[12px] text-amber-700 break-words">{t("ub.unheard", { emails: unheard.join(", ") })}</p>}
             <Field label={t("ub.to")}>
               <Input name="to" type="email" required maxLength={320} />
             </Field>

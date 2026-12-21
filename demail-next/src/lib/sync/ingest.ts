@@ -39,7 +39,7 @@ export async function ingest(admin: Admin, mailbox: Pick<Mailbox, "id" | "email"
     if (error) throw new SyncError("Could not check for a duplicate message");
     if (dupe) return null;
   }
-  const providerThreadId = m.providerThreadId ?? m.providerMessageId;
+  const providerThreadId = match.providerThreadId ?? m.providerThreadId ?? m.providerMessageId;
   const sentAt = m.sentAt.toISOString();
   const lastAt = match.thread && match.thread.last_message_at > sentAt ? match.thread.last_message_at : sentAt;
   const { data: thread, error: threadError } = await admin

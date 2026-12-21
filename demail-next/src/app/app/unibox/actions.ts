@@ -120,7 +120,7 @@ export async function composeMessage(formData: FormData) {
   });
   if (!parsed.success) return fail(path, "Check the mailbox, recipient, subject and message.");
   const { data: mailbox } = await supabase.from("mailboxes").select("*").eq("id", parsed.data.mailbox).eq("organization_id", org.id).maybeSingle();
-  if (!mailbox || mailbox.status !== "active" || mailbox.provider === "resend") return fail(path, "Choose an active Google or Microsoft mailbox.");
+  if (!mailbox || mailbox.status !== "active" || mailbox.provider === "resend") return fail(path, "Choose an active mailbox.");
   const admin = createAdminClient();
   const outcome = await sendManual(admin, mailbox, { to: parsed.data.to, subject: parsed.data.subject, text: parsed.data.body });
   if (!outcome.ok) return fail(path, outcome.message);
@@ -177,9 +177,13 @@ export async function markThreadRead(threadId: string) {
 export async function syncNow() {
   const { supabase, org, canWrite } = await getOrgContext();
   if (!canWrite) return fail("/app/unibox", "This action requires workspace write access.");
-  const { data: boxes } = await supabase.from("mailboxes").select("id, last_synced_at").eq("organization_id", org.id).eq("status", "active").in("provider", ["google", "microsoft"]);
-  const list = boxes ?? [];
-  if (list.length === 0) return fail("/app/unibox", "Connect a Google or Microsoft mailbox first.");
+  const [{ data: boxes }, { data: servers }] = await Promise.all([
+    supabase.from("mailboxes").select("id, provider, last_synced_at").eq("organization_id", org.id).eq("status", "active").in("provider", ["google", "microsoft", "smtp"]),
+    supabase.from("mailbox_servers").select("mailbox_id").eq("organization_id", org.id).not("imap_host", "is", null),
+  ]);
+  const withInbox = new Set((servers ?? []).map((s) => s.mailbox_id));
+  const list = (boxes ?? []).filter((b) => b.provider !== "smtp" || withInbox.has(b.id));
+  if (list.length === 0) return fail("/app/unibox", "Connect a mailbox that can receive email first.");
   const oldest = Math.min(...list.map((b) => (b.last_synced_at ? new Date(b.last_synced_at).getTime() : 0)));
   if (Date.now() - oldest < SYNC_MIN_AGE_MS) return fail("/app/unibox", "Synced a moment ago. Try again in 30 seconds.");
   const admin = createAdminClient();

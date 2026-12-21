@@ -10,6 +10,7 @@ import { Alert } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { createGuidedCampaign, writeGuidedSequence } from "../actions";
+import { placeholders } from "@/lib/copy-check";
 import type { PickableTemplate } from "../template-picker";
 
 type Mailbox = { id: string; email: string; name: string | null; active: boolean };
@@ -67,7 +68,8 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
     if (i === 3) {
       const bad = emails.findIndex((e) => !e.subject.trim() || !e.body.trim());
       if (bad >= 0) return t("gd.need.email", { n: bad + 1 });
-      if (emails.some((e) => /\[[^\]\n]{2,40}\]/.test(e.subject + e.body))) return t("gd.need.placeholders");
+      const blanks = placeholders(...emails.flatMap((e) => [e.subject, e.body]));
+      if (blanks.length) return t("gd.need.placeholders", { found: blanks.slice(0, 3).join(", ") });
     }
     return null;
   }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { detect } from "@/lib/advisor/rules";
-import { brokenCodes, copyIssues } from "@/lib/copy-check";
+import { brokenCodes, copyIssues, placeholders } from "@/lib/copy-check";
 import { campaignTemplates } from "@/lib/campaign-templates";
 import { translator } from "@/lib/i18n";
 import { templatePresets } from "@/lib/template-presets";
@@ -12,6 +12,11 @@ describe("email text checks", () => {
     expect(brokenCodes("Hi {{first_name|there}}", "About {{ company }} and {{opening_line|}}", null)).toEqual([]);
     expect(brokenCodes("Hi {{First Name}}", "{first_name}, {Hi|Hello} {{company")).toEqual(["{{First Name}}", "{first_name}", "{Hi|Hello}", "{{company"]);
     expect(brokenCodes("Hi first_name}}")).toEqual(["}}"]);
+  });
+  test("finds blanks left to fill in, and leaves ordinary text alone", () => {
+    expect(placeholders("Quick question", "I work with teams like yours on xxx. Is XXXX on your list? TODO")).toEqual(["xxx", "XXXX", "TODO"]);
+    expect(placeholders("Hi", "We help with [what you do]. Thanks, <your name>")).toEqual(["[what you do]", "<your name>"]);
+    expect(placeholders("Hi {{first_name|there}}", "See [1] and [our guide](https://a.example). Sizes XL, XXL. Mail <a@b.example>. Exxxtra.")).toEqual([]);
   });
   test("needs two bulk phrases, at the start of a word, in either language", () => {
     expect(kinds("Hello", "I will contact now and then. It is guaranteed.")).toEqual([]);
@@ -45,7 +50,9 @@ test("a found code is shown as typed", () => {
 
 test("the templates Demail offers pass its own checks", () => {
   for (const locale of ["en", "hu"] as const) {
-    for (const p of templatePresets(locale)) expect(copyIssues({ subject: p.subject, body: p.body, first: true }), p.id).toEqual([]);
-    for (const c of campaignTemplates(locale)) for (const [i, e] of c.emails.entries()) expect(copyIssues({ subject: e.subject, body: e.body, first: i === 0 }), c.id).toEqual([]);
+    // Templates leave [blanks] on purpose; the builder refuses to go on until they are filled.
+    const real = (x: { kind: string }) => x.kind !== "placeholder";
+    for (const p of templatePresets(locale)) expect(copyIssues({ subject: p.subject, body: p.body, first: true }).filter(real), p.id).toEqual([]);
+    for (const c of campaignTemplates(locale)) for (const [i, e] of c.emails.entries()) expect(copyIssues({ subject: e.subject, body: e.body, first: i === 0 }).filter(real), c.id).toEqual([]);
   }
 });

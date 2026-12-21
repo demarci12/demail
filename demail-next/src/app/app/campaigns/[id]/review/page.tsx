@@ -162,7 +162,7 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
                       <ul className="flex flex-col gap-1 text-sm break-words">
                         {c.issues.map((x) => (
                           <Issue key={x.kind}>
-                            {x.kind === "code" ? t("cc.code", { found: x.found, example: "{{first_name|there}}" }) : x.kind === "phrases" ? t("cc.phrases", { found: x.found }) : x.kind === "links" ? t("cc.links", { n: x.n }) : t("cc.shouting")}
+                            {x.kind === "code" ? t("cc.code", { found: x.found, example: "{{first_name|there}}" }) : x.kind === "placeholder" ? t("cc.placeholder", { found: x.found }) : x.kind === "phrases" ? t("cc.phrases", { found: x.found }) : x.kind === "links" ? t("cc.links", { n: x.n }) : t("cc.shouting")}
                           </Issue>
                         ))}
                       </ul>

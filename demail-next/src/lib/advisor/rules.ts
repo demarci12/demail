@@ -1,5 +1,5 @@
 import type { Database } from "@/lib/database.types";
-import { brokenCodes } from "@/lib/copy-check";
+import { brokenCodes, placeholders } from "@/lib/copy-check";
 import { FREE_PROVIDERS } from "@/lib/verify/lists";
 import { canWarm, warmupSetup } from "@/lib/warmup/status";
 
@@ -188,7 +188,7 @@ export function detect(s: Snapshot, now: Date): Finding[] {
     }
   }
   for (const c of s.campaigns) {
-    const codes = [...new Set(s.emails.filter((e) => e.campaign_id === c.campaign_id).flatMap((e) => brokenCodes(e.subject, e.body_plain)))];
+    const codes = [...new Set(s.emails.filter((e) => e.campaign_id === c.campaign_id).flatMap((e) => [...brokenCodes(e.subject, e.body_plain), ...placeholders(e.subject, e.body_plain)]))];
     if (codes.length > 0) {
       out.push({
         rule: "broken_code", severity: "high", subject: c.campaign_id, name: c.name, vars: { codes: codes.slice(0, 3).join(", "), waiting: c.waiting },

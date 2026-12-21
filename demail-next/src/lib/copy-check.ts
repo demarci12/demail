@@ -11,8 +11,18 @@ const PATTERNS = PHRASES.map((phrase) => ({ phrase, re: new RegExp(`(?:^|[^\\p{L
 // Only complete {{field}} and {{field|fallback}} codes are filled in; every other brace reaches the recipient as typed.
 const LEFTOVER = /\{\{[^{}\n]{0,60}\}{0,2}|\{[^{}\n]{1,60}\}|\}\}/g;
 
+// Blanks a template or a writer leaves to fill in later: xxx, TODO, [what you do], <your name>.
+const BLANKS = /(?<![\p{L}\p{N}])(?:x{3,}|todo|tbd|fixme|lorem ipsum)(?![\p{L}\p{N}])|\[[^\]\n]*\p{L}[^\]\n]{0,40}\](?!\()|<\p{L}+(?: \p{L}+)+>/giu;
+
+// Unfilled blanks that would be sent as typed, in first-seen order.
+export function placeholders(...texts: (string | null | undefined)[]): string[] {
+  const found = texts.flatMap((text) => (text ?? "").replace(/\{\{[^{}]*\}\}/g, " ").match(BLANKS) ?? []);
+  return [...new Set(found.map((x) => x.trim()))];
+}
+
 export type CopyIssue =
   | { kind: "code"; found: string }
+  | { kind: "placeholder"; found: string }
   | { kind: "phrases"; found: string }
   | { kind: "links"; n: number }
   | { kind: "shouting" };
@@ -37,6 +47,8 @@ export function copyIssues(email: { subject: string | null; body: string | null;
   const issues: CopyIssue[] = [];
   const codes = brokenCodes(email.subject, email.body);
   if (codes.length > 0) issues.push({ kind: "code", found: codes.slice(0, 3).join(", ") });
+  const blanks = placeholders(email.subject, email.body);
+  if (blanks.length > 0) issues.push({ kind: "placeholder", found: blanks.slice(0, 3).join(", ") });
   const subject = filled(email.subject ?? "");
   const body = filled(email.body ?? "");
   const letters = subject.match(/\p{L}/gu)?.length ?? 0;

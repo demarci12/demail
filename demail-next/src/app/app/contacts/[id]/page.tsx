@@ -10,6 +10,8 @@ import { ResearchCard } from "./research-card";
 import { VerifyBadge } from "../verify-badge";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { money } from "@/lib/crm";
+import { LocalTime } from "@/components/ui/local-time";
+import { enrollmentProgress, type ProgressStep } from "@/lib/enrollment-progress";
 
 // Research started here keeps running after the answer is sent.
 export const maxDuration = 60;
@@ -28,7 +30,7 @@ export default async function ContactPage({
   const locale = await getLocale();
   const { data: contact } = await supabase.from("contacts").select("*").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!contact) notFound();
-  const [{ data: labels }, { data: links }, { data: sentMessages }, { data: events }, { data: threadRows }, { data: crmLink }, { data: crmConn }, { data: visitorRows }, { data: deals }] = await Promise.all([
+  const [{ data: labels }, { data: links }, { data: sentMessages }, { data: events }, { data: threadRows }, { data: crmLink }, { data: crmConn }, { data: visitorRows }, { data: deals }, { data: enrolled }] = await Promise.all([
     supabase.from("labels").select("id, name").eq("organization_id", org.id).order("name"),
     supabase.from("contact_labels").select("label_id").eq("contact_id", id).eq("organization_id", org.id),
     supabase.from("messages").select("id, subject, sent_at").eq("contact_id", id).eq("organization_id", org.id).eq("status", "sent").order("sent_at", { ascending: false }).limit(50),
@@ -38,7 +40,27 @@ export default async function ContactPage({
     supabase.from("crm_connections").select("portal_id").eq("organization_id", org.id).eq("provider", "hubspot").maybeSingle(),
     supabase.from("site_visitors").select("id").eq("contact_id", id).eq("organization_id", org.id).limit(100),
     supabase.from("deals").select("id, name, status, value, currency").eq("contact_id", id).eq("organization_id", org.id).order("created_at", { ascending: false }).limit(20),
+    supabase.from("campaign_contacts").select("id, campaign_id, status, current_step, next_send_at, stopped_reason")
+      .eq("contact_id", id).eq("organization_id", org.id).order("created_at", { ascending: false }).limit(20),
   ]);
+  const campaignIds = [...new Set((enrolled ?? []).map((e) => e.campaign_id))];
+  const [{ data: stepRows }, { data: campaignRows }] = campaignIds.length
+    ? await Promise.all([
+        supabase.from("campaign_steps").select("campaign_id, position, type").eq("organization_id", org.id).in("campaign_id", campaignIds),
+        supabase.from("campaigns").select("id, name, status").eq("organization_id", org.id).in("id", campaignIds),
+      ])
+    : [{ data: [] as (ProgressStep & { campaign_id: string })[] }, { data: [] as { id: string; name: string; status: string }[] }];
+  const journeys = (enrolled ?? []).map((e) => {
+    const campaign = (campaignRows ?? []).find((c) => c.id === e.campaign_id);
+    const p = enrollmentProgress(e, campaign?.status ?? "draft", (stepRows ?? []).filter((s) => s.campaign_id === e.campaign_id));
+    const text =
+      p.kind === "next" ? t("cd.j.next", { n: p.email, total: p.emails }) :
+      p.kind === "done" ? t("cd.j.done", { total: p.emails }) :
+      p.kind === "failed" ? t("cd.j.failed") :
+      t(p.reason ? `cd.j.${p.reason}` : "cd.j.stopped");
+    const when = p.kind !== "next" ? null : p.held ? t(p.held === "draft" ? "cd.j.draft" : "cd.j.paused") : p.at ? null : t("cd.j.soon");
+    return { id: e.id, campaignId: e.campaign_id, name: campaign?.name ?? "", text, at: p.kind === "next" && !p.held ? p.at : null, when };
+  });
   const threadIds = (threadRows ?? []).map((t) => t.id);
   const { data: inbound } = threadIds.length
     ? await supabase.from("thread_messages").select("id, kind, subject, sent_at").in("thread_id", threadIds).eq("organization_id", org.id).eq("direction", "in").order("sent_at", { ascending: false }).limit(50)
@@ -154,6 +176,23 @@ export default async function ContactPage({
           </Button>
         </form>
       </Card>
+      {journeys.length > 0 && (
+        <Card>
+          <h2 className="mb-2 font-medium">{t("cd.j.title")}</h2>
+          <ul className="flex flex-col gap-2 text-sm">
+            {journeys.map((j) => (
+              <li key={j.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <Link href={`/app/campaigns/${j.campaignId}`} className="min-w-0 truncate font-medium text-sky-700 hover:underline">{cleanText(j.name, 120)}</Link>
+                <span className="text-slate-600">
+                  {j.text}
+                  {j.at && <>{" "}{t("cd.j.at")} <LocalTime iso={j.at} locale={locale} /></>}
+                  {j.when && <>{" "}{j.when}</>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <Card>
         <h2 className="mb-2 font-medium">{t("cd.activity")}</h2>
         {activity.length === 0 ? (
@@ -164,7 +203,7 @@ export default async function ContactPage({
               <li key={a.key} className="flex justify-between gap-3">
                 <span className="truncate">{a.text}</span>
                 <time dateTime={a.at} className="shrink-0 text-xs text-slate-500">
-                  {new Date(a.at).toISOString().replace("T", " ").slice(0, 16)} UTC
+                  <LocalTime iso={a.at} locale={locale} />
                 </time>
               </li>
             ))}

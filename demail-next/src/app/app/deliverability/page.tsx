@@ -300,7 +300,7 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
           <Card className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <span className="font-medium">{d.domain}</span>
-              <span className="text-xs text-slate-500">{d.provider_hint}</span>
+              <span className="text-xs text-slate-500">{d.provider_hint === "google" ? "Google Workspace" : d.provider_hint === "microsoft" ? "Microsoft 365" : d.provider_hint === "resend" ? "Resend" : t("in.other")}</span>
               <span className="flex items-center gap-1 text-xs">
                 SPF <Badge label={tLabel(t, "ds", d.spf_status)} style={STATUS_STYLE[d.spf_status]} />
               </span>
@@ -329,11 +329,15 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
             {d.dkim_status === "unknown" && (
               <p className="text-xs text-slate-500">{t("dl.dkimUnknown")}</p>
             )}
-            <div className="grid gap-3 md:grid-cols-3">
-              <RecordBlock title="SPF (TXT)" host={rec.spf.host} value={rec.spf.value} note={t(rec.spf.note)} />
-              <RecordBlock title="DKIM" host={rec.dkim.host} value={null} note={t(rec.dkim.note)} />
-              <RecordBlock title="DMARC (TXT)" host={rec.dmarc.host} value={rec.dmarc.value} note={t("dl.dmarcNote")} />
-            </div>
+            {/* Once every record passes, the setup instructions stay one click away instead of filling the card. */}
+            <details open={!(d.spf_status === "pass" && d.dkim_status === "pass" && d.dmarc_status === "pass")}>
+              <summary className="cursor-pointer text-[13px] text-slate-600">{t("dl.records")}</summary>
+              <div className="mt-3 grid gap-3 md:grid-cols-3">
+                <RecordBlock title="SPF (TXT)" host={rec.spf.host} value={rec.spf.value} note={t(rec.spf.note)} />
+                <RecordBlock title="DKIM" host={rec.dkim.host} value={null} note={t(rec.dkim.note)} />
+                <RecordBlock title="DMARC (TXT)" host={rec.dmarc.host} value={rec.dmarc.value} note={t("dl.dmarcNote")} />
+              </div>
+            </details>
           </Card>
           </div>
         );

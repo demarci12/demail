@@ -399,6 +399,7 @@ export const en = {
   "cp.blanks": "Blanks to fill",
   "dc.noRate": "Not yet",
   "auto.example": "For example: when a form is submitted, add the contact to a campaign. Or when a reply is received, tell your team.",
+  "dl.records": "DNS records to add",
   "cd.back": "Back to contacts",
   "cd.saved": "Saved.",
   "cd.verifyAgain": "Verify again",

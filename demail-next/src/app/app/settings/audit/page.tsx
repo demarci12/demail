@@ -13,6 +13,7 @@ const ACTIONS = [
   "ai_key.set", "ai_key.removed", "domain.added", "domain.checked", "domain.removed", "placement_test.started", "portal_domain.added",
   "portal_domain.removed", "crm.connected", "crm.disconnected", "security.settings_changed", "workspace.exported",
   "migration.connected", "migration.started", "migration.canceled",
+  "slack.connected", "slack.changed", "slack.disconnected",
 ];
 
 // The cursor is the created_at and id of the last row shown; an invalid one is ignored and starts from the newest.

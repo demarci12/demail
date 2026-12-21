@@ -6,6 +6,7 @@ import { runAutomations } from "@/lib/automations/engine";
 import { runFormsTick } from "@/lib/forms/run";
 import { runMigrateTick } from "@/lib/migrate/run";
 import { runSendTick } from "@/lib/send/run";
+import { runSlackTick } from "@/lib/slack/run";
 import { runSyncTick } from "@/lib/sync/run";
 import { runWarmupTick } from "@/lib/warmup/run";
 import { runWebhooks } from "@/lib/webhooks/run";
@@ -22,6 +23,7 @@ const LANES = {
   webhooks: runWebhooks,
   automations: runAutomations,
   migrate: runMigrateTick,
+  slack: runSlackTick,
 } as const;
 async function handle(request: Request) {
   if (!cronAuthorized(request)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });

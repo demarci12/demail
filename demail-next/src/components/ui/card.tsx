@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { Message } from "./message";
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return <div className={`rounded-lg border border-slate-200 bg-white p-5 ${className}`}>{children}</div>;
 }
@@ -18,7 +19,7 @@ export function SectionLabel({ children, className = "" }: { children: ReactNode
 }
 export function Alert({ children, tone = "error" }: { children: ReactNode; tone?: "error" | "info" }) {
   const cls = tone === "error" ? "border-red-200 bg-red-50 text-red-800" : "border-sky-200 bg-sky-50 text-sky-800";
-  return <p className={`rounded-md border px-3 py-2 text-[13px] ${cls}`}>{children}</p>;
+  return <p className={`rounded-md border px-3 py-2 text-[13px] ${cls}`}>{typeof children === "string" ? <Message text={children} /> : children}</p>;
 }
 // An empty list: what it holds, why nothing is there and the one next step.
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {

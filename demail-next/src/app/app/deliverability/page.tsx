@@ -7,6 +7,7 @@ import { localDayStart } from "@/lib/send/schedule";
 import { dailyTarget, placementFreezeUntil, type Band } from "@/lib/warmup/plan";
 import { readPlacementSignals } from "@/lib/warmup/placement-signals";
 import { readActiveCampaignMailboxes } from "@/lib/warmup/campaign-mailboxes";
+import { Message } from "@/components/ui/message";
 import { getT } from "@/lib/i18n/server";
 import { tLabel } from "@/lib/i18n";
 import { PlacementCard } from "./placement-card";
@@ -107,7 +108,7 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
         {t("dl.intro")}
       </p>
       {error && <Alert>{error}</Alert>}
-      {message && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
+      {message && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800"><Message text={message} /></p>}
       <Card className="p-0">
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 text-left text-xs text-slate-500">

@@ -368,7 +368,7 @@ export const en = {
   "mb.paceMore": "Sending pace: 50 emails a day, at least 10 minutes apart. Change",
   "lf.hint.geoapify": "OpenStreetMap business data served by Geoapify: usually quicker and steadier. Only for the listed business types.",
   "lf.hint.osm": "Free public OpenStreetMap servers. Works for any business type, but can be slow when they are busy.",
-  "lf.hint.google": "Usually finds the most businesses. Each search is charged to the Google key saved under Daily limits.",
+  "lf.hint.google": "Usually finds the most businesses. Each search is charged to the Google key saved under Daily limits and Google Places.",
   "cd.back": "Back to contacts",
   "cd.saved": "Saved.",
   "cd.verifyAgain": "Verify again",

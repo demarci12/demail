@@ -369,7 +369,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "mb.paceMore": "Küldési tempó: napi 50 levél, legalább 10 perc különbséggel. Módosítás",
   "lf.hint.geoapify": "Geoapify által szolgáltatott OpenStreetMap üzleti adatok: általában gyorsabb és megbízhatóbb. Csak a felsorolt üzlettípusokhoz.",
   "lf.hint.osm": "Ingyenes, nyilvános OpenStreetMap szerverek. Bármilyen üzlettípushoz működik, de terhelt időszakban lassú lehet.",
-  "lf.hint.google": "Általában ez talál a legtöbb vállalkozást. Minden keresés a Napi korlátok alatt mentett Google kulcsot terheli.",
+  "lf.hint.google": "Általában ez találja meg a legtöbb vállalkozást. Minden keresés a Napi korlátok és Google Places részben mentett Google kulcsot terheli.",
   "cd.back": "Vissza a névjegyekhez",
   "cd.saved": "Mentve.",
   "cd.verifyAgain": "Ellenőrzés újra",

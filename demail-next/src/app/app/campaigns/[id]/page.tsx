@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
 import { ArrowLeft, Clock, GitBranch, Inbox, Mail, Pause, Rocket, Share2 } from "lucide-react";
 import { Alert, SectionLabel } from "@/components/ui/card";
+import { KeepForm } from "@/components/ui/keep-form";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { SAMPLE_CONTACT, contactData, renderEmailPreview, type MergeData } from "@/lib/merge";
@@ -495,12 +496,12 @@ export default async function CampaignPage({
                     );
                   })()
                 ) : (
-                  <form action={updateStep.bind(null, id, s.id, s.type)} className="flex flex-col gap-3">
+                  <KeepForm keep={`step:${s.id}`} action={updateStep.bind(null, id, s.id, s.type)} className="flex flex-col gap-3">
                     {s.type === "email" ? <EmailFields subject={s.subject} body={s.body_plain} name={s.name} /> : <WaitFields seconds={s.wait_seconds} />}
                     <Button type="submit" variant="secondary" disabled={locked}>
                       {t("cm.saveStep")}
                     </Button>
-                  </form>
+                  </KeepForm>
                 )}
                 {s.type === "email" && <Preview subject={s.subject ?? ""} body={s.body_plain ?? ""} html={s.body_html} data={sampleData} to={previewTo} />}
                 {stepVariants
@@ -516,12 +517,12 @@ export default async function CampaignPage({
                         </form>
                       </div>
                       {followUp && <p className="mb-2 text-xs text-slate-500">{threadHint}</p>}
-                      <form action={updateVariant.bind(null, id, v.id)} className="flex flex-col gap-3">
+                      <KeepForm keep={`variant:${v.id}`} action={updateVariant.bind(null, id, v.id)} className="flex flex-col gap-3">
                         <EmailFields subject={v.subject} body={v.body_plain} withName={false} />
                         <Button type="submit" variant="secondary" disabled={locked}>
                           {t("cm.saveVariant")}
                         </Button>
-                      </form>
+                      </KeepForm>
                       <Preview subject={v.subject} body={v.body_plain} data={sampleData} to={previewTo} />
                     </div>
                   ))}
@@ -533,7 +534,7 @@ export default async function CampaignPage({
                     </p>
                   ))}
                 {s.type === "email" && (
-                  <form action={sendTestStep.bind(null, id, s.id)} className="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-200 pt-3">
+                  <KeepForm keep={`test:${s.id}`} action={sendTestStep.bind(null, id, s.id)} className="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-200 pt-3">
                     {stepVariants.some((v) => v.active) && (
                       <Field label={t("cm.variantWord")}>
                         <Select name="variant" defaultValue="a">
@@ -562,13 +563,13 @@ export default async function CampaignPage({
                     <Button type="submit" variant="secondary">
                       {t("cm.sendTest", { email: user.email ?? t("cm.you") })}
                     </Button>
-                  </form>
+                  </KeepForm>
                 )}
                 {s.type === "email" && stepVariants.some((v) => v.active) && (
                   <PromotionPanel campaignId={id} step={s} state={promotion.get(s.id) ?? null} decided={parsePromotion(s.promotion_decision)} />
                 )}
                 {s.type === "email" && (
-                  <form action={addVariant.bind(null, id, s.id)} className="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-3">
+                  <KeepForm key={`v${stepVariants.length}`} keep={`add-variant:${s.id}`} action={addVariant.bind(null, id, s.id)} className="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-3">
                     <h3 className="text-[13px] font-medium text-slate-900">{t("cm.addVariant")}</h3>
                     <p className="text-xs text-slate-500">{t("cm.variantHint")}</p>
                     {followUp && <p className="text-xs text-slate-500">{threadHint}</p>}
@@ -576,7 +577,7 @@ export default async function CampaignPage({
                     <Button type="submit" variant="secondary" disabled={locked}>
                       {t("cm.addVariant")}
                     </Button>
-                  </form>
+                  </KeepForm>
                 )}
               </div>
             );
@@ -584,21 +585,21 @@ export default async function CampaignPage({
           {(steps ?? []).length === 0 && <p className="text-sm text-slate-500">{t("cm.nosteps")}</p>}
         </div>
         <div className="mt-4 grid grid-cols-1 gap-4 border-t border-slate-200 pt-4 md:grid-cols-2">
-          <form action={addStep.bind(null, id, "email")} className="flex flex-col gap-3">
+          <KeepForm key={`e${(steps ?? []).length}`} keep={`add-email:${id}`} action={addStep.bind(null, id, "email")} className="flex flex-col gap-3">
             <h3 className="text-[13px] font-medium text-slate-900">{t("cm.addEmailStep")}</h3>
             <TemplatePicker templates={templates} />
             <EmailFields />
             <Button type="submit" disabled={locked}>
               {t("cm.addEmail")}
             </Button>
-          </form>
-          <form action={addStep.bind(null, id, "wait")} className="flex flex-col gap-3">
+          </KeepForm>
+          <KeepForm key={`w${(steps ?? []).length}`} keep={`add-wait:${id}`} action={addStep.bind(null, id, "wait")} className="flex flex-col gap-3">
             <h3 className="text-[13px] font-medium text-slate-900">{t("cm.addWaitStep")}</h3>
             <WaitFields seconds={null} />
             <Button type="submit" disabled={locked}>
               {t("cm.addWait")}
             </Button>
-          </form>
+          </KeepForm>
         </div>
         <div className="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-4">
           <form action={addBranch.bind(null, id, "condition")} className="flex flex-col gap-3">
@@ -638,7 +639,7 @@ export default async function CampaignPage({
             </p>
           ) : (
             !locked && (
-              <form action={draftStepWithAi.bind(null, id)} className="flex flex-col gap-3">
+              <KeepForm keep={`ai:${id}`} action={draftStepWithAi.bind(null, id)} className="flex flex-col gap-3">
                 <Field label={t("cm.brief")}>
                   <textarea
                     name="brief"
@@ -669,7 +670,7 @@ export default async function CampaignPage({
                   </Button>
                 </div>
                 <p className="text-xs text-slate-500">{t("cm.draftHint")}</p>
-              </form>
+              </KeepForm>
             )
           )}
           {(aiDrafts ?? []).map((d) => (
@@ -682,12 +683,12 @@ export default async function CampaignPage({
                   </Button>
                 </form>
               </div>
-              <form action={applyAiDraftAsStep.bind(null, id, d.id)} className="flex flex-col gap-3">
+              <KeepForm keep={`draft:${d.id}`} action={applyAiDraftAsStep.bind(null, id, d.id)} className="flex flex-col gap-3">
                 <EmailFields subject={d.subject} body={d.body} />
                 <Button type="submit" disabled={locked}>
                   {t("cm.addAsStep")}
                 </Button>
-              </form>
+              </KeepForm>
               <Preview subject={d.subject ?? ""} body={d.body} data={sampleData} to={sample?.email ?? t("cm.sampleContact")} />
             </div>
           ))}
@@ -736,7 +737,7 @@ export default async function CampaignPage({
       <RulesCard campaignId={id} rules={ruleRows ?? []} targets={ruleTargets} moveCounts={moveCounts} aiOn={aiSettings?.enabled === true} />
       <section className={SECTION}>
         <SectionLabel className="mb-4"><span id="campaign-settings" tabIndex={-1}>{t("cm.settings")}</span></SectionLabel>
-        <form action={updateCampaign.bind(null, id)} className="flex flex-col gap-3">
+        <KeepForm keep={`campaign:${id}`} action={updateCampaign.bind(null, id)} className="flex flex-col gap-3">
           <CampaignFields values={campaign} />
           {zones && zones.known + zones.guessed + zones.missing > 0 && (
             <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
@@ -746,7 +747,7 @@ export default async function CampaignPage({
           <Button type="submit" variant="secondary" className="self-start">
             {t("cm.saveSettings")}
           </Button>
-        </form>
+        </KeepForm>
       </section>
     </div>
   );

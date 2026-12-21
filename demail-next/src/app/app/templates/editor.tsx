@@ -1,6 +1,7 @@
 import { getT } from "@/lib/i18n/server";
 import { SAMPLE_CONTACT, renderEmailPreview } from "@/lib/merge";
 import { Alert, Card, PageFrame, SectionLabel } from "@/components/ui/card";
+import { KeepForm } from "@/components/ui/keep-form";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { MergeInsert } from "../campaigns/merge-insert";
@@ -18,7 +19,7 @@ export async function TemplateEditor({ draft, categories, canWrite, msg, error }
       {error && <Alert>{error}</Alert>}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card>
-          <form action={saveTemplate.bind(null, draft.id)} className="flex flex-col gap-3">
+          <KeepForm keep={`template:${draft.id ?? "new"}`} action={saveTemplate.bind(null, draft.id)} className="flex flex-col gap-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label={t("tp.name")}>
                 <Input name="name" required maxLength={120} defaultValue={draft.name} disabled={!canWrite} />
@@ -44,7 +45,7 @@ export async function TemplateEditor({ draft, categories, canWrite, msg, error }
                 <div><Button type="submit">{draft.id ? t("tp.save") : t("tp.create")}</Button></div>
               </>
             )}
-          </form>
+          </KeepForm>
         </Card>
         <aside className="flex flex-col gap-4">
           <Card className="flex flex-col gap-2">

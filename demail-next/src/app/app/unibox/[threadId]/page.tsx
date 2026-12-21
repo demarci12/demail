@@ -5,6 +5,8 @@ import { Archive, ArchiveRestore, ArrowLeft, CalendarPlus, Handshake, Reply, Spa
 import { Alert } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { KeepForm } from "@/components/ui/keep-form";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { isIntent } from "@/lib/ai/shared";
 import { tLabel } from "@/lib/i18n";
@@ -34,8 +36,10 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
     supabase.from("deals").select("id").eq("thread_id", thread.id).eq("organization_id", org.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const intents = new Map((intentRows ?? []).map((r) => [r.thread_message_id, r]));
-  const archived = thread.status === "archived";
   const list = messages ?? [];
+  // Changes only when a message of ours was added, so an arriving reply never clears what is being written.
+  const sentCount = list.filter((m) => m.direction === "out").length;
+  const archived = thread.status === "archived";
   const contactName = contact ? [contact.first_name, contact.last_name].filter(Boolean).join(" ") || contact.email : null;
   const backQuery = new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => ["campaign", "status", "mailbox", "unread", "intent"].includes(e[0]) && typeof e[1] === "string")).toString();
   const inboxHref = backQuery ? `/app/unibox?${backQuery}` : archived ? "/app/unibox?status=archived" : "/app/unibox";
@@ -121,7 +125,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
       {canWrite && (
         <div className="sticky bottom-0 border-t border-slate-200 bg-white px-4 py-3 sm:px-6">
           {draft && <div className="mb-2"><Alert tone="info">{t("ub.aiDraft")}</Alert></div>}
-          <form action={replyToThread.bind(null, thread.id)} className="flex flex-col gap-2">
+          <KeepForm key={sentCount} keep={`reply:${thread.id}`} action={replyToThread.bind(null, thread.id)} className="flex flex-col gap-2">
             <label className="sr-only" htmlFor="body">{t("ub.reply")}</label>
             <textarea
               key={draft?.id ?? "empty"}
@@ -137,17 +141,17 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
             />
             {draft && <input type="hidden" name="draft_id" value={draft.id} />}
             <div className="flex flex-wrap items-center gap-2">
-              <button type="submit" className={buttonClass("primary")}>
+              <SubmitButton className={buttonClass("primary")}>
                 <Reply aria-hidden="true" className="size-3.5" />
                 {t("ub.sendReply")}
-              </button>
+              </SubmitButton>
               {draft && (
                 <button type="submit" formAction={discardReplyDraft.bind(null, thread.id, draft.id)} formNoValidate className={buttonClass("ghost")}>
                   {t("ub.discardDraft")}
                 </button>
               )}
             </div>
-          </form>
+          </KeepForm>
           {aiSettings?.enabled && (
             <form action={draftReplyWithAi.bind(null, thread.id)} className="mt-2 flex flex-wrap items-center gap-2">
               <Sparkles aria-hidden="true" className="size-4 text-violet-500" />

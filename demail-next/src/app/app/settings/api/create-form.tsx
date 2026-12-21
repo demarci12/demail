@@ -1,16 +1,16 @@
 "use client";
 import { useActionState } from "react";
 import { Alert } from "@/components/ui/card";
+import { KeepForm } from "@/components/ui/keep-form";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
-import { keepValues } from "@/lib/keep-values";
 import { createApiKey, type KeyState } from "./actions";
 
 export function CreateKeyForm({ scopes }: { scopes: readonly string[] }) {
   const [state, action, pending] = useActionState<KeyState, FormData>(createApiKey, null);
   return (
     // The new result as key empties the form once it worked; a refused one stays as typed.
-    <form key={state?.secret ?? "new"} action={action} onSubmit={keepValues(action)} className="flex flex-col gap-3 border-t border-slate-100 pt-3">
+    <KeepForm key={state?.secret ?? "new"} action={action} className="flex flex-col gap-3 border-t border-slate-100 pt-3">
       {state?.error && <Alert>{state.error}</Alert>}
       {state?.secret && (
         <Alert tone="info">
@@ -33,6 +33,6 @@ export function CreateKeyForm({ scopes }: { scopes: readonly string[] }) {
           Create key
         </Button>
       </div>
-    </form>
+    </KeepForm>
   );
 }

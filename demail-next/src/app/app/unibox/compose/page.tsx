@@ -2,7 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
 import { Alert, Card, PageFrame } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { buttonClass } from "@/components/ui/button";
+import { KeepForm } from "@/components/ui/keep-form";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { composeMessage } from "../actions";
 import { getT } from "@/lib/i18n/server";
@@ -23,7 +25,7 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
         <Alert tone="info">{t("ub.composeNone")}</Alert>
       ) : (
         <Card>
-          <form action={composeMessage} className="flex flex-col gap-3">
+          <KeepForm keep="compose" action={composeMessage} className="flex flex-col gap-3">
             <Field label={t("ub.from")}>
               <Select name="mailbox" required>
                 {boxes.map((b) => (
@@ -43,9 +45,9 @@ export default async function ComposePage({ searchParams }: { searchParams: Prom
               <textarea name="body" required maxLength={20000} rows={10} className="w-full rounded-md border border-slate-300 p-3 text-sm focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100" />
             </Field>
             <div>
-              <Button type="submit">{t("ub.send")}</Button>
+              <SubmitButton className={buttonClass("primary")}>{t("ub.send")}</SubmitButton>
             </div>
-          </form>
+          </KeepForm>
         </Card>
       )}
     </PageFrame>

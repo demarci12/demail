@@ -1,10 +1,10 @@
 "use client";
 import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/card";
+import { KeepForm } from "@/components/ui/keep-form";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { useT } from "@/lib/i18n/client";
-import { keepValues } from "@/lib/keep-values";
 import { PRESETS, presetById } from "@/lib/mail/smtp/presets";
 import { submitSmtp, type SmtpFormState } from "./actions";
 export function SmtpForm() {
@@ -14,7 +14,7 @@ export function SmtpForm() {
   const p = presetById(preset) ?? PRESETS[0];
   // Keyed on the preset so choosing one refills the server fields.
   return (
-    <form action={action} onSubmit={keepValues(action)} className="flex max-w-2xl flex-col gap-4">
+    <KeepForm action={action} className="flex max-w-2xl flex-col gap-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t("mb.smtpEmail")}>
           <Input name="email" type="email" required maxLength={320} />
@@ -91,6 +91,6 @@ export function SmtpForm() {
           {t("mb.smtpSave")}
         </Button>
       </div>
-    </form>
+    </KeepForm>
   );
 }

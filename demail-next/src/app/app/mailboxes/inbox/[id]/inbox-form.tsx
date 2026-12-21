@@ -1,10 +1,10 @@
 "use client";
 import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/card";
+import { KeepForm } from "@/components/ui/keep-form";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { useT } from "@/lib/i18n/client";
-import { keepValues } from "@/lib/keep-values";
 import { PRESETS } from "@/lib/mail/smtp/presets";
 import { addInbox, type InboxFormState } from "./actions";
 
@@ -18,7 +18,7 @@ export function InboxForm({ id, email }: { id: string; email: string }) {
   const p = PROVIDERS.find((x) => x.id === provider) ?? PROVIDERS[PROVIDERS.length - 1];
   const other = p.id === "generic";
   return (
-    <form action={action} onSubmit={keepValues(action)} className="flex max-w-md flex-col gap-4">
+    <KeepForm action={action} className="flex max-w-md flex-col gap-4">
       <Field label={t("ib.provider")}>
         <Select value={provider} onChange={(e) => setProvider(e.target.value)}>
           {PROVIDERS.map((x) => <option key={x.id} value={x.id}>{x.id === "generic" ? t("ib.other") : x.label}</option>)}
@@ -56,6 +56,6 @@ export function InboxForm({ id, email }: { id: string; email: string }) {
       <p className="text-[12px] text-slate-600">{t(APP_PASSWORDS.has(p.id) ? "ib.appPassword" : "ib.askHost")}</p>
       {state.error && <Alert>{t(state.error)}</Alert>}
       <div><Button type="submit" disabled={pending}>{t("ib.save")}</Button></div>
-    </form>
+    </KeepForm>
   );
 }

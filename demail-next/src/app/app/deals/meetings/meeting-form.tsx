@@ -1,5 +1,6 @@
 import { getT } from "@/lib/i18n/server";
 import { DURATIONS } from "@/lib/meetings";
+import { KeepForm } from "@/components/ui/keep-form";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { LocalDateTimeInput } from "@/components/ui/local-time";
@@ -22,7 +23,7 @@ export async function MeetingForm({ action, draft, deals, campaigns, contactEmai
 }) {
   const t = await getT();
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <KeepForm keep="meeting" action={action} className="flex flex-col gap-3">
       {back && <input type="hidden" name="back" value={back} />}
       {draft.threadId && <input type="hidden" name="thread_id" value={draft.threadId} />}
       <Field label={t("mt.titleLabel")}>
@@ -71,6 +72,6 @@ export async function MeetingForm({ action, draft, deals, campaigns, contactEmai
         <textarea name="notes" rows={4} maxLength={5000} defaultValue={draft.notes} className={textarea} disabled={!canWrite} />
       </Field>
       {canWrite && <div><Button type="submit">{submit}</Button></div>}
-    </form>
+    </KeepForm>
   );
 }

@@ -1,5 +1,6 @@
 import { getT } from "@/lib/i18n/server";
 import { CURRENCIES } from "@/lib/crm";
+import { KeepForm } from "@/components/ui/keep-form";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 
@@ -21,7 +22,7 @@ export async function DealForm({ action, draft, stages, campaigns, contactEmails
 }) {
   const t = await getT();
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <KeepForm keep="deal" action={action} className="flex flex-col gap-3">
       {draft.threadId && <input type="hidden" name="thread_id" value={draft.threadId} />}
       <Field label={t("dc.name")}>
         <Input name="name" required maxLength={160} defaultValue={draft.name} placeholder={t("dc.namePh")} disabled={!canWrite} />
@@ -62,6 +63,6 @@ export async function DealForm({ action, draft, stages, campaigns, contactEmails
         <textarea name="notes" rows={4} maxLength={5000} defaultValue={draft.notes ?? ""} className={textarea} disabled={!canWrite} />
       </Field>
       {canWrite && <div><Button type="submit">{submit}</Button></div>}
-    </form>
+    </KeepForm>
   );
 }

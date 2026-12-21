@@ -1,10 +1,10 @@
 "use client";
 import { useActionState } from "react";
 import { Alert } from "@/components/ui/card";
+import { KeepForm } from "@/components/ui/keep-form";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { useT } from "@/lib/i18n/client";
-import { keepValues } from "@/lib/keep-values";
 import { createInvite, type InviteState } from "./actions";
 
 export function InviteForm() {
@@ -12,7 +12,7 @@ export function InviteForm() {
   const [state, action, pending] = useActionState<InviteState, FormData>(createInvite, {});
   return (
     // The new result as key empties the form once it worked; a refused one stays as typed.
-    <form key={state.link ?? "new"} action={action} onSubmit={keepValues(action)} className="flex flex-col gap-3">
+    <KeepForm key={state.link ?? "new"} action={action} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end gap-2">
         <Field label={t("contacts.col.email")}>
           <Input name="email" type="email" required />
@@ -34,6 +34,6 @@ export function InviteForm() {
           {t("mem.share")} <input readOnly value={state.link} onFocus={(e) => e.target.select()} className="mt-1 block w-full rounded border border-sky-200 bg-white px-2 py-1 font-mono text-xs" />
         </Alert>
       )}
-    </form>
+    </KeepForm>
   );
 }

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Alert, Card, PageFrame, SectionLabel } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { ContactFields } from "../fields";
-import { createLabel, deleteContact, setContactLabel, updateContact, verifyContacts } from "../actions";
+import { createLabel, deleteContact, setContactLabel, stopEnrollment, updateContact, verifyContacts } from "../actions";
 import { ResearchCard } from "./research-card";
 import { VerifyBadge } from "../verify-badge";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -59,7 +59,7 @@ export default async function ContactPage({
       p.kind === "failed" ? t("cd.j.failed") :
       t(p.reason ? `cd.j.${p.reason}` : "cd.j.stopped");
     const when = p.kind !== "next" ? null : p.held ? t(p.held === "draft" ? "cd.j.draft" : "cd.j.paused") : p.at ? null : t("cd.j.soon");
-    return { id: e.id, campaignId: e.campaign_id, name: campaign?.name ?? "", text, at: p.kind === "next" && !p.held ? p.at : null, when };
+    return { id: e.id, campaignId: e.campaign_id, name: campaign?.name ?? "", text, at: p.kind === "next" && !p.held ? p.at : null, when, stoppable: p.kind === "next" };
   });
   const threadIds = (threadRows ?? []).map((t) => t.id);
   const { data: inbound } = threadIds.length
@@ -190,6 +190,15 @@ export default async function ContactPage({
                   {j.at && <>{" "}{t("cd.j.at")} <LocalTime iso={j.at} locale={locale} /></>}
                   {j.when && <>{" "}{j.when}</>}
                 </span>
+                {canWrite && j.stoppable && (
+                  <details className="text-xs">
+                    <summary className="cursor-pointer text-slate-500 hover:text-slate-700">{t("cd.j.stop")}</summary>
+                    <form action={stopEnrollment.bind(null, id, j.id)} className="mt-1 flex items-center gap-2">
+                      <span className="text-slate-600">{t("cd.j.stopSure")}</span>
+                      <Button type="submit" variant="danger" className="h-7 px-2 text-xs">{t("cd.j.stopYes")}</Button>
+                    </form>
+                  </details>
+                )}
               </li>
             ))}
           </ul>

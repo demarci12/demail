@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getOrgContext } from "@/lib/org";
+import { recordAudit } from "@/lib/audit";
 import { EMAIL_PATTERN, importEmail, mergeDuplicateContacts, readTimezones } from "@/lib/csv";
 import { verifyTargets } from "@/lib/verify/run";
 import { contactPersonName } from "@/lib/contact-name";
@@ -191,4 +192,18 @@ export async function verifyPendingContacts(): Promise<{ checked: number; invali
   } catch {
     return { checked: 0, invalid: 0, remaining: 0, error: "Verification failed. Try again." };
   }
+}
+
+// Stops one contact's emails in one campaign; only an enrollment still sending can be stopped.
+export async function stopEnrollment(contactId: string, enrollmentId: string) {
+  const { supabase, org, user, canWrite } = await getOrgContext();
+  const page = `/app/contacts/${contactId}`;
+  if (!z.string().uuid().safeParse(contactId).success || !z.string().uuid().safeParse(enrollmentId).success) redirect("/app/contacts");
+  if (!canWrite) redirect(`${page}?error=${encodeURIComponent("You need campaign write access to stop these emails.")}`);
+  const { data, error } = await supabase.from("campaign_contacts").update({ status: "stopped", next_send_at: null, stopped_reason: "manual" })
+    .eq("id", enrollmentId).eq("contact_id", contactId).eq("organization_id", org.id).eq("status", "active").select("campaign_id").maybeSingle();
+  if (error || !data) redirect(`${page}?error=${encodeURIComponent("Could not stop these emails. They may have finished already.")}`);
+  await recordAudit({ orgId: org.id, actor: user.id, action: "enrollment.stopped", targetType: "campaign", targetId: data.campaign_id });
+  revalidatePath(page);
+  redirect(`${page}?saved=1`);
 }

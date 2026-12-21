@@ -23,3 +23,12 @@ describe("enrollmentProgress", () => {
     expect(enrollmentProgress(row({ status: "failed" }), "active", steps)).toEqual({ kind: "failed" });
   });
 });
+
+describe("stop reasons", () => {
+  test("names a manual stop and a spam complaint", () => {
+    const steps = [{ position: 0, type: "email" }];
+    const stopped = (stopped_reason: string) => enrollmentProgress({ status: "stopped", current_step: 0, next_send_at: null, stopped_reason }, "active", steps);
+    expect(stopped("manual")).toEqual({ kind: "stopped", reason: "manual" });
+    expect(stopped("complained")).toEqual({ kind: "stopped", reason: "complained" });
+  });
+});

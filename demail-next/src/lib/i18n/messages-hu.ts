@@ -514,4 +514,6 @@ export const messagesHu: Record<string, string> = {
   "Resolve pending sends before changing step order": "A lépések sorrendjének módosítása előtt rendezze a függőben lévő küldéseket.",
   "That move would send a condition backwards. Change its targets first": "Ezzel a feltétel visszafelé mutatna. Először módosítsa a céljait.",
   "The contacts were imported but could not all be labelled": "A névjegyek importálása megtörtént, de nem mindegyik kapta meg a címkét.",
+  "You need campaign write access to stop these emails": "A levelek leállításához kampányírási jogosultság szükséges.",
+  "Could not stop these emails. They may have finished already": "A leveleket nem sikerült leállítani. Lehet, hogy már befejeződtek.",
 };

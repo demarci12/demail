@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { WEBHOOK_EVENTS } from "@/lib/webhooks/sign";
 import { CreateEndpointForm } from "./create-form";
 import { deleteWebhookEndpoint, toggleWebhookEndpoint } from "./actions";
+import { getT } from "@/lib/i18n/server";
 
 type Endpoint = { id: string; url: string; description: string | null; events: string[]; enabled: boolean };
 type Delivery = { id: string; event_type: string; status: string; attempts: number; last_status: number | null; last_error: string | null; created_at: string };
@@ -20,34 +21,35 @@ export default async function WebhooksSettingsPage() {
     : [{ data: [] }, { data: [] }];
   const eps = (endpoints.data ?? []) as Endpoint[];
   const dels = (deliveries.data ?? []) as Delivery[];
+  const t = await getT();
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <Card className="flex flex-col gap-2 text-sm">
         <p>
-          Demail posts a JSON event to your https URL. Each request carries <code>Demail-Signature: t=&lt;unix seconds&gt;,v1=&lt;hex&gt;</code>, an HMAC-SHA256 of <code>&lt;t&gt;.&lt;raw body&gt;</code> with your signing secret. Failed deliveries retry up to 8 times over about 2 days.
+          {t("whk.intro1")} <code>Demail-Signature: t=&lt;unix seconds&gt;,v1=&lt;hex&gt;</code>{t("whk.intro2")} <code>&lt;t&gt;.&lt;raw body&gt;</code> {t("whk.intro3")}
         </p>
-        {!canManage && <p className="text-slate-600">Only owners and admins can manage webhooks.</p>}
+        {!canManage && <p className="text-slate-600">{t("whk.role")}</p>}
       </Card>
       {canManage && (
         <>
           <Card className="flex flex-col gap-3 text-sm">
-            <h2 className="text-[13px] font-semibold text-slate-900">Endpoints</h2>
-            {eps.length === 0 && <p className="text-slate-500">No endpoints yet.</p>}
+            <h2 className="text-[13px] font-semibold text-slate-900">{t("whk.endpoints")}</h2>
+            {eps.length === 0 && <p className="text-slate-500">{t("whk.none")}</p>}
             <ul className="flex flex-col gap-2">
               {eps.map((e) => (
                 <li key={e.id} className="flex flex-wrap items-center gap-2 rounded border border-slate-200 px-3 py-2">
                   <span className="break-all font-medium">{e.url}</span>
                   <span className="text-slate-500">{e.events.join(", ")}</span>
-                  {!e.enabled && <span className="text-amber-700">off</span>}
+                  {!e.enabled && <span className="text-amber-700">{t("whk.off")}</span>}
                   <span className="ml-auto flex gap-1">
                     <form action={toggleWebhookEndpoint.bind(null, e.id, !e.enabled)}>
                       <Button type="submit" variant="secondary">
-                        {e.enabled ? "Turn off" : "Turn on"}
+                        {e.enabled ? t("whk.turnOff") : t("whk.turnOn")}
                       </Button>
                     </form>
                     <form action={deleteWebhookEndpoint.bind(null, e.id)}>
                       <Button type="submit" variant="danger">
-                        Remove
+                        {t("whk.remove")}
                       </Button>
                     </form>
                   </span>
@@ -57,13 +59,13 @@ export default async function WebhooksSettingsPage() {
             <CreateEndpointForm events={WEBHOOK_EVENTS} />
           </Card>
           <Card className="flex flex-col gap-2 text-sm">
-            <h2 className="text-[13px] font-semibold text-slate-900">Recent deliveries</h2>
-            {dels.length === 0 && <p className="text-slate-500">Nothing sent yet.</p>}
+            <h2 className="text-[13px] font-semibold text-slate-900">{t("whk.recent")}</h2>
+            {dels.length === 0 && <p className="text-slate-500">{t("whk.nothing")}</p>}
             <ul className="flex flex-col gap-1">
               {dels.map((d) => (
                 <li key={d.id} className="flex flex-wrap gap-2">
                   <span>{d.event_type}</span>
-                  <span className="text-slate-500">{d.status}, attempt {d.attempts}</span>
+                  <span className="text-slate-500">{t("whk.attempt", { status: d.status, n: d.attempts })}</span>
                   {d.last_error && <span className="text-amber-700">{d.last_error}</span>}
                 </li>
               ))}

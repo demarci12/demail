@@ -22,7 +22,7 @@ type Params = { s?: string; min?: string; reach?: string; fresh?: string; error?
 type Search = { id: string; provider: string; place: string; category: string; latitude: number; longitude: number; radius_m: number; name: string | null; saved: boolean; result_count: number; created_at: string };
 type Lead = {
   id: string; name: string; category: string | null; address: string | null; latitude: number | null; longitude: number | null; website: string | null; phone: string | null;
-  email: string | null; email_status: "valid" | "risky" | "invalid" | "unknown" | null; owner_name: string | null; site_status: string; score: number; contact_id: string | null;
+  email: string | null; email_status: "valid" | "risky" | "invalid" | "unknown" | null; owner_name: string | null; site_status: string; score: number; contact_id: string | null; read_at: string | null;
 };
 const REACHES: Reach[] = ["verified_email", "email", "phone", "none"];
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -50,7 +50,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const all = (rows ?? []) as unknown as Lead[];
   const leads = all.filter((l) => l.score >= min && (!sp.fresh || !l.contact_id) && (!reachFilter || reachability({ email: l.email, emailStatus: l.email_status, phone: l.phone }) === reachFilter));
   const pins = leads.filter((l) => l.latitude !== null && l.longitude !== null).map((l) => ({ id: l.id, name: l.name, lat: l.latitude as number, lng: l.longitude as number, score: l.score }));
-  const pending = all.filter((l) => l.site_status === "pending" && l.website).length;
+  const pending = all.filter((l) => !l.read_at && (l.site_status === "pending" || l.site_status === "none")).length;
   const providers = leadProviders(cfg.google_enabled);
   const withEmail = all.filter((l) => l.email && l.email_status !== "invalid").length;
   const geoapifyEnabled = providers.geoapify.configured;
@@ -253,7 +253,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                                     {l.website.replace(/^https?:\/\//, "").slice(0, 40)}
                                   </a>
                                 )}
-                                <span className="text-slate-500">{tLabel(t, "lf.site", l.site_status)}</span>
+                                <span className="text-slate-500">{l.site_status === "none" && !l.read_at ? t("lf.site.unlisted") : tLabel(t, "lf.site", l.site_status)}</span>
                               </td>
                             </tr>
                           );

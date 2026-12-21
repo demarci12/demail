@@ -3,6 +3,7 @@ import { buildOverpassQuery, parseOverpass } from "@/lib/leads/overpass";
 import { categoryFilters, parseGoogle } from "@/lib/leads/places";
 import { contactLinks, decodeCfEmail, extractEmails, extractOwners, extractPhones, extractSocials } from "@/lib/leads/extract";
 import { isForeignEmail, rankEmails } from "@/lib/leads/pick";
+import { commonEnding, guessDomains, pageBelongsTo } from "@/lib/leads/guess";
 import { reachability, scoreLead } from "@/lib/leads/score";
 import { parseRobots, robotsAllows } from "@/lib/leads/robots";
 import { assertPublicSite, readSite } from "@/lib/leads/site";
@@ -80,6 +81,26 @@ describe("choosing an address", () => {
     expect(isForeignEmail("hello@webugynokseg.hu", site)).toBe(true);
     expect(isForeignEmail("bolt@t-online.hu", site)).toBe(false);
     expect(isForeignEmail("info@mail.kovacsbolt.hu", site)).toBe(false);
+  });
+});
+
+describe("finding a missing website", () => {
+  test("builds local domains from the name without the company form", () => {
+    expect(guessDomains("Kovács Pékség Kft.", "Szeged", "hu").slice(0, 4)).toEqual(["kovacspekseg.hu", "kovacs-pekseg.hu", "kovacspeksegszeged.hu", "kovacs-pekseg-szeged.hu"]);
+    expect(guessDomains("ABC", null, "hu")).toEqual([]);
+    expect(commonEnding(["https://a.hu/", "https://b.hu/", "https://c.com/", "https://d.de/"])).toBe("hu");
+  });
+  test("accepts a page only with the phone number, or the name and the place", () => {
+    const lead = { name: "Kovács Pékség", phone: "+36 62 123 456", address: "Fő utca 3, 6720, Szeged", town: "Szeged" };
+    expect(pageBelongsTo("<p>Hívjon: 06 (62) 123-456</p>", lead)).toBe(true);
+    expect(pageBelongsTo("<h1>Kovács Pékség</h1><p>6720 Szeged</p>", lead)).toBe(true);
+    expect(pageBelongsTo("<h1>Kovács Pékség</h1><p>Budapest</p>", lead)).toBe(false);
+    expect(pageBelongsTo("<h1>This domain is for sale</h1>", lead)).toBe(false);
+  });
+  test("does not take a common word, or the name repeated in the address, as proof", () => {
+    const shop = { name: "Vegyesbolt", phone: null, address: "Vegyesbolt, Budapest, Visegrádi utca 12, 1132, Hungary", town: "Budapest" };
+    expect(pageBelongsTo("<h1>Vegyesbolt</h1><p>Budapest</p>", shop)).toBe(false);
+    expect(pageBelongsTo("<h1>Vegyesbolt</h1><p>Visegrádi utca 12</p>", shop)).toBe(true);
   });
 });
 

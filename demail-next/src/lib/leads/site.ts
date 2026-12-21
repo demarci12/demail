@@ -81,8 +81,9 @@ function merge(into: Extracted, from: Extracted) {
   into.owners = [...new Set([...into.owners, ...from.owners])].slice(0, 3);
 }
 
+// With accept, a homepage it refuses ends the read as "unreachable" with one page and no data.
 // Reads the homepage and up to three contact or about pages (MAX_PAGES in all). robots.txt is honoured; any error leaves "unreachable".
-export async function readSite(homepage: string, f: SiteFetch = fetch, resolve?: Resolve): Promise<SiteResult> {
+export async function readSite(homepage: string, f: SiteFetch = fetch, resolve?: Resolve, accept?: (html: string) => boolean): Promise<SiteResult> {
   const data = empty();
   let pages = 0;
   let rules;
@@ -104,8 +105,9 @@ export async function readSite(homepage: string, f: SiteFetch = fetch, resolve?:
     try {
       const page = await getText(next, f, resolve);
       if (page.status >= 200 && page.status < 300 && /html|text\/plain/i.test(page.type)) {
-        reachable = true;
         pages++;
+        if (pages === 1 && accept && !accept(page.text)) return { status: "unreachable", data, pages };
+        reachable = true;
         merge(data, extractAll(page.text));
         if (pages === 1) queue.push(...contactLinks(page.text, page.url, MAX_PAGES - 1));
       }

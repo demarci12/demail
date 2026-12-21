@@ -7,11 +7,12 @@ import { readGooglePlacesKey } from "./providers";
 import { verifyEmails } from "@/lib/verify/check";
 import { publicEnv } from "@/lib/env";
 import type { MessageKey } from "@/lib/i18n";
-import { MAX_RADIUS_M, categoryFilters, googleProvider, isWithinSearchRadius, type Fetcher, type Place, type PlaceProvider, type PlaceQuery } from "./places";
+import { MAX_RADIUS_M, categoryFilters, googleProvider, isWithinSearchRadius, parseSearchCoordinates, type Fetcher, type Place, type PlaceProvider, type PlaceQuery } from "./places";
 import { overpassProvider } from "./overpass";
 import { geoapifyCategories, geoapifyGeocode, geoapifyProvider } from "./geoapify";
-import { readSite } from "./site";
+import { readSite, type SiteResult } from "./site";
 import { isForeignEmail, rankEmails } from "./pick";
+import { commonEnding, findOwnSite } from "./guess";
 import { scoreLead, type EmailStatus } from "./score";
 
 // The lead tables are not in the generated database types yet, so this module talks to them through an untyped client.
@@ -21,6 +22,7 @@ const db = () => createAdminClient() as unknown as Db;
 const SITES_PER_BATCH = 15;
 const REUSE_MS = 30 * 24 * 60 * 60 * 1000;
 const ID_CHUNK = 100;
+const NOTHING: SiteResult = { status: "unreachable", data: { emails: [], phones: [], socials: {}, owners: [] }, pages: 0 };
 const SITE_CONCURRENCY = 4;
 const SITE_BUDGET_MS = 40_000;
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -165,12 +167,12 @@ type SiteRow = { id: string; source_id: string; email: string | null; phone: str
 
 // A business whose website was read in an earlier search of this workspace keeps that result instead of being read again.
 async function reuseReadSites(admin: Db, org: string, searchId: string) {
-  const { data } = await admin.from("leads").select("id, source_id, email, phone, category_match, socials").eq("organization_id", org).eq("search_id", searchId).eq("site_status", "pending");
+  const { data } = await admin.from("leads").select("id, source_id, email, phone, category_match, socials").eq("organization_id", org).eq("search_id", searchId).in("site_status", ["pending", "none"]);
   const rows = (data ?? []) as SiteRow[];
   const since = new Date(Date.now() - REUSE_MS).toISOString();
   for (let i = 0; i < rows.length; i += ID_CHUNK) {
     const batch = rows.slice(i, i + ID_CHUNK);
-    const { data: known } = await admin.from("leads").select("source_id, email, email_status, phone, owner_name, socials, site_status, read_at")
+    const { data: known } = await admin.from("leads").select("source_id, website, email, email_status, phone, owner_name, socials, site_status, read_at")
       .eq("organization_id", org).neq("search_id", searchId).in("source_id", batch.map((r) => r.source_id)).eq("site_status", "ok").gte("read_at", since).order("read_at", { ascending: true });
     const latest = new Map((known ?? []).map((k) => [k.source_id as string, k]));
     await Promise.all(batch.flatMap((row) => {
@@ -180,7 +182,7 @@ async function reuseReadSites(admin: Db, org: string, searchId: string) {
       const emailStatus = (k.email ? k.email_status : null) as EmailStatus;
       const phone = row.phone ?? (k.phone as string | null);
       return [admin.from("leads").update({
-        email, email_status: emailStatus, phone, owner_name: k.owner_name, socials: k.socials, site_status: "ok", read_at: k.read_at,
+        website: k.website, email, email_status: emailStatus, phone, owner_name: k.owner_name, socials: k.socials, site_status: "ok", read_at: k.read_at,
         score: scoreLead({ email, emailStatus, phone, siteStatus: "ok", categoryMatch: row.category_match }),
       }).eq("id", row.id).eq("organization_id", org)];
     }));
@@ -232,36 +234,74 @@ async function chooseEmail(candidates: string[], website: string | null): Promis
 
 export type SiteBatch = { read: number; emails: number; left: number; stop?: "cap" | "failed" };
 
-// Reads the next few unread websites of a search (or only the picked leads), checks the best address of each and rescores. The page calls it until nothing is left.
+const LEAD_FIELDS = "id, name, address, website, email, phone, category_match, socials";
+type SiteLead = { id: string; name: string; address: string | null; website: string | null; email: string | null; phone: string | null; category_match: boolean; socials: Record<string, string> | null };
+
+// Works through a search (or only the picked leads) a few businesses at a time: reads the listed websites first, then looks for
+// the site of businesses listed without one. Checks the best address of each and rescores. The page calls it until nothing is left.
 export async function readLeadSites(org: string, searchId: string, ids: string[]): Promise<SiteBatch> {
   const admin = db();
-  let query = admin.from("leads").select("id, website, email, phone, category_match, socials", { count: "exact" }).eq("organization_id", org).eq("search_id", searchId).eq("site_status", "pending").not("website", "is", null);
-  if (ids.length) query = query.in("id", ids);
-  const { data, count, error } = await query.order("score", { ascending: false }).limit(SITES_PER_BATCH);
-  const waiting = count ?? 0;
-  if (error) return { read: 0, emails: 0, left: 0, stop: "failed" };
-  if (!data?.length) return { read: 0, emails: 0, left: 0 };
-  const rows = data.slice(0, await sitesLeftToday(admin, org));
-  if (rows.length === 0) return { read: 0, emails: 0, left: waiting, stop: "cap" };
-  const { data: reserved } = await admin.rpc("reserve_lead_usage", { p_org: org, p_kind: "site", p_amount: rows.length });
-  if (reserved !== true) return { read: 0, emails: 0, left: waiting, stop: "cap" };
+  const open = (status: "pending" | "none") => {
+    const q = admin.from("leads").select(LEAD_FIELDS, { count: "exact" }).eq("organization_id", org).eq("search_id", searchId).eq("site_status", status).is("read_at", null);
+    return (ids.length ? q.in("id", ids) : q).order("score", { ascending: false }).limit(SITES_PER_BATCH);
+  };
+  const [listed, unlisted] = await Promise.all([open("pending"), open("none")]);
+  if (listed.error || unlisted.error) return { read: 0, emails: 0, left: 0, stop: "failed" };
+  const waiting = (listed.count ?? 0) + (unlisted.count ?? 0);
+  if (waiting === 0) return { read: 0, emails: 0, left: 0 };
+  let rows = (listed.data ?? []) as SiteLead[];
+  const guessing = rows.length === 0;
+  if (guessing) rows = (unlisted.data ?? []) as SiteLead[];
+  else {
+    rows = rows.slice(0, await sitesLeftToday(admin, org));
+    const { data: reserved } = rows.length ? await admin.rpc("reserve_lead_usage", { p_org: org, p_kind: "site", p_amount: rows.length }) : { data: false };
+    if (reserved !== true) return { read: 0, emails: 0, left: waiting, stop: "cap" };
+  }
+  let town: string | null = null;
+  let ending: string | null = null;
+  if (guessing) {
+    const [{ data: search }, { data: sites }] = await Promise.all([
+      admin.from("lead_searches").select("place").eq("id", searchId).eq("organization_id", org).maybeSingle(),
+      admin.from("leads").select("website").eq("organization_id", org).eq("search_id", searchId).not("website", "is", null).limit(300),
+    ]);
+    const place = String(search?.place ?? "");
+    town = parseSearchCoordinates(place) ? null : place.split(",")[0].trim() || null;
+    ending = commonEnding((sites ?? []).map((x) => x.website as string));
+  }
   let read = 0;
   let emails = 0;
+  let capped = false;
   await pool(rows, Date.now() + SITE_BUDGET_MS, async (l) => {
-    const website = l.website as string;
-    const r = await readSite(website).catch(() => ({ status: "unreachable" as const, data: { emails: [], phones: [], socials: {}, owners: [] }, pages: 0 }));
-    const { email, status: emailStatus } = await chooseEmail([...(l.email ? [l.email as string] : []), ...r.data.emails], website);
-    const phone: string | null = (l.phone as string | null) ?? r.data.phones[0]?.slice(0, 40) ?? null;
+    let website = l.website;
+    let r: SiteResult;
+    if (website) r = await readSite(website).catch(() => NOTHING);
+    else {
+      const own = await findOwnSite({ name: l.name, phone: l.phone, address: l.address, town }, ending).catch(() => null);
+      if (own) {
+        // Looking is free; a site that was found and read counts toward today's limit.
+        const { data: reserved } = await admin.rpc("reserve_lead_usage", { p_org: org, p_kind: "site", p_amount: 1 });
+        if (reserved !== true) {
+          capped = true;
+          return;
+        }
+      }
+      website = own?.website ?? null;
+      r = own?.site ?? NOTHING;
+    }
+    const { email, status: emailStatus } = await chooseEmail([...(l.email ? [l.email] : []), ...r.data.emails], website);
+    const phone = l.phone ?? r.data.phones[0]?.slice(0, 40) ?? null;
+    const siteStatus = website ? r.status : "none";
     const { error: failed } = await admin
       .from("leads")
       .update({
-        site_status: r.status,
+        website,
+        site_status: siteStatus,
         email,
         email_status: emailStatus,
         phone,
         owner_name: r.data.owners[0] ?? null,
-        socials: { ...r.data.socials, ...((l.socials as Record<string, string>) ?? {}) },
-        score: scoreLead({ email, emailStatus, phone, siteStatus: r.status, categoryMatch: l.category_match as boolean }),
+        socials: { ...r.data.socials, ...(l.socials ?? {}) },
+        score: scoreLead({ email, emailStatus, phone, siteStatus, categoryMatch: l.category_match }),
         read_at: new Date().toISOString(),
       })
       .eq("id", l.id)
@@ -271,8 +311,10 @@ export async function readLeadSites(org: string, searchId: string, ids: string[]
     if (email && emailStatus !== "invalid") emails++;
   });
   if (emails) await linkKnownContacts(admin, org, searchId);
-  // Without progress the page would ask for the same websites for ever.
-  return { read, emails, left: Math.max(0, waiting - read), ...(read === 0 ? { stop: "failed" as const } : {}) };
+  const left = Math.max(0, waiting - read);
+  if (capped) return { read, emails, left, stop: "cap" };
+  // Without progress the page would ask for the same businesses for ever.
+  return { read, emails, left, ...(read === 0 ? { stop: "failed" as const } : {}) };
 }
 
 export async function saveGoogleKey(org: string, key: string): Promise<void> {

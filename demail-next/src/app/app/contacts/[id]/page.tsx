@@ -10,6 +10,7 @@ import { ResearchCard } from "./research-card";
 import { bulkContacts } from "../bulk-actions";
 import { VerifyBadge } from "../verify-badge";
 import { getLocale, getT } from "@/lib/i18n/server";
+import { tLabel } from "@/lib/i18n";
 import { money } from "@/lib/crm";
 import { LocalTime } from "@/components/ui/local-time";
 import { enrollmentProgress, type ProgressStep } from "@/lib/enrollment-progress";
@@ -62,8 +63,10 @@ export default async function ContactPage({
       p.kind === "failed" ? t("cd.j.failed") :
       t(p.reason ? `cd.j.${p.reason}` : "cd.j.stopped");
     const when = p.kind !== "next" ? null : p.held ? t(p.held === "draft" ? "cd.j.draft" : "cd.j.paused") : p.at ? null : t("cd.j.soon");
-    return { id: e.id, campaignId: e.campaign_id, name: campaign?.name ?? "", text, at: p.kind === "next" && !p.held ? p.at : null, when, stoppable: p.kind === "next" };
+    return { id: e.id, campaignId: e.campaign_id, name: campaign?.name ?? "", status: campaign?.status ?? "draft", text, at: p.kind === "next" && !p.held ? p.at : null, when, stoppable: p.kind === "next" };
   });
+  // Campaigns sharing a name are told apart by their status.
+  const sharedNames = new Set(journeys.map((j) => j.name).filter((n, i, all) => all.indexOf(n) !== i));
   const threadIds = (threadRows ?? []).map((t) => t.id);
   const { data: inbound } = threadIds.length
     ? await supabase.from("thread_messages").select("id, thread_id, kind, subject, sent_at").in("thread_id", threadIds).eq("organization_id", org.id).eq("direction", "in").order("sent_at", { ascending: false }).limit(50)
@@ -198,7 +201,7 @@ export default async function ContactPage({
           <ul className="flex flex-col gap-2 text-sm">
             {journeys.map((j) => (
               <li key={j.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <Link href={`/app/campaigns/${j.campaignId}`} className="min-w-0 truncate font-medium text-sky-700 hover:underline">{cleanText(j.name, 120)}</Link>
+                <Link href={`/app/campaigns/${j.campaignId}`} className="min-w-0 truncate font-medium text-sky-700 hover:underline">{cleanText(j.name, 120)}{sharedNames.has(j.name) && <span className="ml-1.5 text-xs font-normal text-slate-500">({tLabel(t, "st", j.status)})</span>}</Link>
                 <span className="text-slate-600">
                   {j.text}
                   {j.at && <>{" "}{t("cd.j.at")} <LocalTime iso={j.at} locale={locale} /></>}

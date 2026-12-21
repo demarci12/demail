@@ -404,15 +404,14 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
           <form action={addMailbox} className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Field label={t("contacts.col.email")}><Input name="email" type="email" required /></Field>
             <Field label={t("sg.name")}><Input name="from_name" maxLength={200} /></Field>
-            <Field label={t("ub.status")}>
-              <Select name="status" defaultValue="active">
-                <option value="active">{t("st.active")}</option>
-                <option value="paused">{t("st.paused")}</option>
-                <option value="disconnected">{t("st.disconnected")}</option>
-              </Select>
-            </Field>
-            <Field label={t("mb.dailyLimit")}><Input name="daily_limit" type="number" min={1} max={5000} defaultValue={50} required /></Field>
-            <Field label={t("mb.minGapLabel")}><Input name="min_gap_seconds" type="number" min={0} defaultValue={600} required /></Field>
+            <input type="hidden" name="status" value="active" />
+            <details className="sm:col-span-2 lg:col-span-3">
+              <summary className="cursor-pointer text-[13px] text-slate-600">{t("mb.paceMore")}</summary>
+              <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label={t("mb.dailyLimit")}><Input name="daily_limit" type="number" min={1} max={5000} defaultValue={50} required /></Field>
+                <Field label={t("mb.minGapLabel")}><Input name="min_gap_seconds" type="number" min={0} max={86400} defaultValue={600} required /></Field>
+              </div>
+            </details>
             <div className="flex items-end"><Button type="submit"><Plus aria-hidden="true" className="size-4" />{t("mb.addSender")}</Button></div>
           </form>
         </section>

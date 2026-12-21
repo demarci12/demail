@@ -365,6 +365,7 @@ export const en = {
   "ib.rs.mismatch": "RESEND_INBOUND_ADDRESS and this mailbox's reply-to address must both be {email}.",
   "rv.blanksBlock": "Starting is held until the blanks are filled in: {found}. Edit the emails listed above.",
   "home.inbox.textResend": "{email} sends through Resend but Demail does not get its replies yet, so follow-ups would keep going to people who answered. Add its inbox, or let Resend pass the replies to Demail.",
+  "mb.paceMore": "Sending pace: 50 emails a day, at least 10 minutes apart. Change",
   "cd.back": "Back to contacts",
   "cd.saved": "Saved.",
   "cd.verifyAgain": "Verify again",

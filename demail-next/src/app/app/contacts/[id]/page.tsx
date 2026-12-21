@@ -35,7 +35,7 @@ export default async function ContactPage({
     supabase.from("labels").select("id, name").eq("organization_id", org.id).order("name"),
     supabase.from("contact_labels").select("label_id").eq("contact_id", id).eq("organization_id", org.id),
     supabase.from("messages").select("id, subject, sent_at").eq("contact_id", id).eq("organization_id", org.id).eq("status", "sent").order("sent_at", { ascending: false }).limit(50),
-    supabase.from("tracking_events").select("id, type, url, created_at").eq("contact_id", id).eq("organization_id", org.id).eq("counted", true).order("created_at", { ascending: false }).limit(50),
+    supabase.from("tracking_events").select("id, type, url, message_id, created_at").eq("contact_id", id).eq("organization_id", org.id).eq("counted", true).order("created_at", { ascending: false }).limit(50),
     supabase.from("threads").select("id").eq("contact_id", id).eq("organization_id", org.id).limit(100),
     supabase.from("crm_contact_links").select("external_id").eq("contact_id", id).eq("organization_id", org.id).eq("provider", "hubspot").maybeSingle(),
     supabase.from("crm_connections").select("portal_id").eq("organization_id", org.id).eq("provider", "hubspot").maybeSingle(),
@@ -81,12 +81,22 @@ export default async function ContactPage({
   };
   const activity = [
     ...(sentMessages ?? []).map((m) => ({ key: `m${m.id}`, at: m.sent_at ?? "", text: `${t("cd.sent")}${m.subject ? `: ${m.subject}` : ""}`, href: null as string | null })),
-    ...(events ?? []).map((e) => ({ key: `e${e.id}`, at: e.created_at, text: e.type === "open" ? t("cd.opened") : t("cd.clicked", { host: host(e.url) }), href: null })),
+    ...(events ?? []).map((e) => {
+      const subject = (sentMessages ?? []).find((m) => m.id === e.message_id)?.subject;
+      return { key: `e${e.id}`, at: e.created_at, text: e.type === "open" ? (subject ? t("cd.openedSubject", { subject }) : t("cd.opened")) : t("cd.clicked", { host: host(e.url) }), href: null };
+    }),
     ...(visits ?? []).map((v) => ({ key: `v${v.id}`, at: v.created_at, text: t("cd.visited", { page: cleanText(`${v.host}${v.path}`, 300) }), href: null })),
     ...(inbound ?? []).map((m) => ({ key: `t${m.id}`, at: m.sent_at, text: `${m.kind === "reply" ? t("cd.replied") : m.kind === "bounce" ? t("cd.bounced") : t("cd.auto")}${m.subject ? `: ${m.subject}` : ""}`, href: `/app/unibox/${m.thread_id}` })),
   ]
     .filter((a) => a.at)
     .sort((a, b) => b.at.localeCompare(a.at))
+    // The same thing again within half an hour, often a mail client reloading images, reads as one line with a count.
+    .reduce<{ key: string; at: string; text: string; href: string | null; n: number }[]>((out, a) => {
+      const last = out[out.length - 1];
+      if (last && last.text === a.text && last.href === a.href && Date.parse(last.at) - Date.parse(a.at) <= 30 * 60_000) last.n++;
+      else out.push({ ...a, n: 1 });
+      return out;
+    }, [])
     .slice(0, 50);
   // Each source is read up to 50 rows, so the merged list may leave older entries out.
   const cut = [sentMessages, events, visits, inbound].some((list) => (list?.length ?? 0) >= 50);
@@ -229,6 +239,7 @@ export default async function ContactPage({
             {activity.map((a) => (
               <li key={a.key} className="flex justify-between gap-3">
                 {a.href ? <Link href={a.href} className="truncate text-sky-700 hover:underline">{a.text}</Link> : <span className="truncate">{a.text}</span>}
+                {a.n > 1 && <span className="shrink-0 text-xs text-slate-500">{t("cd.times", { n: a.n })}</span>}
                 <time dateTime={a.at} className="shrink-0 text-xs text-slate-500">
                   <LocalTime iso={a.at} locale={locale} />
                 </time>

@@ -197,7 +197,7 @@ export default function ImportPage() {
           <p className="text-sm text-slate-700">{t("ci.result", { created: result.created, updated: result.updated, skipped: result.skipped, invalid: result.invalid })}</p>
           <div className="flex flex-wrap items-center gap-3">
             {result.created + result.updated > 0 && <Link href={labelId ? `/app/campaigns/guided?audience=label:${labelId}` : "/app/campaigns/guided"} className={buttonClass()}>{t("ci.next")}</Link>}
-            <Link href="/app/contacts" className="text-sm font-medium text-sky-700 underline">{t("nav.contacts")}</Link>
+            <Link href={labelId ? `/app/contacts?label=${labelId}` : "/app/contacts"} className="text-sm font-medium text-sky-700 underline">{t("nav.contacts")}</Link>
           </div>
         </Card>
       )}

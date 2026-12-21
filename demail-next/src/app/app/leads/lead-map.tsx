@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n/client";
 import { MAX_RADIUS_M, parseSearchCoordinates } from "@/lib/leads/places";
 
 type Pin = { id: string; name: string; lat: number; lng: number; score: number };
@@ -9,7 +10,7 @@ type Leaflet = {
   map(el: HTMLElement): LeafletMap & { addLayer(l: unknown): void };
   tileLayer(url: string, o: object): { addTo(m: unknown): void };
   circle(c: [number, number], o: object): SearchCircle;
-  circleMarker(c: [number, number], o: object): { bindPopup(t: HTMLElement): unknown; addTo(m: unknown): void };
+  circleMarker(c: [number, number], o: object): { bindPopup(t: HTMLElement): unknown; addTo(m: unknown): void; remove(): void };
 };
 declare global {
   interface Window {
@@ -39,6 +40,9 @@ function load(): Promise<Leaflet> {
 export function LeadMap({ pins, center, radiusM, searchFormId, savedPlace }: {
   pins: Pin[]; center: [number, number]; radiusM?: number; searchFormId?: string; savedPlace?: string;
 }) {
+  const t = useT();
+  const [latitude, longitude] = center;
+  const [live, setLive] = useState<{ L: Leaflet; map: LeafletMap } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const pickCenter = useRef<(() => void) | null>(null);
   const [mapStatus, setMapStatus] = useState<"loading" | "ready" | "unavailable">("loading");
@@ -46,6 +50,7 @@ export function LeadMap({ pins, center, radiusM, searchFormId, savedPlace }: {
     let map: LeafletMap | null = null;
     let unbind: (() => void) | undefined;
     let cancelled = false;
+    const center: [number, number] = [latitude, longitude];
     load()
       .then((L) => {
         if (cancelled || !ref.current) return;
@@ -86,20 +91,7 @@ export function LeadMap({ pins, center, radiusM, searchFormId, savedPlace }: {
             pickCenter.current = null;
           };
         }
-        for (const p of pins) {
-          const color = p.score >= 70 ? "#059669" : p.score >= 40 ? "#d97706" : "#64748b";
-          const pop = document.createElement("div");
-          const name = document.createElement("strong");
-          name.textContent = p.name;
-          const details = document.createElement("a");
-          details.href = `#lead-${encodeURIComponent(p.id)}`;
-          details.className = "mt-1 block";
-          details.textContent = `View result · score ${p.score}`;
-          pop.append(name, details);
-          const marker = L.circleMarker([p.lat, p.lng], { radius: 7, color, fillColor: color, fillOpacity: 0.8 });
-          marker.bindPopup(pop);
-          marker.addTo(m);
-        }
+        setLive({ L, map: m });
         setMapStatus("ready");
       })
       .catch(() => { if (!cancelled) setMapStatus("unavailable"); });
@@ -108,23 +100,45 @@ export function LeadMap({ pins, center, radiusM, searchFormId, savedPlace }: {
       unbind?.();
       map?.remove();
     };
-  }, [pins, center, radiusM, searchFormId, savedPlace]);
+  }, [latitude, longitude, radiusM, searchFormId, savedPlace]);
+
+  // Drawn apart from the map, so new scores recolor the pins without moving the view. The page remounts this component for another search.
+  const drawn = JSON.stringify(pins);
+  useEffect(() => {
+    if (!live) return;
+    const markers = (JSON.parse(drawn) as Pin[]).map((p) => {
+      const color = p.score >= 70 ? "#059669" : p.score >= 40 ? "#d97706" : "#64748b";
+      const pop = document.createElement("div");
+      const name = document.createElement("strong");
+      name.textContent = p.name;
+      const details = document.createElement("a");
+      details.href = `#lead-${encodeURIComponent(p.id)}`;
+      details.className = "mt-1 block";
+      details.textContent = t("lf.pin", { n: p.score });
+      pop.append(name, details);
+      const marker = live.L.circleMarker([p.lat, p.lng], { radius: 7, color, fillColor: color, fillOpacity: 0.8 });
+      marker.bindPopup(pop);
+      marker.addTo(live.map);
+      return marker;
+    });
+    return () => markers.forEach((m) => m.remove());
+  }, [live, drawn, t]);
   return (
     <>
       <div className="relative isolate">
-        <div ref={ref} className="h-72 w-full bg-slate-100 lg:h-[28rem]" role="region" aria-label="Lead search map" />
+        <div ref={ref} className="h-72 w-full bg-slate-100 lg:h-[28rem]" role="region" aria-label={t("lf.map")} />
         {mapStatus !== "ready" && (
           <div role="status" className="pointer-events-none absolute inset-0 grid place-items-center px-4 text-center text-sm text-slate-600">
-            {mapStatus === "loading" ? "Loading map…" : "Map unavailable. You can still use the search form and results."}
+            {mapStatus === "loading" ? t("lf.mapLoading") : t("lf.mapDown")}
           </div>
         )}
       </div>
       {searchFormId && mapStatus === "ready" && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-4 py-2 text-sm">
-          <span className="text-slate-600">Pan the map to choose a search center.</span>
+          <span className="text-slate-600">{t("lf.mapPan")}</span>
           <button type="button" onClick={() => pickCenter.current?.()}
             className="rounded-md border border-slate-300 px-3 py-1.5 font-medium text-slate-800 hover:bg-slate-50">
-            Use map center
+            {t("lf.mapUse")}
           </button>
         </div>
       )}

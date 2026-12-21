@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { Field, Input, Select } from "@/components/ui/input";
+import { useT } from "@/lib/i18n/client";
+import { tLabel } from "@/lib/i18n";
+import { geoapifyCategories } from "@/lib/leads/geoapify";
 import { GOOGLE_COST_CENTS, LEAD_CATEGORY_OPTIONS } from "@/lib/leads/places";
 
 export function SearchFilters({ initialCategory, initialProvider, geoapifyEnabled, googleEnabled }: {
@@ -10,43 +13,45 @@ export function SearchFilters({ initialCategory, initialProvider, geoapifyEnable
   geoapifyEnabled: boolean;
   googleEnabled: boolean;
 }) {
+  const t = useT();
   const hasPreset = LEAD_CATEGORY_OPTIONS.some(([value]) => value === initialCategory);
   const [category, setCategory] = useState(hasPreset ? initialCategory : "custom");
   const [provider, setProvider] = useState(() => {
     if (initialProvider === "google" && googleEnabled) return "google";
     if (initialProvider === "overpass") return "overpass";
-    return geoapifyEnabled && hasPreset ? "geoapify" : "overpass";
+    return geoapifyEnabled && geoapifyCategories(initialCategory) ? "geoapify" : "overpass";
   });
   const custom = category === "custom";
+  const geoapifyFits = !!geoapifyCategories(category);
 
   return (
     <>
-      <Field label="Category">
+      <Field label={t("lf.category")}>
         <Select name={custom ? undefined : "category"} value={category} onChange={(event) => {
           const value = event.target.value;
           setCategory(value);
-          if (value === "custom" && provider === "geoapify") setProvider("overpass");
+          if (!geoapifyCategories(value) && provider === "geoapify") setProvider("overpass");
         }}>
-          {LEAD_CATEGORY_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          <option value="custom">Other category</option>
+          {LEAD_CATEGORY_OPTIONS.map(([value]) => <option key={value} value={value}>{tLabel(t, "lf.cat", value)}</option>)}
+          <option value="custom">{t("lf.catOther")}</option>
         </Select>
       </Field>
       {custom && (
-        <Field label={provider === "google" ? "Business category" : "OpenStreetMap tag"}>
-          <Input name="category" required maxLength={120} defaultValue={hasPreset ? "" : initialCategory} placeholder={provider === "google" ? "Heating repair" : "craft=plumber"} />
+        <Field label={provider === "google" ? t("lf.customGoogle") : t("lf.customTag")}>
+          <Input name="category" required maxLength={120} defaultValue={hasPreset ? "" : initialCategory} placeholder={provider === "google" ? t("lf.customGoogleHint") : "craft=plumber"} />
         </Field>
       )}
-      <Field label="Source">
+      <Field label={t("lf.source")}>
         <Select name="provider" value={provider} onChange={(event) => setProvider(event.target.value)}>
-          {geoapifyEnabled && <option value="geoapify" disabled={custom}>Geoapify Places</option>}
-          <option value="overpass">OpenStreetMap (free)</option>
-          {googleEnabled && <option value="google">Google Places (about {GOOGLE_COST_CENTS} US cents per search, estimate)</option>}
+          {geoapifyEnabled && <option value="geoapify" disabled={!geoapifyFits}>Geoapify Places</option>}
+          <option value="overpass">{t("lf.osm")}</option>
+          {googleEnabled && <option value="google">{t("lf.google", { n: GOOGLE_COST_CENTS })}</option>}
         </Select>
       </Field>
       {provider === "google" && (
         <label className="flex items-start gap-2 text-xs text-slate-600">
           <input type="checkbox" name="accept_cost" required className="wb-check mt-0.5" />
-          <span>I accept the estimated cost of about {GOOGLE_COST_CENTS} US cents for this search.</span>
+          <span>{t("lf.accept", { n: GOOGLE_COST_CENTS })}</span>
         </label>
       )}
     </>

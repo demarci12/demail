@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { buildOverpassQuery, parseOverpass } from "@/lib/leads/overpass";
 import { categoryFilters, parseGoogle } from "@/lib/leads/places";
 import { contactLinks, decodeCfEmail, extractEmails, extractOwners, extractPhones, extractSocials } from "@/lib/leads/extract";
+import { isForeignEmail, rankEmails } from "@/lib/leads/pick";
 import { reachability, scoreLead } from "@/lib/leads/score";
 import { parseRobots, robotsAllows } from "@/lib/leads/robots";
 import { assertPublicSite, readSite } from "@/lib/leads/site";
@@ -11,7 +12,7 @@ describe("overpass query", () => {
   test("builds a radius query for a preset", () => {
     const q = buildOverpassQuery({ latitude: 46.25, longitude: 20.15, radiusM: 2000, category: "restaurants" });
     expect(q).toContain('nwr["amenity"="restaurant"]["name"](around:2000,46.25000,20.15000);');
-    expect(q).toContain("out center tags 100;");
+    expect(q).toContain("out center tags 300;");
   });
   test("accepts one custom tag and refuses anything else", () => {
     expect(categoryFilters("shop=bakery")).toEqual(["shop=bakery"]);
@@ -66,6 +67,19 @@ describe("extraction", () => {
   test("picks same-host contact and about links", () => {
     const html = `<a href="/about-us">a</a><a href="/kapcsolat">k</a><a href="https://other.example/contact">x</a><a href="/blog">b</a><a href="/about-us">dup</a>`;
     expect(contactLinks(html, "https://shop.example/")).toEqual(["https://shop.example/about-us", "https://shop.example/kapcsolat"]);
+  });
+});
+
+describe("choosing an address", () => {
+  const site = "https://www.kovacsbolt.hu/";
+  test("prefers the business's own domain over a web agency's and a privacy desk", () => {
+    expect(rankEmails(["hello@webugynokseg.hu", "gdpr@kovacsbolt.hu", "kovacs@gmail.com", "Info@kovacsbolt.hu", "anna@kovacsbolt.hu"], site))
+      .toEqual(["info@kovacsbolt.hu", "anna@kovacsbolt.hu", "gdpr@kovacsbolt.hu", "kovacs@gmail.com", "hello@webugynokseg.hu"]);
+  });
+  test("knows which addresses belong to somebody else", () => {
+    expect(isForeignEmail("hello@webugynokseg.hu", site)).toBe(true);
+    expect(isForeignEmail("bolt@t-online.hu", site)).toBe(false);
+    expect(isForeignEmail("info@mail.kovacsbolt.hu", site)).toBe(false);
   });
 });
 

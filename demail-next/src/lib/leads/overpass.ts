@@ -1,7 +1,9 @@
 import { MAX_RADIUS_M, MAX_RESULTS, categoryFilters, cleanHttpUrl, type Place, type PlaceProvider, type PlaceQuery } from "./places";
 
 export const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
-const OVERPASS_FALLBACK_URL = "https://maps.vk.com/osm/tools/overpass/api/interpreter";
+const OVERPASS_URLS = [OVERPASS_URL, "https://overpass.private.coffee/api/interpreter", "https://maps.vk.com/osm/tools/overpass/api/interpreter"];
+// The public servers are often busy: the next one is asked after a failure, or after this long without an answer.
+const NEXT_SERVER_MS = 8000;
 export const OVERPASS_TIMEOUT_S = 25;
 
 const num = (v: number, min: number, max: number) => Number.isFinite(v) && v >= min && v <= max;
@@ -53,18 +55,39 @@ export const overpassProvider: PlaceProvider = {
   estimateCostCents: () => 0,
   async search(q, fetcher) {
     const data = new URLSearchParams({ data: buildOverpassQuery(q) });
-    const failures: string[] = [];
-    for (const endpoint of [OVERPASS_URL, OVERPASS_FALLBACK_URL]) {
-      try {
-        const res = await fetcher(`${endpoint}?${data}`, { headers: { Accept: "application/json" } });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const body = await res.json() as { elements?: unknown; remark?: unknown } | null;
-        if (!Array.isArray(body?.elements) || body.remark) throw new Error("Unusable map response");
-        return parseOverpass(body, q.category);
-      } catch (error) {
-        failures.push(error instanceof Error ? error.message : "unknown error");
-      }
-    }
-    throw new Error(`Overpass search failed: ${failures.join("; ")}`);
+    const stop = new AbortController();
+    const ask = async (endpoint: string) => {
+      const res = await fetcher(`${endpoint}?${data}`, { headers: { Accept: "application/json" }, signal: stop.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = await res.json() as { elements?: unknown; remark?: unknown } | null;
+      if (!Array.isArray(body?.elements) || body.remark) throw new Error("Unusable map response");
+      return parseOverpass(body, q.category);
+    };
+    return new Promise<Place[]>((resolve, reject) => {
+      const failures: string[] = [];
+      let asked = 0;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const next = () => {
+        clearTimeout(timer);
+        if (asked >= OVERPASS_URLS.length) return;
+        const endpoint = OVERPASS_URLS[asked++];
+        timer = setTimeout(next, NEXT_SERVER_MS);
+        ask(endpoint).then(
+          (places) => {
+            clearTimeout(timer);
+            resolve(places);
+            stop.abort();
+          },
+          (error) => {
+            failures.push(error instanceof Error ? error.message : "unknown error");
+            if (failures.length === OVERPASS_URLS.length) {
+              clearTimeout(timer);
+              reject(new Error(`Overpass search failed: ${failures.join("; ")}`));
+            } else if (failures.length === asked) next();
+          },
+        );
+      };
+      next();
+    });
   },
 };

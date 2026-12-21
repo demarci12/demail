@@ -6,37 +6,43 @@ import { sealFor } from "@/lib/crypto/secretbox";
 import { readGooglePlacesKey } from "./providers";
 import { verifyEmails } from "@/lib/verify/check";
 import { publicEnv } from "@/lib/env";
+import type { MessageKey } from "@/lib/i18n";
 import { MAX_RADIUS_M, categoryFilters, googleProvider, isWithinSearchRadius, type Fetcher, type Place, type PlaceProvider, type PlaceQuery } from "./places";
 import { overpassProvider } from "./overpass";
 import { geoapifyCategories, geoapifyGeocode, geoapifyProvider } from "./geoapify";
 import { readSite } from "./site";
+import { isForeignEmail, rankEmails } from "./pick";
 import { scoreLead, type EmailStatus } from "./score";
 
 // The lead tables are not in the generated database types yet, so this module talks to them through an untyped client.
 type Db = SupabaseClient;
 const db = () => createAdminClient() as unknown as Db;
 
-export const MAX_SITES_PER_CLICK = 15;
+const SITES_PER_BATCH = 15;
+const REUSE_MS = 30 * 24 * 60 * 60 * 1000;
+const ID_CHUNK = 100;
 const SITE_CONCURRENCY = 4;
 const SITE_BUDGET_MS = 40_000;
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const OVERPASS_GAP_MS = 1100;
-export type Outcome = { ok: boolean; message: string; searchId?: string };
+export type Outcome = { ok: boolean; message: MessageKey; vars?: Record<string, string | number>; searchId?: string };
 
 const userAgent = () => `Demail/1.0 (+${publicEnv().NEXT_PUBLIC_APP_URL})`;
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 
-// Public map services get one request at a time, at least a second apart.
-let gate: Promise<unknown> = Promise.resolve();
+// Each public map service gets one request at a time, at least a second apart.
+const gates = new Map<string, Promise<unknown>>();
 const politeFetch: Fetcher = (url, init) => {
-  const run = gate.then(async () => {
+  const host = new URL(url).host;
+  const run = (gates.get(host) ?? Promise.resolve()).then(async () => {
     try {
-      return await fetch(url, { ...init, headers: { ...init?.headers, "User-Agent": userAgent() }, signal: AbortSignal.timeout(30_000) });
+      const timeout = AbortSignal.timeout(30_000);
+      return await fetch(url, { ...init, headers: { ...init?.headers, "User-Agent": userAgent() }, signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout });
     } finally {
       await new Promise((r) => setTimeout(r, OVERPASS_GAP_MS));
     }
   });
-  gate = run.catch(() => undefined);
+  gates.set(host, run.catch(() => undefined));
   return run;
 };
 
@@ -44,7 +50,14 @@ async function cached<T>(admin: Db, kind: "overpass" | "geocode", key: string, l
   const k = hash(`${kind}:${key}`);
   const { data } = await admin.from("lead_cache").select("body, fetched_at").eq("cache_key", k).maybeSingle();
   if (data && Date.now() - new Date(data.fetched_at).getTime() < CACHE_TTL_MS) return data.body as T;
-  const body = await load();
+  let body: T;
+  try {
+    body = await load();
+  } catch (error) {
+    // Businesses and places rarely move, so an older answer beats none while the service is down.
+    if (data) return data.body as T;
+    throw error;
+  }
   await admin.from("lead_cache").upsert({ cache_key: k, kind, body, fetched_at: new Date().toISOString() });
   return body;
 }
@@ -91,35 +104,35 @@ function leadRow(org: string, searchId: string, p: Place) {
 // One member-clicked search: takes a call from today's cap, asks the provider (or today's cache) and stores the places as leads.
 export async function runSearch(org: string, userId: string, input: SearchInput): Promise<Outcome> {
   const admin = db();
-  if (!categoryFilters(input.category) && input.provider === "overpass") return { ok: false, message: "Pick a category, or type one OpenStreetMap tag such as shop=bakery." };
-  if (!(input.radiusM >= 100 && input.radiusM <= MAX_RADIUS_M)) return { ok: false, message: "The radius must be 100 m to 25 km." };
+  if (!categoryFilters(input.category) && input.provider === "overpass") return { ok: false, message: "lf.errTag" };
+  if (!(input.radiusM >= 100 && input.radiusM <= MAX_RADIUS_M)) return { ok: false, message: "lf.errRadius" };
   let provider: PlaceProvider = overpassProvider;
   const geoapifyKey = input.provider === "geoapify" ? process.env.GEOAPIFY_API_KEY?.trim() : undefined;
   if (input.provider === "geoapify") {
-    if (!geoapifyKey) return { ok: false, message: "Geoapify is not configured for this instance." };
-    if (!geoapifyCategories(input.category)) return { ok: false, message: "Choose a listed category for Geoapify. Custom OpenStreetMap tags need the OpenStreetMap source." };
+    if (!geoapifyKey) return { ok: false, message: "lf.errGeoapify" };
+    if (!geoapifyCategories(input.category)) return { ok: false, message: "lf.errGeoapifyCategory" };
     provider = geoapifyProvider(geoapifyKey);
   }
   if (input.provider === "google") {
     const key = await readGooglePlacesKey(admin, org);
-    if (!key) return { ok: false, message: "Google Places is not set up. An owner or admin can add a key on this page." };
+    if (!key) return { ok: false, message: "lf.errGoogleKey" };
     provider = googleProvider(key);
-    if (!input.acceptCost) return { ok: false, message: `Tick the box to accept the estimated cost of about ${provider.estimateCostCents()} US cents.` };
+    if (!input.acceptCost) return { ok: false, message: "lf.errCost", vars: { n: provider.estimateCostCents() } };
   }
   let where: Awaited<ReturnType<typeof resolvePlace>>;
   try {
     where = await resolvePlace(admin, input.place, geoapifyKey);
   } catch (error) {
     console.error("lead place lookup failed", error instanceof Error ? error.message : "unknown error");
-    return { ok: false, message: "The place lookup service is unavailable. Enter latitude and longitude to skip the lookup." };
+    return { ok: false, message: "lf.errLookup" };
   }
-  if (!where) return { ok: false, message: "Could not find that place. Try a town name or lat,lng." };
+  if (!where) return { ok: false, message: "lf.errPlace" };
   const { data: reserved, error: reserveError } = await admin.rpc("reserve_lead_usage", { p_org: org, p_kind: "search", p_amount: 1 });
-  if (reserveError) return { ok: false, message: "Could not check the search limit. Try again in a minute." };
-  if (reserved !== true) return { ok: false, message: "The daily search cap is reached." };
+  if (reserveError) return { ok: false, message: "lf.errLimitCheck" };
+  if (reserved !== true) return { ok: false, message: "lf.errSearchCap" };
   if (provider.id === "google") {
     const { data: g } = await admin.rpc("reserve_lead_usage", { p_org: org, p_kind: "google", p_amount: 1 });
-    if (g !== true) return { ok: false, message: "Google Places is off for this workspace or its daily cap is reached." };
+    if (g !== true) return { ok: false, message: "lf.errGoogleCap" };
   }
   const q: PlaceQuery = { ...where, radiusM: input.radiusM, category: input.category, place: input.place };
   let places: Place[];
@@ -130,7 +143,7 @@ export async function runSearch(org: string, userId: string, input: SearchInput)
   } catch (e) {
     console.error("lead search failed", e instanceof Error ? e.message : e);
     const sourceName = { google: "Google Places", geoapify: "Geoapify", overpass: "OpenStreetMap" }[provider.id];
-    return { ok: false, message: `${sourceName} could not complete the search. Try again or select another source.` };
+    return { ok: false, message: "lf.errSource", vars: { source: sourceName } };
   }
   places = places.filter((place) => isWithinSearchRadius(q, place));
   const { data: search, error } = await admin
@@ -138,14 +151,55 @@ export async function runSearch(org: string, userId: string, input: SearchInput)
     .insert({ organization_id: org, provider: provider.id, place: input.place.slice(0, 200), category: input.category.slice(0, 120), latitude: where.latitude, longitude: where.longitude, radius_m: input.radiusM, result_count: places.length, created_by: userId })
     .select("id")
     .single();
-  if (error || !search) return { ok: false, message: "Could not store the search." };
+  if (error || !search) return { ok: false, message: "lf.errStore" };
   if (places.length) {
     const { error: e } = await admin.from("leads").upsert(places.map((p) => leadRow(org, search.id, p)), { onConflict: "search_id,source_id", ignoreDuplicates: true });
-    if (e) return { ok: false, message: "Could not store the results." };
+    if (e) return { ok: false, message: "lf.errStore" };
+    await reuseReadSites(admin, org, search.id);
+    await linkKnownContacts(admin, org, search.id);
   }
-  return { ok: true, searchId: search.id, message: places.length
-    ? `Found ${places.length} places within the selected radius.`
-    : "This source returned no places within the selected radius." };
+  return { ok: true, searchId: search.id, message: places.length ? "lf.found" : "lf.foundNone", vars: { n: places.length } };
+}
+
+type SiteRow = { id: string; source_id: string; email: string | null; phone: string | null; category_match: boolean; socials: Record<string, string> | null };
+
+// A business whose website was read in an earlier search of this workspace keeps that result instead of being read again.
+async function reuseReadSites(admin: Db, org: string, searchId: string) {
+  const { data } = await admin.from("leads").select("id, source_id, email, phone, category_match, socials").eq("organization_id", org).eq("search_id", searchId).eq("site_status", "pending");
+  const rows = (data ?? []) as SiteRow[];
+  const since = new Date(Date.now() - REUSE_MS).toISOString();
+  for (let i = 0; i < rows.length; i += ID_CHUNK) {
+    const batch = rows.slice(i, i + ID_CHUNK);
+    const { data: known } = await admin.from("leads").select("source_id, email, email_status, phone, owner_name, socials, site_status, read_at")
+      .eq("organization_id", org).neq("search_id", searchId).in("source_id", batch.map((r) => r.source_id)).eq("site_status", "ok").gte("read_at", since).order("read_at", { ascending: true });
+    const latest = new Map((known ?? []).map((k) => [k.source_id as string, k]));
+    await Promise.all(batch.flatMap((row) => {
+      const k = latest.get(row.source_id);
+      if (!k) return [];
+      const email = (k.email as string | null) ?? row.email;
+      const emailStatus = (k.email ? k.email_status : null) as EmailStatus;
+      const phone = row.phone ?? (k.phone as string | null);
+      return [admin.from("leads").update({
+        email, email_status: emailStatus, phone, owner_name: k.owner_name, socials: k.socials, site_status: "ok", read_at: k.read_at,
+        score: scoreLead({ email, emailStatus, phone, siteStatus: "ok", categoryMatch: row.category_match }),
+      }).eq("id", row.id).eq("organization_id", org)];
+    }));
+  }
+}
+
+// Marks leads whose address is already a contact, so nobody is added or written to twice by accident.
+async function linkKnownContacts(admin: Db, org: string, searchId: string) {
+  const { data } = await admin.from("leads").select("id, email").eq("organization_id", org).eq("search_id", searchId).is("contact_id", null).not("email", "is", null);
+  const rows = (data ?? []) as { id: string; email: string }[];
+  for (let i = 0; i < rows.length; i += ID_CHUNK) {
+    const batch = rows.slice(i, i + ID_CHUNK);
+    const { data: contacts } = await admin.from("contacts").select("id, email").eq("organization_id", org).in("email", batch.map((r) => r.email.toLowerCase()));
+    const byEmail = new Map((contacts ?? []).map((c) => [String(c.email).toLowerCase(), c.id as string]));
+    await Promise.all(batch.flatMap((r) => {
+      const contactId = byEmail.get(r.email.toLowerCase());
+      return contactId ? [admin.from("leads").update({ contact_id: contactId }).eq("id", r.id).eq("organization_id", org)] : [];
+    }));
+  }
 }
 
 async function pool<T>(items: T[], deadline: number, fn: (item: T) => Promise<void>) {
@@ -157,27 +211,48 @@ async function pool<T>(items: T[], deadline: number, fn: (item: T) => Promise<vo
   );
 }
 
-// Reads the websites of picked leads (or the next pending ones), verifies the best address and rescores. One click reads at most 15 sites.
-export async function readLeadSites(org: string, searchId: string, ids: string[]): Promise<Outcome> {
+async function sitesLeftToday(admin: Db, org: string): Promise<number> {
+  const [{ data: settings }, { data: usage }] = await Promise.all([
+    admin.from("lead_settings").select("daily_site_limit").eq("organization_id", org).maybeSingle(),
+    admin.from("lead_usage").select("sites").eq("organization_id", org).eq("day", new Date().toISOString().slice(0, 10)).maybeSingle(),
+  ]);
+  return Math.max(0, (settings?.daily_site_limit ?? 200) - (usage?.sites ?? 0));
+}
+
+// Tries the best three addresses and keeps the first one that can receive mail. A stranger's domain is never called verified.
+async function chooseEmail(candidates: string[], website: string | null): Promise<{ email: string | null; status: EmailStatus }> {
+  const best = rankEmails(candidates, website).slice(0, 3);
+  if (best.length === 0) return { email: null, status: null };
+  const checked = await verifyEmails(best).catch(() => null);
+  if (!checked) return { email: best[0], status: "unknown" };
+  const at = Math.max(0, checked.findIndex((c) => c.status !== "invalid"));
+  const status = checked[at].status;
+  return { email: best[at], status: status === "valid" && isForeignEmail(best[at], website) ? "risky" : status };
+}
+
+export type SiteBatch = { read: number; emails: number; left: number; stop?: "cap" | "failed" };
+
+// Reads the next few unread websites of a search (or only the picked leads), checks the best address of each and rescores. The page calls it until nothing is left.
+export async function readLeadSites(org: string, searchId: string, ids: string[]): Promise<SiteBatch> {
   const admin = db();
-  let query = admin.from("leads").select("id, website, email, phone, category_match, socials").eq("organization_id", org).eq("search_id", searchId).eq("site_status", "pending").not("website", "is", null);
+  let query = admin.from("leads").select("id, website, email, phone, category_match, socials", { count: "exact" }).eq("organization_id", org).eq("search_id", searchId).eq("site_status", "pending").not("website", "is", null);
   if (ids.length) query = query.in("id", ids);
-  const { data: rows } = await query.limit(MAX_SITES_PER_CLICK);
-  if (!rows?.length) return { ok: true, message: "No unread websites in this search." };
+  const { data, count, error } = await query.order("score", { ascending: false }).limit(SITES_PER_BATCH);
+  const waiting = count ?? 0;
+  if (error) return { read: 0, emails: 0, left: 0, stop: "failed" };
+  if (!data?.length) return { read: 0, emails: 0, left: 0 };
+  const rows = data.slice(0, await sitesLeftToday(admin, org));
+  if (rows.length === 0) return { read: 0, emails: 0, left: waiting, stop: "cap" };
   const { data: reserved } = await admin.rpc("reserve_lead_usage", { p_org: org, p_kind: "site", p_amount: rows.length });
-  if (reserved !== true) return { ok: false, message: "The daily website cap would be passed. Pick fewer rows or wait for tomorrow." };
+  if (reserved !== true) return { read: 0, emails: 0, left: waiting, stop: "cap" };
   let read = 0;
   let emails = 0;
   await pool(rows, Date.now() + SITE_BUDGET_MS, async (l) => {
-    const r = await readSite(l.website as string).catch(() => ({ status: "unreachable" as const, data: { emails: [], phones: [], socials: {}, owners: [] }, pages: 0 }));
-    const email: string | null = (l.email as string | null) ?? r.data.emails[0] ?? null;
-    let emailStatus: EmailStatus = null;
-    if (email) {
-      emailStatus = (await verifyEmails([email]).catch(() => [{ status: "unknown" as const }]))[0].status;
-      emails++;
-    }
-    const phone: string | null = (l.phone as string | null) ?? r.data.phones[0] ?? null;
-    await admin
+    const website = l.website as string;
+    const r = await readSite(website).catch(() => ({ status: "unreachable" as const, data: { emails: [], phones: [], socials: {}, owners: [] }, pages: 0 }));
+    const { email, status: emailStatus } = await chooseEmail([...(l.email ? [l.email as string] : []), ...r.data.emails], website);
+    const phone: string | null = (l.phone as string | null) ?? r.data.phones[0]?.slice(0, 40) ?? null;
+    const { error: failed } = await admin
       .from("leads")
       .update({
         site_status: r.status,
@@ -191,9 +266,13 @@ export async function readLeadSites(org: string, searchId: string, ids: string[]
       })
       .eq("id", l.id)
       .eq("organization_id", org);
+    if (failed) return;
     read++;
+    if (email && emailStatus !== "invalid") emails++;
   });
-  return { ok: true, message: `Read ${read} of ${rows.length} websites, checked ${emails} email addresses.` };
+  if (emails) await linkKnownContacts(admin, org, searchId);
+  // Without progress the page would ask for the same websites for ever.
+  return { read, emails, left: Math.max(0, waiting - read), ...(read === 0 ? { stop: "failed" as const } : {}) };
 }
 
 export async function saveGoogleKey(org: string, key: string): Promise<void> {

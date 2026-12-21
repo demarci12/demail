@@ -20,7 +20,7 @@ export interface PlaceProvider {
   search(q: PlaceQuery, fetcher: Fetcher): Promise<Place[]>;
 }
 
-export const MAX_RESULTS = 100;
+export const MAX_RESULTS = 300;
 export const MAX_RADIUS_M = 25000;
 
 export function parseSearchCoordinates(place: string): [number, number] | null {
@@ -41,6 +41,16 @@ export const LEAD_CATEGORY_OPTIONS = [
   ["hotels", "Hotels and accommodation"],
   ["beauty", "Beauty and hair salons"],
   ["automotive", "Automotive"],
+  ["plumbers", "Plumbing and heating"],
+  ["electricians", "Electricians"],
+  ["builders", "Builders and renovation"],
+  ["dentists", "Dentists"],
+  ["vets", "Vets"],
+  ["lawyers", "Lawyers and notaries"],
+  ["accountants", "Accountants and tax advisors"],
+  ["realestate", "Real estate agencies"],
+  ["it", "IT companies"],
+  ["gyms", "Gyms and fitness"],
 ] as const;
 
 export function isWithinSearchRadius(query: PlaceQuery, place: Place): boolean {
@@ -64,6 +74,16 @@ export const CATEGORY_PRESETS: Record<string, string[]> = {
   hotels: ["tourism=hotel", "tourism=guest_house", "tourism=hostel"],
   beauty: ["shop=hairdresser", "shop=beauty"],
   automotive: ["shop=car_repair", "shop=car", "amenity=car_wash"],
+  plumbers: ["craft=plumber", "craft=hvac"],
+  electricians: ["craft=electrician"],
+  builders: ["craft=builder", "craft=carpenter", "craft=roofer", "craft=painter", "craft=tiler", "office=construction_company"],
+  dentists: ["amenity=dentist"],
+  vets: ["amenity=veterinary"],
+  lawyers: ["office=lawyer", "office=notary"],
+  accountants: ["office=accountant", "office=tax_advisor"],
+  realestate: ["office=estate_agent"],
+  it: ["office=it"],
+  gyms: ["leisure=fitness_centre"],
 };
 const FILTER = /^[a-z_:]{1,40}(=[a-z0-9_:;-]{1,60})?$/;
 
@@ -103,7 +123,7 @@ export function googleProvider(apiKey: string): PlaceProvider {
         signal: AbortSignal.timeout(12_000),
         headers: { "Content-Type": "application/json", "X-Goog-Api-Key": apiKey, "X-Goog-FieldMask": GOOGLE_FIELDS },
         body: JSON.stringify({
-          textQuery: `${q.category} in ${q.place}`.slice(0, 200),
+          textQuery: `${LEAD_CATEGORY_OPTIONS.find(([id]) => id === q.category)?.[1] ?? q.category} in ${q.place}`.slice(0, 200),
           pageSize: 20,
           locationBias: { circle: { center: { latitude: q.latitude, longitude: q.longitude }, radius: Math.min(q.radiusM, 50000) } },
         }),

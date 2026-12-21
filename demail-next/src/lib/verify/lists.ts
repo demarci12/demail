@@ -22,7 +22,8 @@ export const ROLE_LOCALS = new Set([
 export const FREE_PROVIDERS = new Set([
   "gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.uk", "yahoo.de", "yahoo.fr", "outlook.com", "hotmail.com", "hotmail.co.uk", "live.com",
   "msn.com", "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "gmx.com", "gmx.de", "gmx.net", "web.de", "mail.com", "zoho.com",
-  "yandex.com", "yandex.ru", "mail.ru", "fastmail.com", "freemail.hu", "citromail.hu", "t-online.de", "libero.it", "orange.fr", "laposte.net",
+  "yandex.com", "yandex.ru", "mail.ru", "fastmail.com", "freemail.hu", "citromail.hu", "t-online.hu", "upcmail.hu", "chello.hu", "invitel.hu",
+  "digikabel.hu", "vipmail.hu", "indamail.hu", "t-online.de", "libero.it", "orange.fr", "laposte.net",
 ]);
 
 // Misspellings seen in real lists, and the provider each one was meant to be.

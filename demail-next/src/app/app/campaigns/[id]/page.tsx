@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { placeholders } from "@/lib/copy-check";
 import { notFound } from "next/navigation";
 import { readRows } from "@/lib/read-rows";
 import { getOrgContext } from "@/lib/org";
@@ -226,6 +227,14 @@ async function StatsTable({ title, first, lines }: { title: string; first: strin
     </div>
   );
 }
+// Placeholder text such as xxx or [first name]; the campaign cannot start while any is left.
+async function BlankNote({ texts }: { texts: (string | null)[] }) {
+  const found = placeholders(...texts);
+  if (!found.length) return null;
+  const t = await getT();
+  return <p className="mb-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900">{t("cc.placeholder", { found: found.slice(0, 5).join(", ") })}</p>;
+}
+
 export default async function CampaignPage({
   params,
   searchParams,
@@ -502,12 +511,15 @@ export default async function CampaignPage({
                     );
                   })()
                 ) : (
+                  <>
+                  {s.type === "email" && <BlankNote texts={[s.subject, s.body_plain]} />}
                   <KeepForm keep={`step:${s.id}`} action={updateStep.bind(null, id, s.id, s.type)} className="flex flex-col gap-3">
                     {s.type === "email" ? <EmailFields subject={s.subject} body={s.body_plain} name={s.name} /> : <WaitFields seconds={s.wait_seconds} />}
                     <Button type="submit" variant="secondary" disabled={locked}>
                       {t("cm.saveStep")}
                     </Button>
                   </KeepForm>
+                  </>
                 )}
                 {s.type === "email" && <Preview subject={s.subject ?? ""} body={s.body_plain ?? ""} html={s.body_html} data={sampleData} to={previewTo} />}
                 {stepVariants
@@ -523,6 +535,7 @@ export default async function CampaignPage({
                         </form>
                       </div>
                       {followUp && <p className="mb-2 text-xs text-slate-500">{threadHint}</p>}
+                      <BlankNote texts={[v.subject, v.body_plain]} />
                       <KeepForm keep={`variant:${v.id}`} action={updateVariant.bind(null, id, v.id)} className="flex flex-col gap-3">
                         <EmailFields subject={v.subject} body={v.body_plain} withName={false} />
                         <Button type="submit" variant="secondary" disabled={locked}>

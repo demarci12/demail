@@ -1,3 +1,5 @@
+import { TIME_MARK } from "@/lib/time-mark";
+import { LocalTimeIn } from "@/components/ui/local-time";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { PROMOTION_Z, type PromotionState } from "@/lib/send/rules";
@@ -42,7 +44,7 @@ export async function PromotionPanel({ campaignId, step, state, decided }: { cam
   const verdict =
     step.promoted_label !== null
       ? step.promoted_at
-        ? t("pm.promotedOn", { label: step.promoted_label, date: new Date(step.promoted_at).toISOString().slice(0, 10) })
+        ? <LocalTimeIn text={t("pm.promotedOn", { label: step.promoted_label, date: TIME_MARK })} iso={new Date(step.promoted_at).toISOString()} style="day" />
         : t("pm.promoted", { label: step.promoted_label })
       : !step.promote_winner
         ? t("pm.off")

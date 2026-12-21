@@ -1,3 +1,5 @@
+import { TIME_MARK } from "@/lib/time-mark";
+import { LocalTimeIn } from "@/components/ui/local-time";
 import { getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n";
 const TONE: Record<string, string> = {
@@ -39,7 +41,7 @@ export async function VerifyBadge({
         {flags.includes("role") && reason !== "role" && <span className="rounded-full border border-slate-200 px-2 py-0.5 text-xs text-slate-600">{t("vb.roleAddr")}</span>}
       </span>
       {suggestion && <span className="text-slate-600">{t("vb.suggest", { address: suggestion })}</span>}
-      {verifiedAt && <time dateTime={verifiedAt} className="text-xs text-slate-500">{t("vb.checked", { date: new Date(verifiedAt).toISOString().slice(0, 10) })}</time>}
+      {verifiedAt && <span className="text-xs text-slate-500"><LocalTimeIn text={t("vb.checked", { date: TIME_MARK })} iso={new Date(verifiedAt).toISOString()} style="day" /></span>}
     </div>
   );
 }

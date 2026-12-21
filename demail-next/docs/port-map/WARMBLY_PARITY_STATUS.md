@@ -41,10 +41,10 @@
 | WB-033 | Partial | Campaign and contact lists expose workspace views and filters. Add explicit partial-state behavior for campaign/folder selection and search. |
 | WB-034 | Gap | Unibox compose and internal campaign analytics exist. Add direct-mail volume and engagement with independent denominators. |
 | WB-035 | Partial | Contact detail carries timeline event labels; click-burst tests verify machine classification. Align qualified origin labels across timeline and analytics. |
-| WB-036 | Partial | Contact details load a bounded recent timeline. Add searching and paging across selected history and explicit partial-result feedback. |
-| WB-037 | Partial | MCP lists campaign enrollments with stored status and send timing. Surface scheduler-backed progress and next actions on contact detail. |
+| WB-036 | Partial | Contact details load a bounded recent timeline, say when older entries are left out, and link replies to their unibox thread. Add searching and paging across selected history. |
+| WB-037 | Partial | Contact detail shows each enrollment's next email, its planned time in the viewer's timezone, a held campaign, or why sending stopped (`src/lib/enrollment-progress.ts`, `tests/unit/enrollment-progress.test.ts`). Add per-contact next actions such as stopping one enrollment. |
 | WB-038 | Partial | Email verification migrations and `verify-syntax.test.ts` cover verification foundations. Audit stale-result rejection for address changes and preserve first-touch acquisition. |
-| WB-039 | Partial | Contacts list and bulk actions exist. Verify a shared selection predicate for preview and execution, including counts and filtered selection. |
+| WB-039 | Partial | Bulk actions run on the ticked ids only (up to 100), and enroll and delete report the database's own counts. Add selection of every contact matching a filter, sharing one predicate for the preview count and the action. |
 | WB-040 | Partial | CSV mappings have `csv-mapping.test.ts`; the import action validates parsed rows. Bind the confirmed mapping to the file actually committed. |
 | WB-041 | Partial | Contact import writes batches and has a subsequent verification pass. Add durable job identity, checkpoints and restart-safe progress. |
 | WB-042 | Partial | `/app/contacts/export` exposes CSV export. Verify bounded memory, explicit partial downloads and consistent cancellation and unknown-count behavior. |

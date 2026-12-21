@@ -1,5 +1,6 @@
 import { LocalTime, LocalTimeIn } from "@/components/ui/local-time";
 import { TIME_MARK } from "@/lib/time-mark";
+import { bandReason } from "@/lib/deliverability/band-reason";
 import { CopyField } from "@/components/ui/copy-field";
 import { readRows } from "@/lib/read-rows";
 import { getOrgContext } from "@/lib/org";
@@ -141,7 +142,7 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
                   <td className="p-3">{h?.sent_7d ?? 0}</td>
                   <td className="p-3">{pct(h?.bounce_rate ?? 0)}</td>
                   <td className="p-3">{pct(h?.complaint_rate ?? 0, 2)}</td>
-                  <td className="p-3 text-slate-600">{h?.reason ?? t("dl.none")}</td>
+                  <td className="p-3 text-slate-600">{h?.reason ? bandReason(h.reason, t) : t("dl.none")}</td>
                   <td className="p-3 text-slate-500">{changed ? <LocalTime iso={new Date(changed).toISOString()} /> : t("dl.none")}</td>
                 </tr>
               );

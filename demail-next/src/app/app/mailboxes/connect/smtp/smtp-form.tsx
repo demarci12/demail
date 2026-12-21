@@ -49,10 +49,11 @@ export function SmtpForm() {
         <Field label={t("mb.smtpUser")}>
           <Input name="smtp_username" defaultValue={p.smtpUsername} autoComplete="off" placeholder={t("mb.smtpUserHint")} />
         </Field>
-        <Field label={p.id === "resend" ? "Resend API key" : t("mb.smtpPassword")}>
+        <Field label={p.id === "resend" ? t("mb.resendKey") : t("mb.smtpPassword")}>
           <Input name="smtp_password" type="password" autoComplete="new-password" required />
         </Field>
       </fieldset>
+      {!p.imap && <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900">{t("mb.sendOnlyNote")}</p>}
       {p.imap && <fieldset key={`imap-${preset}`} className="grid gap-3 rounded-md border border-slate-200 p-3 sm:grid-cols-4">
         <legend className="px-1 text-sm font-medium">{t("mb.smtpReading")}</legend>
         <label className="flex items-center gap-2 text-sm sm:col-span-4">

@@ -1254,6 +1254,8 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "mb.inboxNone": "Még nincs ellenőrzött levél",
   "mb.warmupStopped": "Nem fut",
   "mb.needsImap": "IMAP szükséges",
+  "mb.resendKey": "Resend API-kulcs",
+  "mb.sendOnlyNote": "Ez a szolgáltatás csak küldeni tud. A Demail addig nem látja a válaszokat és nem melegíti be a postafiókot, amíg hozzá nem adja azt a postafiókot, ahová a levelei érkeznek. Ezt a csatlakoztatás után azonnal megteheti a Postafiók hozzáadása gombbal.",
   "mb.whyNoImap": "Ez a postafiók csak küldeni tud, mert nincs hozzá IMAP-kiszolgáló. A bemelegítésnek olvasnia kell a postafiókot, hogy lássa, hová érkeztek a levelek. Adja hozzá a beérkező mappáját a bemelegítéshez és a válaszok megjelenítéséhez.",
   "mb.whyOff": "A bemelegítés ki van kapcsolva. Kapcsolja be, és napi néhány hétköznapi levéllel indul.",
   "mb.whyOffAlone": "A bemelegítéshez legalább két csatlakoztatott postafiók kell ebben a munkaterületben, mert egymásnak írnak. Csatlakoztasson még egyet, majd kapcsolja be mindkettőn a bemelegítést.",

@@ -1253,6 +1253,8 @@ export const en = {
   "mb.inboxNone": "Nothing checked yet",
   "mb.warmupStopped": "Not running",
   "mb.needsImap": "Needs IMAP",
+  "mb.resendKey": "Resend API key",
+  "mb.sendOnlyNote": "This service can only send. Demail will not see replies or warm the mailbox up until you add the inbox where its emails arrive. You can do that right after connecting, with Add its inbox.",
   "mb.whyNoImap": "This mailbox can only send, because it has no IMAP server. Warmup has to read the mailbox to see where mail landed. Add its inbox to use warmup and to see replies.",
   "mb.whyOff": "Warmup is off. Turn it on to start with a few ordinary emails a day.",
   "mb.whyOffAlone": "Warmup needs at least two connected mailboxes in this workspace, because they write to each other. Connect one more, then turn warmup on for both.",

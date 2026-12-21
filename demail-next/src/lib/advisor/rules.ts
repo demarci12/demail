@@ -92,7 +92,8 @@ export function detect(s: Snapshot, now: Date): Finding[] {
     if (live && m.status === "active" && s.deafIds.has(m.id)) {
       out.push({
         ...base, rule: "replies_unseen", severity: "high", changes: [],
-        vars: { campaigns: stat.active_campaigns, sent: stat.sent_30d }, href: "/app/mailboxes/connect/smtp",
+        vars: { campaigns: stat.active_campaigns, sent: stat.sent_30d },
+        href: m.provider === "smtp" ? `/app/mailboxes/inbox/${m.id}` : "/app/mailboxes/connect/smtp",
       });
     }
 

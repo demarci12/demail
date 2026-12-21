@@ -984,6 +984,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "rv.needActiveSender": "Indítás előtt aktiváljon legalább egy hozzárendelt feladót.",
   "rv.loadFailed": "A kampány ellenőrzéseit nem sikerült betölteni. Frissítse az áttekintést az indítás jóváhagyása előtt.",
   "rv.launchDecision": "Indítás jóváhagyása",
+  "rv.launchEmpty": "Még senki sincs felvéve. Most is elindíthatja: a később hozzáadott névjegyek maguktól kezdik kapni a leveleket.",
   "rv.needContacts": "Nincs beiratkozott névjegy.",
   "rv.title": "Áttekintés: {name}",
   "rv.intro": "Az indítás jóváhagyása előtt ellenőrizze a feladókat, a személyre szabást és a címzetteket. A leiratkozott és tiltólistás címzettek kimaradnak, a hiányos kötelező mezőkkel rendelkező küldések leállnak.",

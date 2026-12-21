@@ -226,9 +226,13 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
           <p className="text-sm text-slate-700">{t("ub.status")}: {tLabel(t, "st", campaign.status)}</p>
           {canWrite && campaign.status !== "active" && (
             <form action={launchCampaign.bind(null, id)}>
-              <Button type="submit" className="w-full">{campaign.status === "paused" ? t("cm.resume") : t("cm.launch")}</Button>
+              {/* The database refuses these two anyway; the button says so before the click. */}
+              <Button type="submit" className="w-full" disabled={emailSteps.length === 0 || !senders?.some((sender) => sender.status === "active")}>
+                {campaign.status === "paused" ? t("cm.resume") : t("cm.launch")}
+              </Button>
             </form>
           )}
+          {canWrite && campaign.status !== "active" && !activeCount && emailSteps.length > 0 && <p className="text-[12px] text-slate-600">{t("rv.launchEmpty")}</p>}
           <Link href={`/app/campaigns/${id}`} className="inline-block text-sm text-sky-700">
             {t("rv.backCampaign")}
           </Link>

@@ -983,6 +983,7 @@ export const en = {
   "rv.needActiveSender": "Activate at least one assigned sender before launching.",
   "rv.loadFailed": "Could not load all campaign checks. Refresh the review before approving launch.",
   "rv.launchDecision": "Launch approval",
+  "rv.launchEmpty": "Nobody is enrolled yet. You can launch now: contacts you add later start receiving emails on their own.",
   "rv.needContacts": "No contacts are enrolled.",
   "rv.title": "Review: {name}",
   "rv.intro": "Review senders, personalization and recipients before approving launch. Demail skips unsubscribed or suppressed contacts and stops enrollments that lack required merge values.",

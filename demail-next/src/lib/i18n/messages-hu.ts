@@ -507,4 +507,10 @@ export const messagesHu: Record<string, string> = {
   "Could not change the conversation": "A beszélgetést nem sikerült módosítani.",
   "Could not delete the segment": "A szegmenst nem sikerült törölni.",
   "Saved": "Mentve.",
+  "A condition goes to this step. Change that condition first": "Egy feltétel erre a lépésre mutat. Először azt a feltételt módosítsa.",
+  "Activate at least one assigned sender before sending": "Küldés előtt aktiváljon legalább egy hozzárendelt feladót.",
+  "Add at least one email step before launching": "Indítás előtt adjon hozzá legalább egy e-mail-lépést.",
+  "Every branch must point to a later step or end its path": "Minden feltételnek egy későbbi lépésre kell mutatnia, vagy le kell zárnia az útvonalát.",
+  "Resolve pending sends before changing step order": "A lépések sorrendjének módosítása előtt rendezze a függőben lévő küldéseket.",
+  "That move would send a condition backwards. Change its targets first": "Ezzel a feltétel visszafelé mutatna. Először módosítsa a céljait.",
 };

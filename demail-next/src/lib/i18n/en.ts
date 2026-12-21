@@ -2383,5 +2383,15 @@ export const en = {
   "im.errBatch": "Part of the file could not be accepted.",
   "im.errServer": "Something went wrong while saving. Please try again.",
   "im.errConnection": "The connection was lost. Please try again.",
+  "cc.title": "Email text",
+  "cc.fine": "Nothing in your emails looks like bulk mail or a broken code.",
+  "cc.code": "This would be sent exactly as typed: {found}. Codes need two braces on each side and a field name without spaces, like {example}.",
+  "cc.phrases": "These phrases make it read like bulk mail: {found}. Write it the way you would to one person.",
+  "cc.links": "Your first email has {n} links. Keep one or none: you want a reply, not a click.",
+  "cc.shouting": "The subject shouts. Use normal capitals and no more than one exclamation mark.",
+  "cc.edit": "Edit the emails",
+  "ad.broken_code.problem": "Emails in \"{name}\" contain codes that people will see exactly as typed.",
+  "ad.broken_code.numbers": "Found: {codes}. Contacts still to email: {waiting}.",
+  "ad.broken_code.cta": "Fix the emails",
 } as const;
 export type MessageKey = keyof typeof en;

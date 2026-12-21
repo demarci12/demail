@@ -1,4 +1,5 @@
 import type { Database } from "@/lib/database.types";
+import { brokenCodes } from "@/lib/copy-check";
 import { FREE_PROVIDERS } from "@/lib/verify/lists";
 import { canWarm, warmupSetup } from "@/lib/warmup/status";
 
@@ -22,7 +23,7 @@ export const LIMITS = {
   blocklistMaxAgeDays: 3,
 } as const;
 
-export const RULES = ["complaint_rate", "bounce_rate", "domain_auth", "blocklist", "campaign_no_sender", "mailbox_disconnected", "new_mailbox_fast", "campaign_no_contacts", "replies_unseen", "warmup_off"] as const;
+export const RULES = ["complaint_rate", "bounce_rate", "domain_auth", "blocklist", "campaign_no_sender", "mailbox_disconnected", "new_mailbox_fast", "campaign_no_contacts", "replies_unseen", "warmup_off", "broken_code"] as const;
 export type Rule = (typeof RULES)[number];
 export type Severity = "critical" | "high" | "medium";
 export const SEVERITY_RANK: Record<Severity, number> = { critical: 3, high: 2, medium: 1 };
@@ -52,6 +53,8 @@ export type Snapshot = {
   deafIds: ReadonlySet<string>;
   mailboxStats: Functions["advisor_mailbox_stats"]["Returns"];
   campaigns: Functions["advisor_campaign_stats"]["Returns"];
+  // Every text the running campaigns send, alternative versions included.
+  emails: { campaign_id: string; subject: string | null; body_plain: string | null }[];
   domains: Pick<Tables["sending_domains"]["Row"], "domain" | "spf_status" | "dkim_status" | "dmarc_status" | "spf_record" | "last_checked_at">[];
   listings: Pick<Tables["dnsbl_results"]["Row"], "domain" | "list" | "checked_at">[];
 };
@@ -173,6 +176,15 @@ export function detect(s: Snapshot, now: Date): Finding[] {
       out.push({ ...base, rule: "campaign_no_contacts", severity: "medium", vars: { enrolled: c.enrolled }, href: `/app/campaigns/${c.campaign_id}#campaign-contacts` });
     } else if (c.sendable === 0) {
       out.push({ ...base, rule: "campaign_no_sender", severity: "critical", vars: { senders: c.senders, waiting: c.waiting }, href: `/app/campaigns/${c.campaign_id}#campaign-senders` });
+    }
+  }
+  for (const c of s.campaigns) {
+    const codes = [...new Set(s.emails.filter((e) => e.campaign_id === c.campaign_id).flatMap((e) => brokenCodes(e.subject, e.body_plain)))];
+    if (codes.length > 0) {
+      out.push({
+        rule: "broken_code", severity: "high", subject: c.campaign_id, name: c.name, vars: { codes: codes.slice(0, 3).join(", "), waiting: c.waiting },
+        mailboxIds: [], href: `/app/campaigns/${c.campaign_id}#campaign-steps`, changes: [], manageOnly: false,
+      });
     }
   }
   // Cold email from mailboxes that could be warming each other but are not. One finding, because one button turns them all on.

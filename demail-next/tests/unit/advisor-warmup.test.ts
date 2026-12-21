@@ -8,7 +8,7 @@ const box = (id: string, over: Partial<Snapshot["mailboxes"][number]> = {}): Sna
 });
 const found = (mailboxes: Snapshot["mailboxes"], campaigns: Record<string, number>, imap: string[] = []) =>
   detect({
-    mailboxes, imapIds: new Set(imap), deafIds: new Set(), campaigns: [], domains: [], listings: [],
+    mailboxes, emails: [], imapIds: new Set(imap), deafIds: new Set(), campaigns: [], domains: [], listings: [],
     mailboxStats: mailboxes.map((m) => ({ mailbox_id: m.id, sent_30d: 7, sent_1d: 0, bounces_30d: 0, complaints_30d: 0, active_campaigns: campaigns[m.id] ?? 0 })),
   }, now).filter((f) => f.rule === "warmup_off");
 

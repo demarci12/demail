@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
 import { Alert, Card, PageFrame } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { copyIssues } from "@/lib/copy-check";
 import { requiredEmailFields } from "@/lib/merge";
 import { launchCampaign } from "../../actions";
 import { getT } from "@/lib/i18n/server";
@@ -51,8 +52,8 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
   const checks = emailSteps.flatMap((s) => {
     const stepVariants = (variants ?? []).filter((v) => v.step_id === s.id);
     const label = s.name?.trim() || (s.subject ?? "").slice(0, 60) || t("cm.email");
-    const a = { key: s.id, title: `${s.index}. ${label}${stepVariants.length ? `, ${t("cm.variantA")}` : ""}`, fields: requiredEmailFields(s.subject, s.body_plain, s.body_html) };
-    return [a, ...stepVariants.map((v) => ({ key: v.id, title: `${s.index}. ${label}, ${t("cm.variant", { label: v.label })}`, fields: requiredEmailFields(v.subject, v.body_plain) }))];
+    const a = { key: s.id, title: `${s.index}. ${label}${stepVariants.length ? `, ${t("cm.variantA")}` : ""}`, fields: requiredEmailFields(s.subject, s.body_plain, s.body_html), issues: copyIssues({ subject: s.subject, body: s.body_plain, first: s.index === 1 }) };
+    return [a, ...stepVariants.map((v) => ({ key: v.id, title: `${s.index}. ${label}, ${t("cm.variant", { label: v.label })}`, fields: requiredEmailFields(v.subject, v.body_plain), issues: copyIssues({ subject: v.subject, body: v.body_plain, first: s.index === 1 }) }))];
   });
   const results = await Promise.all(
     checks.map(async (c) => {
@@ -63,6 +64,7 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
   );
   if (results.some(({ error }) => error)) return loadFailure;
   const withBlanks = results.filter((r) => r.rows.length > 0);
+  const withIssues = checks.filter((c) => c.issues.length > 0);
   const blockedRows = blocked ?? [];
   const blockedTotal = Number(blockedRows[0]?.total ?? 0);
   const setupIssues: string[] = [];
@@ -114,6 +116,30 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
               })}
             </ul>
           </Card>
+          {emailSteps.length > 0 && (
+            <Card>
+              <h2 className="mb-3 font-medium">{t("cc.title")}</h2>
+              {withIssues.length === 0 ? (
+                <p className="text-sm text-slate-600">{t("cc.fine")}</p>
+              ) : (
+                <div className="flex flex-col gap-4">
+                  {withIssues.map((c) => (
+                    <div key={c.key}>
+                      <h3 className="mb-1 text-sm font-medium break-words">{c.title}</h3>
+                      <ul className="flex flex-col gap-1 text-sm break-words">
+                        {c.issues.map((x) => (
+                          <Issue key={x.kind}>
+                            {x.kind === "code" ? t("cc.code", { found: x.found, example: "{{first_name|there}}" }) : x.kind === "phrases" ? t("cc.phrases", { found: x.found }) : x.kind === "links" ? t("cc.links", { n: x.n }) : t("cc.shouting")}
+                          </Issue>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                  <Link href={`/app/campaigns/${id}#campaign-steps`} className="text-sm text-sky-700">{t("cc.edit")}</Link>
+                </div>
+              )}
+            </Card>
+          )}
           <Card>
             <h2 className="mb-3 font-medium">{t("rv.merge")}</h2>
             {withBlanks.length === 0 ? (

@@ -1,6 +1,7 @@
 import Papa from "papaparse";
+import { normalizeTimezone } from "@/lib/timezone";
 
-export const CONTACT_FIELDS = ["email", "first_name", "last_name", "company", "phone"] as const;
+export const CONTACT_FIELDS = ["email", "first_name", "last_name", "company", "phone", "timezone"] as const;
 export type ContactField = (typeof CONTACT_FIELDS)[number];
 // A column maps to a core field, to a custom field under its own header, or is ignored.
 export type ColumnTarget = ContactField | "custom" | "ignore";
@@ -14,6 +15,7 @@ const GUESSES: Record<ContactField, string[]> = {
   last_name: ["last name", "lastname", "last_name", "surname", "family name"],
   company: ["company", "organization", "organisation", "company name"],
   phone: ["phone", "phone number", "mobile", "tel", "telephone"],
+  timezone: ["timezone", "time zone", "time_zone"],
 };
 
 function csvHeader(text: string): { offset: number; delimiter?: string; mixed: boolean } {
@@ -96,6 +98,18 @@ export function applyMapping(rows: Record<string, string>[], mapping: Record<str
     }
     return out;
   });
+}
+
+// Unreadable timezones are dropped, never guessed at; the caller shows how many.
+export function readTimezones(rows: ImportRow[]): { rows: ImportRow[]; unreadable: number } {
+  let unreadable = 0;
+  const out = rows.map((row) => {
+    if (!row.timezone?.trim()) return row;
+    const timezone = normalizeTimezone(row.timezone) ?? undefined;
+    if (!timezone) unreadable++;
+    return { ...row, timezone };
+  });
+  return { rows: out, unreadable };
 }
 
 export function importEmail(email?: string): string {

@@ -14,12 +14,25 @@ function snippetOf(text: string) {
   return text.replace(/\s+/g, " ").trim().slice(0, 200);
 }
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+// Warmup mail and answers to it belong to warmup alone: never to Unibox, reply handling, analytics or automations.
+async function isWarmup(admin: Admin, org: string, m: Inbound) {
+  const ids = [...new Set([m.rfcMessageId, m.inReplyTo, ...m.references].filter((id): id is string => !!id))].slice(0, 50);
+  const lookups = [];
+  if (ids.length > 0) lookups.push(admin.from("warmup_messages").select("id").eq("organization_id", org).in("rfc_message_id", ids).limit(1));
+  if (m.headers.ref && UUID.test(m.headers.ref)) lookups.push(admin.from("warmup_messages").select("id").eq("organization_id", org).eq("id", m.headers.ref).limit(1));
+  const found = await Promise.all(lookups);
+  if (found.some((r) => r.error)) throw new SyncError("Could not check for warmup mail");
+  return found.some((r) => (r.data ?? []).length > 0);
+}
+
 // Stores one matched inbound message and applies its effect; returns the kind stored or null when ignored.
 export async function ingest(admin: Admin, mailbox: Pick<Mailbox, "id" | "email" | "organization_id">, m: Inbound) {
   if (m.fromEmail === mailbox.email.toLowerCase()) return null;
   const match = await matchInbound(admin, mailbox, m);
   if (!match) return null;
   const org = mailbox.organization_id;
+  if (await isWarmup(admin, org, m)) return null;
   if (match.thread) {
     const { data: dupe, error } = await admin.from("thread_messages").select("id")
       .eq("organization_id", org).eq("thread_id", match.thread.id).eq("provider_message_id", m.providerMessageId).maybeSingle();

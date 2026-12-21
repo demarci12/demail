@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { contactPersonName } from "@/lib/contact-name";
+import { normalizeTimezone } from "@/lib/timezone";
 import { campaignSettingsFields, campaignWindowError, orderedCampaignWindow } from "@/lib/campaign-settings";
 
 const text = (max: number) => z.string().trim().max(max);
@@ -11,6 +12,12 @@ export const contactCreate = z.object({
   last_name: contactPersonName,
   company: text(200).nullish(),
   phone: text(50).nullish(),
+  timezone: text(64).nullish().transform((value, ctx) => {
+    if (!value) return value === undefined ? undefined : null;
+    const name = normalizeTimezone(value);
+    if (!name) ctx.addIssue({ code: "custom", message: "use an IANA timezone such as Europe/Budapest" });
+    return name;
+  }),
   custom_fields: z.record(z.string().max(60), z.union([z.string().max(1000), z.number(), z.boolean(), z.null()])).refine((o) => Object.keys(o).length <= 50, "at most 50 custom fields").optional(),
 });
 export const contactUpdate = contactCreate
@@ -30,10 +37,10 @@ export const campaignUpdate = mutableCampaignSettings
 export const listQuery = z.object({ limit: z.string().optional(), cursor: z.string().optional() });
 export const contactListQuery = listQuery.extend({ email: z.string().max(320).optional() });
 
-export const CONTACT_COLUMNS = "id, email, first_name, last_name, company, phone, custom_fields, subscribed, created_at, updated_at";
+export const CONTACT_COLUMNS = "id, email, first_name, last_name, company, phone, timezone, timezone_guess, custom_fields, subscribed, created_at, updated_at";
 export const LABEL_COLUMNS = "id, name, color, created_at";
 export const CAMPAIGN_COLUMNS = "id, name, status, stop_on_reply, daily_limit, timezone, send_days, send_start, send_end, created_at, updated_at";
-export const CAMPAIGN_METADATA_COLUMNS = `${CAMPAIGN_COLUMNS}, track_opens, track_clicks, skip_holidays, esp_matching`;
+export const CAMPAIGN_METADATA_COLUMNS = `${CAMPAIGN_COLUMNS}, track_opens, track_clicks, skip_holidays, esp_matching, lead_local_time`;
 export const SUPPRESSION_COLUMNS = "id, email, reason, source, campaign_id, expires_at, created_at";
 export const MAILBOX_COLUMNS = "id, email, from_name, provider, status, daily_limit, min_gap_seconds, timezone, last_synced_at, created_at";
 

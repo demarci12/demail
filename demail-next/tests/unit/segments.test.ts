@@ -89,8 +89,8 @@ describe("contactsToCsv", () => {
   test("writes the header, CRLF rows, and blanks for missing values", () => {
     const csv = contactsToCsv([{ email: "a@b.co", first_name: null, subscribed: true }]);
     const [head, row] = csv.split("\r\n");
-    expect(head).toBe("email,first_name,last_name,company,phone,subscribed,verify_status,created_at");
-    expect(row).toBe("a@b.co,,,,,true,,");
+    expect(head).toBe("email,first_name,last_name,company,phone,subscribed,verify_status,created_at,timezone");
+    expect(row).toBe("a@b.co,,,,,true,,,");
   });
   test("defuses spreadsheet formulas", () => {
     const csv = contactsToCsv([{ email: "a@b.co", company: "=HYPERLINK(\"http://x\")", phone: "+36 1" }]);
@@ -101,6 +101,6 @@ describe("contactsToCsv", () => {
     expect(contactsToCsv([{ email: "a@b.co", company: 'Acme, "Inc"' }])).toContain('"Acme, ""Inc"""');
   });
   test("no rows still yields the header", () => {
-    expect(contactsToCsv([]).trim()).toBe("email,first_name,last_name,company,phone,subscribed,verify_status,created_at");
+    expect(contactsToCsv([]).trim()).toBe("email,first_name,last_name,company,phone,subscribed,verify_status,created_at,timezone");
   });
 });

@@ -16,6 +16,17 @@ const REFUSED: { pattern: RegExp; reason: string }[] = [
   { pattern: /demail/i, reason: "mentions the product" },
   { pattern: /do\s+not\s+reply/i, reason: "carries a do-not-reply notice" },
   { pattern: /unsubscribe/i, reason: "mentions unsubscribing" },
+  // Hungarian, with and without accents.
+  { pattern: /(be|fel)meleg[ií]t/iu, reason: "mentions warming" },
+  { pattern: /(teszt|pr[oó]ba|minta)[\s-]*(e-?mail|lev[eé]l|level|[uü]zenet)/iu, reason: "describes itself as a test" },
+  { pattern: /automatikus|automatiz[aá]l/iu, reason: "mentions automation" },
+  { pattern: /gener[aá]lt/iu, reason: "mentions generation" },
+  { pattern: /szimul[aá]/iu, reason: "mentions simulation" },
+  { pattern: /diagnosztik/iu, reason: "mentions diagnostics" },
+  { pattern: /hipotetikus/iu, reason: "mentions hypotheticals" },
+  { pattern: /kital[aá]lt|fikt[ií]v/iu, reason: "mentions fiction" },
+  { pattern: /ne\s+v[aá]laszolj/iu, reason: "carries a do-not-reply notice" },
+  { pattern: /leiratkoz/iu, reason: "mentions unsubscribing" },
 ];
 
 export function validateWarmupWording(

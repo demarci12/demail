@@ -237,7 +237,7 @@ export default async function CampaignPage({
   const { supabase, org, user, canWrite } = await getOrgContext();
   const { data: campaign } = await supabase.from("campaigns").select("*").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!campaign) notFound();
-  const [{ data: steps }, { data: mailboxes }, { data: selected }, { data: labels }, { data: enrollments }, { data: sample }, { data: engagement, error: engagementError }, { data: messageStats, error: statsError }, { data: aiSettings }, { data: aiDrafts }, { data: trackerRows }, { data: branchRows }, { data: templateRows }] = await Promise.all([
+  const [{ data: steps }, { data: mailboxes }, { data: selected }, { data: labels }, { data: enrollments }, { data: sample }, { data: engagement, error: engagementError }, { data: messageStats, error: statsError }, { data: aiSettings }, { data: aiDrafts }, { data: trackerRows }, { data: branchRows }, { data: templateRows }, { data: zoneRows }] = await Promise.all([
     supabase.from("campaign_steps").select("*").eq("campaign_id", id).eq("organization_id", org.id).order("position"),
     supabase.from("mailboxes").select("id, email, from_name, status").eq("organization_id", org.id).order("email"),
     supabase.from("campaign_mailboxes").select("mailbox_id").eq("campaign_id", id).eq("organization_id", org.id),
@@ -251,7 +251,9 @@ export default async function CampaignPage({
     supabase.from("site_trackers").select("id, name").eq("organization_id", org.id).order("name"),
     supabase.from("campaign_branch_results").select("step_id, outcome").eq("campaign_id", id).eq("organization_id", org.id).limit(10000),
     supabase.from("email_templates").select("id, name, subject, body_plain").eq("organization_id", org.id).order("name").limit(200),
+    supabase.rpc("campaign_lead_timezones", { p_org: org.id, p_campaign: id }),
   ]);
+  const zones = zoneRows?.[0];
   // Empty when the templates migration has not run yet, so the picker simply hides.
   const templates: PickableTemplate[] = (templateRows ?? []).map((x) => ({ id: x.id, name: x.name, subject: x.subject, body: x.body_plain }));
   const trackers: Tracker[] = trackerRows ?? [];
@@ -736,6 +738,11 @@ export default async function CampaignPage({
         <SectionLabel className="mb-4"><span id="campaign-settings" tabIndex={-1}>{t("cm.settings")}</span></SectionLabel>
         <form action={updateCampaign.bind(null, id)} className="flex flex-col gap-3">
           <CampaignFields values={campaign} />
+          {zones && zones.known + zones.guessed + zones.missing > 0 && (
+            <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
+              {t("cm.zones", { known: zones.known, guessed: zones.guessed, missing: zones.missing, tz: campaign.timezone })}
+            </p>
+          )}
           <Button type="submit" variant="secondary" className="self-start">
             {t("cm.saveSettings")}
           </Button>

@@ -8,12 +8,14 @@ import { MailAuthError } from "@/lib/mail/credentials";
 import { sendThrough } from "@/lib/mail/send";
 import type { MailThread, OutgoingMail } from "@/lib/mail/types";
 import { localDayStart } from "@/lib/send/schedule";
-import { findThread, library, pickThread, render, type LibraryThread } from "./library";
+import { findThread, libraryFor, pickThread, render, type LibraryThread } from "./library";
 import { findGeneratedThread, readContentBank } from "./content-bank";
-import { findInRecipient, rescueFromSpam } from "./placement";
+import { findByRef, findInRecipient, rescueFromSpam } from "./placement";
+import { hungarianGivenName } from "./names";
 import { readPlacementSignals } from "./placement-signals";
 import { readActiveCampaignMailboxes } from "./campaign-mailboxes";
 import { MIN_GAP_MS, WARMUP_START_SHARE, dailyTarget, inWorkday, intoWorkday, type Band } from "./plan";
+import type { Language } from "./types";
 import { validateWarmupWording } from "./wording";
 type Admin = SupabaseClient<Database>;
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
@@ -27,7 +29,7 @@ type Result =
   | { kind: "skip"; reason: string }
   | { kind: "retry"; message: string }
   | { kind: "fail"; message: string };
-type Ctx = { admin: Admin; mailboxes: Map<string, Mailbox | null>; bands: Map<string, { band: Band; changedAt: string | null }>; bank: Map<string, LibraryThread[]> };
+type Ctx = { admin: Admin; mailboxes: Map<string, Mailbox | null>; bands: Map<string, { band: Band; changedAt: string | null }>; bank: Map<string, LibraryThread[]>; imapBoxes: Map<string, Set<string>>; imap: { spentMs: number; failed: Set<string> }; elapsed: () => number };
 const BUDGET_MS = 45_000;
 const MAX_ATTEMPTS = 3;
 const BACKOFF_MS = 10 * 60_000;
@@ -35,7 +37,10 @@ const CHECK_RETRY_MS = 5 * 60_000;
 const MAX_CHECKS = 5;
 const RECENT_PARTNERS = 5;
 const SEEN_WINDOW_MS = 60 * 86_400_000;
-const PROVIDERS = ["google", "microsoft"];
+const PROVIDERS = ["google", "microsoft", "smtp"];
+// SMTP and IMAP servers can be slow, so their jobs start early enough in a tick to end inside the route's 60 seconds.
+const SLOW_START_MS = 20_000;
+const IMAP_BUDGET_MS = 20_000;
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 const after = (from: Date, ms: number) => new Date(from.getTime() + ms);
 const skip = (reason: string): Result => ({ kind: "skip", reason });
@@ -48,6 +53,11 @@ export function firstName(m: Mailbox) {
   const named = keep(m.from_name.trim().split(/\s+/)[0] ?? "");
   const word = named || keep((m.email.split("@")[0] ?? "").split(/[._+-]/)[0] ?? "");
   return word ? word.charAt(0).toUpperCase() + word.slice(1) : "there";
+}
+// A Hungarian mailbox is greeted by its given name whichever way round the name is written.
+function greetingNames(from: Mailbox, to: Mailbox, language: Language) {
+  const name = (m: Mailbox) => (language === "hu" ? hungarianGivenName(m) : m.warmup_language === "hu" ? hungarianGivenName(m) || firstName(m) : firstName(m));
+  return { to_first: name(to), from_first: name(from) };
 }
 // The recipient's own filter tag goes on the last line, only when they turned it on.
 function withTag(text: string, recipient: Mailbox) {
@@ -67,10 +77,25 @@ async function bandOf(ctx: Ctx, id: string, orgId: string) {
   ctx.bands.set(id, value);
   return value;
 }
-const eligible = (m: Mailbox) => m.status === "active" && m.warmup_enabled && PROVIDERS.includes(m.provider);
+// SMTP mailboxes of the workspace that have an IMAP server, without which arrivals cannot be checked.
+async function imapBoxes(ctx: Ctx, orgId: string) {
+  const known = ctx.imapBoxes.get(orgId);
+  if (known) return known;
+  const { data, error } = await ctx.admin.from("mailbox_servers").select("mailbox_id").eq("organization_id", orgId).not("imap_host", "is", null);
+  if (error) throw new Error("Could not read mailbox servers");
+  const value = new Set((data ?? []).map((s) => s.mailbox_id));
+  ctx.imapBoxes.set(orgId, value);
+  return value;
+}
+async function eligible(ctx: Ctx, m: Mailbox) {
+  if (m.status !== "active" || !m.warmup_enabled || !PROVIDERS.includes(m.provider)) return false;
+  return m.provider !== "smtp" || (await imapBoxes(ctx, m.organization_id)).has(m.id);
+}
+const soon = (now: Date): Result => ({ kind: "defer", at: after(now, rand(60_000, 120_000)) });
 // Shared guards for 'start' and 'reply': enabled, band, workday, daily target and minimum gap. Null means go ahead.
 async function guard(ctx: Ctx, m: Mailbox, now: Date, kind: "start" | "reply", startSlot?: number | null): Promise<Result | null> {
-  if (!eligible(m)) return skip("Warmup is off for this mailbox");
+  if (!(await eligible(ctx, m))) return skip("Warmup is off for this mailbox");
+  if (m.provider === "smtp" && ctx.elapsed() > SLOW_START_MS) return soon(now);
   const { band, changedAt } = await bandOf(ctx, m.id, m.organization_id);
   if (band === "paused") return skip("Mailbox is paused by its health band");
   if (!inWorkday(now, m)) {
@@ -114,6 +139,26 @@ async function guard(ctx: Ctx, m: Mailbox, now: Date, kind: "start" | "reply", s
 function outcomeToResult(outcome: Extract<Awaited<ReturnType<typeof sendThrough>>, { ok: false }>): Result {
   return outcome.retryable ? { kind: "retry", message: outcome.message } : { kind: "fail", message: outcome.message };
 }
+// The message's own id travels as X-Demail-Ref when an SMTP server is involved, since such a server may rewrite the Message-ID.
+const refFor = (from: Mailbox, to: Mailbox, messageId: string) => (from.provider === "smtp" || to.provider === "smtp" ? { ref: messageId } : {});
+// Finds a sent message at its recipient; a slow or failing IMAP server is asked once per tick and within the shared budget.
+async function findSent(ctx: Ctx, recipient: Mailbox, msg: Row<"warmup_messages">, rfcMessageId: string) {
+  const sender = await mailboxOf(ctx, msg.sender_mailbox_id, msg.organization_id);
+  const since = after(new Date(msg.sent_at), -86_400_000);
+  if (recipient.provider !== "smtp") {
+    const found = await findInRecipient(ctx.admin, recipient, rfcMessageId);
+    return found || sender?.provider !== "smtp" ? found : findByRef(ctx.admin, recipient, sender.email, msg.id, since);
+  }
+  const began = Date.now();
+  try {
+    return await findInRecipient(ctx.admin, recipient, rfcMessageId, { ref: msg.id, sender: sender?.email ?? "", since });
+  } catch (e) {
+    ctx.imap.failed.add(recipient.id);
+    throw e;
+  } finally {
+    ctx.imap.spentMs += Date.now() - began;
+  }
+}
 async function scheduleCheck(ctx: Ctx, org: string, recipientId: string, messageId: string, threadId: string, now: Date) {
   const { error } = await ctx.admin.from("warmup_jobs").insert({
     organization_id: org,
@@ -137,12 +182,12 @@ async function doStart(ctx: Ctx, job: Job, now: Date): Promise<Result> {
     .eq("organization_id", mb.organization_id)
     .eq("warmup_enabled", true)
     .eq("status", "active")
-    .in("provider", ["google", "microsoft"])
+    .in("provider", PROVIDERS as Mailbox["provider"][])
     .neq("id", mb.id);
   const candidates: Mailbox[] = [];
   for (const o of others ?? []) {
     ctx.mailboxes.set(o.id, o);
-    if ((await bandOf(ctx, o.id, o.organization_id)).band !== "paused") candidates.push(o);
+    if ((await eligible(ctx, o)) && (await bandOf(ctx, o.id, o.organization_id)).band !== "paused") candidates.push(o);
   }
   if (candidates.length === 0) return skip("No partner mailbox available");
   const { data: recent } = await admin
@@ -157,12 +202,13 @@ async function doStart(ctx: Ctx, job: Job, now: Date): Promise<Result> {
   const pool = fresh.length > 0 ? fresh : candidates;
   const partner = pool[Math.floor(Math.random() * pool.length)];
   const orgId = mb.organization_id;
-  if (process.env.WARMUP_GENERATED_CONTENT === "true" && !ctx.bank.has(orgId)) {
+  const language: Language = mb.warmup_language === "hu" && partner.warmup_language === "hu" ? "hu" : "en";
+  if (language === "en" && process.env.WARMUP_GENERATED_CONTENT === "true" && !ctx.bank.has(orgId)) {
     ctx.bank.set(orgId, await readContentBank(admin, orgId).catch(() => []));
   }
-  const generated = ctx.bank.get(orgId) ?? [];
+  const generated = language === "en" ? (ctx.bank.get(orgId) ?? []) : [];
   const mailboxIds = [mb.id, partner.id];
-  const keys = [...library, ...generated].flatMap((thread) => [thread.key, ...(thread.previousKeys ?? [])]);
+  const keys = [...libraryFor(language), ...generated].flatMap((thread) => [thread.key, ...(thread.previousKeys ?? [])]);
   let { data: seen, error: historyError } = await admin.rpc("warmup_content_recency", {
     p_org: orgId, p_mailbox_ids: mailboxIds, p_keys: keys,
   });
@@ -180,18 +226,18 @@ async function doStart(ctx: Ctx, job: Job, now: Date): Promise<Result> {
     if (at > (seenEver.get(t.library_key) ?? 0)) seenEver.set(t.library_key, at);
     if (now.getTime() - at < SEEN_WINDOW_MS) seenRecently.add(t.library_key);
   }
-  const picked = pickThread({ seenRecently, seenEver, generated });
+  const picked = pickThread({ seenRecently, seenEver, generated, language });
   if (!picked) return { kind: "fail", message: "The warmup library is empty" };
-  const vars = { to_first: firstName(partner), from_first: firstName(mb) };
+  const vars = greetingNames(mb, partner, language);
   const subject = render(picked.subject, vars);
   const body = render(picked.turns[0], vars);
   if (!validateWarmupWording(subject).ok || !validateWarmupWording(body).ok) return { kind: "fail", message: "Content refused by the wording check" };
   const text = withTag(body, partner);
-  const mail: OutgoingMail = { from: senderAddress(mb), to: partner.email, subject, text, unsubscribeUrl: "", oneClickUrl: "", idempotencyKey: job.id, plain: true };
+  const messageId = randomUUID();
+  const mail: OutgoingMail = { from: senderAddress(mb), to: partner.email, subject, text, unsubscribeUrl: "", oneClickUrl: "", idempotencyKey: job.id, plain: true, ...refFor(mb, partner, messageId) };
   const outcome = await sendThrough(admin, mb, mail);
   if (!outcome.ok) return outcomeToResult(outcome);
   const threadId = randomUUID();
-  const messageId = randomUUID();
   const { error: tErr } = await admin.from("warmup_threads").insert({
     id: threadId,
     organization_id: mb.organization_id,
@@ -238,19 +284,20 @@ async function doReply(ctx: Ctx, job: Job, now: Date): Promise<Result> {
   if (blocked) return blocked;
   const partner = await mailboxOf(ctx, prev.sender_mailbox_id, job.organization_id);
   const entry = findThread(thread.library_key) ?? await findGeneratedThread(admin, job.organization_id, thread.library_key);
-  if (!partner || !eligible(partner) || !entry || prev.turn >= entry.turns.length || !prev.rfc_message_id) {
+  if (!partner || !(await eligible(ctx, partner)) || !entry || prev.turn >= entry.turns.length || !prev.rfc_message_id) {
     await closeThread(ctx, thread);
     return skip("Thread cannot continue");
   }
   if (mb.provider === "google" && !prev.recipient_provider_thread_id) return skip("Thread not located in the mailbox");
   const { data: earlier } = await admin.from("warmup_messages").select("rfc_message_id").eq("thread_id", thread.id).eq("organization_id", job.organization_id).order("turn");
   const references = (earlier ?? []).map((m) => m.rfc_message_id).filter((v): v is string => !!v);
-  const vars = { to_first: firstName(partner), from_first: firstName(mb) };
+  const vars = greetingNames(mb, partner, entry.language ?? "en");
   const subject = `Re: ${prev.subject.replace(/^(re:\s*)+/i, "")}`;
   const body = render(entry.turns[prev.turn], vars);
   if (!validateWarmupWording(subject).ok || !validateWarmupWording(body).ok) return { kind: "fail", message: "Content refused by the wording check" };
   const text = withTag(body, partner);
   const threadRef: MailThread = { providerThreadId: prev.recipient_provider_thread_id ?? "", inReplyToRfcId: prev.rfc_message_id, references };
+  const messageId = randomUUID();
   const outcome = await sendThrough(admin, mb, {
     from: senderAddress(mb),
     to: partner.email,
@@ -261,9 +308,9 @@ async function doReply(ctx: Ctx, job: Job, now: Date): Promise<Result> {
     idempotencyKey: job.id,
     thread: threadRef,
     plain: true,
+    ...refFor(mb, partner, messageId),
   });
   if (!outcome.ok) return outcomeToResult(outcome);
-  const messageId = randomUUID();
   const turn = prev.turn + 1;
   const { error: mErr } = await admin.from("warmup_messages").insert({
     id: messageId,
@@ -295,10 +342,14 @@ async function doCheck(ctx: Ctx, job: Job, now: Date): Promise<Result> {
   const { data: msg } = await admin.from("warmup_messages").select("*").eq("id", job.message_id).eq("organization_id", job.organization_id).maybeSingle();
   if (!recipient || !msg || msg.recipient_mailbox_id !== recipient.id) return skip("Message or mailbox is gone");
   if (recipient.status === "disconnected") return skip("Mailbox needs reconnecting");
+  if (recipient.provider === "smtp") {
+    if (!(await imapBoxes(ctx, recipient.organization_id)).has(recipient.id)) return skip("Mailbox has no IMAP server");
+    if (ctx.imap.failed.has(recipient.id) || ctx.imap.spentMs > IMAP_BUDGET_MS || ctx.elapsed() > SLOW_START_MS) return soon(now);
+  }
   const patch = (values: Database["public"]["Tables"]["warmup_messages"]["Update"]) =>
     admin.from("warmup_messages").update(values).eq("id", msg.id).eq("organization_id", msg.organization_id);
   const { data: thread } = await admin.from("warmup_threads").select("*").eq("id", msg.thread_id).eq("organization_id", msg.organization_id).maybeSingle();
-  const found = msg.rfc_message_id ? await findInRecipient(admin, recipient, msg.rfc_message_id) : null;
+  const found = msg.rfc_message_id ? await findSent(ctx, recipient, msg, msg.rfc_message_id) : null;
   if (!found) {
     const attempts = msg.check_attempts + 1;
     if (msg.rfc_message_id && attempts < MAX_CHECKS) {
@@ -315,14 +366,18 @@ async function doCheck(ctx: Ctx, job: Job, now: Date): Promise<Result> {
     check_attempts: msg.check_attempts + 1,
     recipient_provider_message_id: found.providerMessageId,
     recipient_provider_thread_id: found.providerThreadId,
+    // A reply answers the id the recipient really holds.
+    ...(found.rfcMessageId ? { rfc_message_id: found.rfcMessageId } : {}),
   });
-  if (found.placement === "spam" && recipient.provider === "microsoft") {
+  if (found.placement === "spam" && recipient.provider !== "google") {
+    const began = Date.now();
     try {
       const moved = await rescueFromSpam(admin, recipient, found.providerMessageId);
       if (moved) await patch({ rescued: true, recipient_provider_message_id: moved });
     } catch (e) {
       if (e instanceof MailAuthError) throw e;
     }
+    if (recipient.provider === "smtp") ctx.imap.spentMs += Date.now() - began;
   }
   if (!thread || thread.status !== "open") return { kind: "done", did: "check" };
   const { count } = await admin.from("warmup_jobs").select("id", { count: "exact", head: true }).eq("organization_id", msg.organization_id).eq("kind", "reply").eq("message_id", msg.id);
@@ -359,9 +414,9 @@ export async function runWarmupTick(now = new Date()): Promise<WarmupTickResult>
   const { data, error } = await admin.rpc("claim_due_warmup_jobs", { batch: mailEnv().WARMUP_BATCH_SIZE });
   if (error) throw new Error("Could not claim warmup jobs");
   const jobs = data ?? [];
-  const ctx: Ctx = { admin, mailboxes: new Map(), bands: new Map(), bank: new Map() };
-  const out: WarmupTickResult = { claimed: jobs.length, started: 0, replied: 0, checked: 0, skipped: 0, failed: 0 };
   const began = Date.now();
+  const ctx: Ctx = { admin, mailboxes: new Map(), bands: new Map(), bank: new Map(), imapBoxes: new Map(), imap: { spentMs: 0, failed: new Set() }, elapsed: () => Date.now() - began };
+  const out: WarmupTickResult = { claimed: jobs.length, started: 0, replied: 0, checked: 0, skipped: 0, failed: 0 };
   for (let i = 0; i < jobs.length; i++) {
     if (Date.now() - began > BUDGET_MS) {
       const rest = jobs.slice(i).map((j) => j.id);

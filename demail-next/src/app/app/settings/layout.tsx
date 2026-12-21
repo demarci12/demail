@@ -15,6 +15,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
     { group: "workspace", href: "/app/settings/branding", label: t("br.title") },
     { group: "integrations", href: "/app/settings/ai", label: t("nav.ai") },
     { group: "integrations", href: "/app/settings/crm", label: t("nav.crm") },
+    ...(canManage ? [{ group: "integrations", href: "/app/settings/slack", label: t("sl.title") }] : []),
     { group: "integrations", href: "/app/settings/enrichment", label: t("nav.enrichment") },
     { group: "integrations", href: "/app/settings/api", label: t("nav.api") },
     { group: "integrations", href: "/app/settings/webhooks", label: t("nav.webhooks") },

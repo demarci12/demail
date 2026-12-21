@@ -1,4 +1,4 @@
-import { applyMapping, guessTarget, importEmail, mergeDuplicateContacts, parseCsvText, type ImportRow } from "@/lib/csv";
+import { applyMapping, guessTarget, importEmail, mergeDuplicateContacts, parseCsvText, readTimezones, type ImportRow } from "@/lib/csv";
 import { validateDisplayName } from "@/lib/input";
 import { ApiError } from "./errors";
 import { dbFail } from "./handler";
@@ -15,7 +15,8 @@ export function prepareContactCsv(csv: string) {
 
   const malformed = new Set(errors.filter((error) => error.type === "FieldMismatch").map((error) => error.row));
   const mapping = Object.fromEntries(headers.map((header, i) => [header, targets[i]]));
-  const merged = mergeDuplicateContacts(applyMapping(rows.filter((_, i) => !malformed.has(i)), mapping));
+  const zones = readTimezones(applyMapping(rows.filter((_, i) => !malformed.has(i)), mapping));
+  const merged = mergeDuplicateContacts(zones.rows);
   let invalid = malformed.size;
   const accepted: ImportRow[] = [];
   for (const row of merged.rows) {
@@ -32,14 +33,14 @@ export function prepareContactCsv(csv: string) {
       last_name: validateDisplayName(row.last_name, "person", true) || undefined,
     });
   }
-  return { rows: accepted, invalid, duplicates: merged.skipped };
+  return { rows: accepted, invalid, duplicates: merged.skipped, unreadable_timezones: zones.unreadable };
 }
 
 export async function importContactCsv(db: ScopedDb, prepared: ReturnType<typeof prepareContactCsv>) {
-  const { rows, invalid, duplicates } = prepared;
-  if (!rows.length) return { created: 0, updated: 0, suppressed: 0, invalid, duplicates };
+  const { rows, invalid, duplicates, unreadable_timezones } = prepared;
+  if (!rows.length) return { created: 0, updated: 0, suppressed: 0, invalid, duplicates, unreadable_timezones };
   const { data, error } = await db.importContactBatch(rows);
   if (error || !data?.[0]) dbFail(error ?? {});
   const { created, updated, skipped } = data[0];
-  return { created, updated, suppressed: skipped, invalid, duplicates };
+  return { created, updated, suppressed: skipped, invalid, duplicates, unreadable_timezones };
 }

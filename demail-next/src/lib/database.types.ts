@@ -103,6 +103,8 @@ export type Database = {
           last_name: string | null;
           company: string | null;
           phone: string | null;
+          timezone: string | null;
+          timezone_guess: string | null;
           custom_fields: Json;
           subscribed: boolean;
           created_by: string | null;
@@ -126,6 +128,7 @@ export type Database = {
           last_name?: string | null;
           company?: string | null;
           phone?: string | null;
+          timezone?: string | null;
           custom_fields?: Json;
           subscribed?: boolean;
           created_by?: string | null;
@@ -149,6 +152,7 @@ export type Database = {
           last_name?: string | null;
           company?: string | null;
           phone?: string | null;
+          timezone?: string | null;
           custom_fields?: Json;
           subscribed?: boolean;
           created_by?: string | null;
@@ -422,6 +426,18 @@ export type Database = {
         Update: { held?: boolean };
         Relationships: [];
       };
+      slack_connections: {
+        Row: { organization_id: string; url_sealed: string; events: ("reply" | "interested" | "meeting" | "mailbox" | "campaign" | "deal" | "form")[]; locale: "en" | "hu"; status: "active" | "revoked"; last_error: string | null; last_posted_at: string | null; paused_until: string | null; lease_token: string | null; lease_until: string | null; created_by: string | null; created_at: string; updated_at: string };
+        Insert: { organization_id: string; url_sealed: string; events: ("reply" | "interested" | "meeting" | "mailbox" | "campaign" | "deal" | "form")[]; locale?: "en" | "hu"; created_by?: string | null };
+        Update: { url_sealed?: string; events?: ("reply" | "interested" | "meeting" | "mailbox" | "campaign" | "deal" | "form")[]; locale?: "en" | "hu"; status?: "active" | "revoked"; last_error?: string | null; last_posted_at?: string | null; paused_until?: string | null; lease_token?: string | null; lease_until?: string | null };
+        Relationships: [];
+      };
+      slack_deliveries: {
+        Row: { id: string; organization_id: string; event: "reply" | "interested" | "meeting" | "mailbox" | "campaign" | "deal" | "form"; dedupe_key: string; params: Json; link: string; status: "pending" | "sending" | "sent" | "failed"; attempts: number; next_attempt_at: string; lease_token: string | null; started_at: string | null; last_error: string | null; created_at: string; sent_at: string | null };
+        Insert: { id?: string; organization_id: string; event: "reply" | "interested" | "meeting" | "mailbox" | "campaign" | "deal" | "form"; dedupe_key: string; params?: Json; link: string };
+        Update: { status?: "pending" | "sending" | "sent" | "failed"; last_error?: string | null };
+        Relationships: [];
+      };
       placement_tests: {
         Row: { id: string; organization_id: string; sender_mailbox_id: string; token: string; subject: string; created_by: string | null; created_at: string };
         Insert: { id?: string; organization_id: string; sender_mailbox_id: string; token: string; subject: string; created_by?: string | null; created_at?: string };
@@ -581,6 +597,7 @@ export type Database = {
           warmup_end: string;
           warmup_filter_tag_enabled: boolean;
           warmup_filter_tag: string | null;
+          warmup_language: string;
           ramp_enabled: boolean;
           ramp_start: number;
           ramp_step: number;
@@ -616,6 +633,7 @@ export type Database = {
           warmup_end?: string;
           warmup_filter_tag_enabled?: boolean;
           warmup_filter_tag?: string | null;
+          warmup_language?: string;
           ramp_enabled?: boolean;
           ramp_start?: number;
           ramp_step?: number;
@@ -651,6 +669,7 @@ export type Database = {
           warmup_end?: string;
           warmup_filter_tag_enabled?: boolean;
           warmup_filter_tag?: string | null;
+          warmup_language?: string;
           ramp_enabled?: boolean;
           ramp_start?: number;
           ramp_step?: number;
@@ -679,6 +698,7 @@ export type Database = {
           track_clicks: boolean;
           skip_holidays: boolean;
           esp_matching: boolean;
+          lead_local_time: boolean;
           created_by: string | null;
           created_at: string;
           updated_at: string;
@@ -699,6 +719,7 @@ export type Database = {
           track_clicks?: boolean;
           skip_holidays?: boolean;
           esp_matching?: boolean;
+          lead_local_time?: boolean;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -719,6 +740,7 @@ export type Database = {
           track_clicks?: boolean;
           skip_holidays?: boolean;
           esp_matching?: boolean;
+          lead_local_time?: boolean;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -2735,6 +2757,10 @@ export type Database = {
         Args: { p_org: string };
         Returns: { campaign_id: string; name: string; enrolled: number; waiting: number; senders: number; sendable: number; fed: boolean }[];
       };
+      campaign_lead_timezones: {
+        Args: { p_org: string; p_campaign: string };
+        Returns: { known: number; guessed: number; missing: number }[];
+      };
       campaign_audience_readiness: {
         Args: { p_org: string; p_campaign: string };
         Returns: { enrolled: number; active: number; blocked_active: number }[];
@@ -2816,6 +2842,7 @@ export type Database = {
         Returns: Database["public"]["Tables"]["campaign_steps"]["Row"];
       };
       warmup_placement_signals: { Args: { p_org: string; p_now: string; p_mailbox_ids: string[] }; Returns: { mailbox_id: string; frozen_ms: number; latest_at: string | null }[] };
+      warmup_mailbox_stats: { Args: { p_org: string; p_now: string }; Returns: { mailbox_id: string; sent_today: number; checked_7d: number; inbox_7d: number }[] };
       warmup_campaign_mailboxes: { Args: { p_org: string; p_mailbox_ids: string[] }; Returns: { mailbox_id: string }[] };
       save_reviewed_warmup_thread: {
         Args: { p_org: string; p_theme: string; p_subject: string; p_turns: string[]; p_subject_key: string; p_opening_key: string };
@@ -2845,6 +2872,9 @@ export type Database = {
       };
       dnsbl_due_targets: { Args: { p_limit: number; p_stale_hours: number }; Returns: { organization_id: string; domain: string; kind: string }[] };
       create_tool_migration: { Args: { p_org: string; p_provider: string; p_key: string; p_user: string }; Returns: string };
+      claim_slack_connections: { Args: { p_limit: number; p_lease_seconds: number }; Returns: { organization_id: string; lease_token: string; url_sealed: string; locale: string }[] };
+      next_slack_delivery: { Args: { p_org: string; p_token: string }; Returns: { id: string; event: string; params: Json; link: string; attempts: number }[] };
+      finish_slack_delivery: { Args: { p_id: string; p_token: string; p_outcome: string; p_error: string | null; p_wait: number; p_pause: number }; Returns: undefined };
       claim_tool_migration: { Args: { p_lease_seconds: number }; Returns: { id: string; organization_id: string; provider: string; status: string; options: Json; preview: Json; progress: Json; attempts: number; lease_token: string; key_sealed: string | null; authorized: boolean }[] };
       import_tool_blocklist: { Args: { p_migration: string; p_token: string; p_rows: Json; p_reason: string; p_progress: Json }; Returns: boolean };
       import_tool_campaign: { Args: { p_migration: string; p_token: string; p_source: string; p_campaign: Json; p_progress: Json }; Returns: boolean };

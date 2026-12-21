@@ -2,7 +2,7 @@ import { Field, Input } from "@/components/ui/input";
 import { getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n";
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
-type Values = { name?: string; timezone?: string; send_days?: number; send_start?: string; send_end?: string; track_opens?: boolean; track_clicks?: boolean; stop_on_reply?: boolean; skip_holidays?: boolean; esp_matching?: boolean };
+type Values = { name?: string; timezone?: string; send_days?: number; send_start?: string; send_end?: string; track_opens?: boolean; track_clicks?: boolean; stop_on_reply?: boolean; skip_holidays?: boolean; esp_matching?: boolean; lead_local_time?: boolean };
 export async function CampaignFields({ values = {} }: { values?: Values }) {
   const t = await getT();
   const days = values.send_days ?? 62;
@@ -31,6 +31,11 @@ export async function CampaignFields({ values = {} }: { values?: Values }) {
         </Field>
       </div>
       <div className="flex flex-col gap-1 text-sm">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" name="lead_local_time" defaultChecked={values.lead_local_time ?? false} />
+          {t("cp.leadTime")}
+        </label>
+        <p className="mb-2 text-xs text-slate-500">{t("cp.leadTimeHint")}</p>
         <label className="flex items-center gap-2">
           <input type="checkbox" name="track_opens" defaultChecked={values.track_opens ?? true} />
           {t("cp.trackOpens")}

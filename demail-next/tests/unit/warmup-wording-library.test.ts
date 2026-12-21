@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { WARMUP_LIBRARY_FLOOR, validateWarmupWording } from "@/lib/warmup/wording";
-import { findThread, library, pickThread, render } from "@/lib/warmup/library";
+import { findThread, hungarianLibrary, library as englishLibrary, pickThread, render } from "@/lib/warmup/library";
 import { newFilterTag, parseFilterTag } from "@/lib/warmup/tag";
 import { judgmentRejection, reviewGeneratedBatch } from "@/lib/warmup/content-review";
 
@@ -41,7 +41,7 @@ describe("newFilterTag", () => {
   });
 });
 
-describe("static warmup library reads as ordinary mail", () => {
+describe.each([["English", englishLibrary], ["Hungarian", hungarianLibrary]])("static %s warmup library reads as ordinary mail", (_language, library) => {
   test("stays above the floor", () => {
     expect(WARMUP_LIBRARY_FLOOR).toBe(48);
     expect(library.length).toBeGreaterThanOrEqual(WARMUP_LIBRARY_FLOOR);
@@ -84,6 +84,26 @@ describe("static warmup library reads as ordinary mail", () => {
   });
 });
 
+describe("the Hungarian library", () => {
+  test("has no dashes, covers the same themes, and reads well without a name", () => {
+    expect(new Set(hungarianLibrary.map((t) => t.theme))).toEqual(new Set(englishLibrary.map((t) => t.theme)));
+    for (const t of hungarianLibrary) for (const text of [t.subject, ...t.turns]) {
+      expect(text).not.toMatch(/[\u2013\u2014]/);
+      expect(text).not.toMatch(/\{\{to_first\}\}[-\p{L}]/u);
+      expect(render(text, { to_first: "", from_first: "" })).not.toMatch(/ ,|\s$/);
+    }
+  });
+  test("is drawn only when asked for, and its threads are found by key", () => {
+    const none = { seenRecently: new Set<string>(), seenEver: new Map<string, number>() };
+    expect(hungarianLibrary).toContain(pickThread({ ...none, language: "hu" }));
+    expect(englishLibrary).toContain(pickThread(none));
+    expect(findThread(hungarianLibrary[0].key)?.language).toBe("hu");
+  });
+  test.each(["Ez egy teszt e-mail.", "Automatikus üzenet.", "Bemelegítés alatt.", "Kérjük, ne válaszoljon.", "Szimulált levél."])("refuses %s", (text) => {
+    expect(validateWarmupWording(text).ok).toBe(false);
+  });
+});
+
 describe("render", () => {
   test("fills both names and tolerates inner spaces", () => {
     expect(render("Hi {{to_first}}, {{ from_first }} here", { to_first: "Ada", from_first: "Bo" })).toBe("Hi Ada, Bo here");
@@ -95,18 +115,18 @@ describe("render", () => {
 
 describe("pickThread and findThread", () => {
   test("draws only from threads not seen recently", () => {
-    const keep = library[7];
-    const seenRecently = new Set(library.filter((t) => t !== keep).map((t) => t.key));
+    const keep = englishLibrary[7];
+    const seenRecently = new Set(englishLibrary.filter((t) => t !== keep).map((t) => t.key));
     for (let i = 0; i < 10; i++) expect(pickThread({ seenRecently, seenEver: new Map() })?.key).toBe(keep.key);
   });
   test("when everything was seen it never runs out and takes the least recently seen", () => {
-    const seenRecently = new Set(library.map((t) => t.key));
-    const seenEver = new Map(library.map((t, i) => [t.key, 1000 + i] as const));
-    seenEver.set(library[11].key, 5);
-    expect(pickThread({ seenRecently, seenEver })?.key).toBe(library[11].key);
+    const seenRecently = new Set(englishLibrary.map((t) => t.key));
+    const seenEver = new Map(englishLibrary.map((t, i) => [t.key, 1000 + i] as const));
+    seenEver.set(englishLibrary[11].key, 5);
+    expect(pickThread({ seenRecently, seenEver })?.key).toBe(englishLibrary[11].key);
   });
   test("findThread resolves a key and refuses an unknown one", () => {
-    expect(findThread(library[0].key)?.subject).toBe(library[0].subject);
+    expect(findThread(englishLibrary[0].key)?.subject).toBe(englishLibrary[0].subject);
     expect(findThread("nope")).toBeNull();
   });
 });
@@ -121,9 +141,9 @@ describe("warmup content review and filter tags", () => {
       .toEqual({ accepted: [sample], lintRejected: 2, reviewRejected: 0 });
     expect(await reviewGeneratedBatch([sample], [], async () => ({ ...await judge(), pitch: 0.60 })))
       .toEqual({ accepted: [], lintRejected: 0, reviewRejected: 1 });
-    const [reviewed] = (await reviewGeneratedBatch([sample], library, judge)).accepted;
+    const [reviewed] = (await reviewGeneratedBatch([sample], englishLibrary, judge)).accepted;
     const generated = [{ ...reviewed, key: "ai:example" }];
-    const seenRecently = new Set(library.map((item) => item.key));
+    const seenRecently = new Set(englishLibrary.map((item) => item.key));
     expect(pickThread({ seenRecently, seenEver: new Map(), generated })).toEqual(generated[0]);
   });
   test("TestThreadJudgmentReject", () => {

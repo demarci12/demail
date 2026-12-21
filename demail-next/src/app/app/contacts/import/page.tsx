@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Card, PageFrame } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/input";
 import { applyMapping, CONTACT_FIELDS, guessTarget, importEmail, mergeDuplicateContacts, parseCsv, readTimezones, type ColumnTarget } from "@/lib/csv";
 import { useT } from "@/lib/i18n/client";
@@ -100,6 +100,7 @@ export default function ImportPage() {
   }
 
   const valid = preview?.rows.filter((row) => importEmail(row.email)) ?? [];
+  const rejected = preview?.rows.filter((row) => !importEmail(row.email)) ?? [];
   const stage = result ? 3 : preview ? 2 : headers.length ? 1 : 0;
   const stageHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -147,6 +148,17 @@ export default function ImportPage() {
           <h2 ref={stageHeading} tabIndex={-1} className="font-semibold outline-none">{t("ci.review")}</h2>
           <p className="text-sm text-slate-600">{t("ci.previewCounts", { valid: valid.length, duplicates: preview.skipped, invalid: preview.rows.length - valid.length })}</p>
           {unreadable > 0 && <Alert tone="info">{t("ci.badZones", { n: unreadable })}</Alert>}
+          {rejected.length > 0 && (
+            <div className="text-sm">
+              <p className="text-slate-700">{t("ci.rejected")}</p>
+              <ul className="mt-1 list-disc pl-5 text-slate-600">
+                {rejected.slice(0, 5).map((row, i) => (
+                  <li key={i} className="break-all">{row.email?.trim() ? row.email : t("ci.noEmail")}</li>
+                ))}
+              </ul>
+              {rejected.length > 5 && <p className="text-xs text-slate-500">{t("ci.moreRejected", { n: rejected.length - 5 })}</p>}
+            </div>
+          )}
           {valid.length > 0 && (
             <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 px-3 text-sm">
               {valid.slice(0, 5).map((row) => (
@@ -168,7 +180,10 @@ export default function ImportPage() {
         <Card className="flex flex-col gap-3">
           <h2 ref={stageHeading} tabIndex={-1} className="font-semibold outline-none">{t("ci.summary")}</h2>
           <p className="text-sm text-slate-700">{t("ci.result", { created: result.created, updated: result.updated, skipped: result.skipped, invalid: result.invalid })}</p>
-          <Link href="/app/contacts" className="self-start text-sm font-medium text-sky-700 underline">{t("nav.contacts")}</Link>
+          <div className="flex flex-wrap items-center gap-3">
+            {result.created + result.updated > 0 && <Link href="/app/campaigns/guided" className={buttonClass()}>{t("ci.next")}</Link>}
+            <Link href="/app/contacts" className="text-sm font-medium text-sky-700 underline">{t("nav.contacts")}</Link>
+          </div>
         </Card>
       )}
       {verify && (

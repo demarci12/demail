@@ -347,6 +347,8 @@ export const en = {
   "pub.confirmTitle": "Confirm your email",
   "cd.openedSubject": "Opened: {subject}",
   "cd.times": "{n} times",
+  "mb.introNoOauth": "A mailbox is a sender identity. Add a Resend sender (the default free path), which sends through the Resend account configured for this instance and needs an address on a verified domain, or connect any SMTP and IMAP mailbox, such as the one your web host or email provider gives you.",
+  "mb.warmNoneTextNoOauth": "Sending services such as Resend have no inbox. If these addresses have an inbox somewhere else, open the mailbox below and add it. Otherwise connect two mailboxes that can receive too, with Connect SMTP and IMAP.",
   "cd.back": "Back to contacts",
   "cd.saved": "Saved.",
   "cd.verifyAgain": "Verify again",

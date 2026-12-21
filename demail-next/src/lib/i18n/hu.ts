@@ -348,6 +348,8 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "pub.confirmTitle": "Erősítse meg e-mail-címét",
   "cd.openedSubject": "Megnyitotta: {subject}",
   "cd.times": "{n} alkalommal",
+  "mb.introNoOauth": "A postafiók egy feladói azonosság. Adjon hozzá Resend-feladót (az alapértelmezett, ingyenes út), amely a példányhoz beállított Resend-fiókon keresztül küld, és ellenőrzött domainen lévő címet igényel, vagy csatlakoztasson bármely SMTP- és IMAP-postafiókot, például azt, amelyet a tárhely- vagy e-mail-szolgáltatója ad.",
+  "mb.warmNoneTextNoOauth": "Az olyan küldőszolgáltatásokhoz, mint a Resend, nem tartozik beérkező mappa. Ha ezeknek a címeknek máshol van beérkező mappájuk, nyissa meg lent a postafiókot, és adja hozzá. Ellenkező esetben csatlakoztasson két olyan postafiókot, amely fogadni is tud, az SMTP és IMAP csatlakoztatása gombbal.",
   "cd.back": "Vissza a névjegyekhez",
   "cd.saved": "Mentve.",
   "cd.verifyAgain": "Ellenőrzés újra",

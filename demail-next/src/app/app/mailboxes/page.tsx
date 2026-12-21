@@ -108,7 +108,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
           </div>
         )}
       </div>
-      <p className={`py-3 text-[12px] leading-relaxed text-slate-500 ${strip}`}>{t("mb.intro")}</p>
+      <p className={`py-3 text-[12px] leading-relaxed text-slate-500 ${strip}`}>{t(providers.google || providers.microsoft ? "mb.intro" : "mb.introNoOauth")}</p>
       {(error || message) && (
         <div className="flex flex-col gap-2 px-4 pt-3 sm:px-6 lg:px-8">
           {error && <Alert>{error}</Alert>}
@@ -121,7 +121,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
           <Flame aria-hidden="true" className="size-4 shrink-0 text-amber-600" />
           <div className="min-w-0 flex-1 basis-72">
             <p className="text-[13px] font-medium text-slate-900">{t(`mb.${hint}Title`)}</p>
-            <p className="text-[12px] text-slate-600">{t(`mb.${hint}Text`)}</p>
+            <p className="text-[12px] text-slate-600">{t(hint === "warmNone" && !(providers.google || providers.microsoft) ? "mb.warmNoneTextNoOauth" : `mb.${hint}Text`)}</p>
           </div>
           {hint === "warmAll" && (
             <form action={warmAllMailboxes}><Button type="submit">{t("mb.warmAll", { n: setup.off.length })}</Button></form>

@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/ui/local-time";
 import { Fragment } from "react";
 import Link from "next/link";
 import { getOrgContext } from "@/lib/org";
@@ -216,8 +217,8 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
                 <tbody>
                   {openInvites.map((i) => (
                     <tr key={i.id} className="border-t border-slate-100">
-                      <td className="py-2">{new Date(i.created_at).toLocaleDateString()}</td>
-                      <td className="py-2">{new Date(i.expires_at).toLocaleDateString()}</td>
+                      <td className="py-2"><LocalTime iso={new Date(i.created_at).toISOString()} style="day" /></td>
+                      <td className="py-2"><LocalTime iso={new Date(i.expires_at).toISOString()} style="day" /></td>
                       <td className="py-2 text-right">
                         <form action={revokeAttachInvite.bind(null, i.id)}>
                           <Button type="submit" variant="secondary">

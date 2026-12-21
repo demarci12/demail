@@ -1,3 +1,4 @@
+import { LocalTime, LocalTimeIn, TIME_MARK } from "@/components/ui/local-time";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
@@ -79,7 +80,7 @@ export default async function SegmentPage({ params, searchParams }: { params: Pr
             {seg.live && linked && (
               <p className="flex items-start gap-1.5 text-[12px] text-slate-600">
                 <span aria-hidden="true" className="mt-1.5 size-1.5 shrink-0 animate-pulse rounded-full bg-emerald-500" />
-                <span>{t("sg.liveOn", { name: linked.name })} {seg.last_synced_at ? t("sg.lastRun", { at: new Date(seg.last_synced_at).toISOString().slice(0, 16).replace("T", " "), n: seg.last_enrolled }) : t("sg.notRun")}</span>
+                <span>{t("sg.liveOn", { name: linked.name })} {seg.last_synced_at ? <LocalTimeIn text={t("sg.lastRun", { at: TIME_MARK, n: seg.last_enrolled })} iso={new Date(seg.last_synced_at).toISOString()} /> : t("sg.notRun")}</span>
               </p>
             )}
           </div>

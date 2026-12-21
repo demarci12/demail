@@ -1,3 +1,4 @@
+import { LocalTime, LocalTimeIn, TIME_MARK } from "@/components/ui/local-time";
 import { getOrgContext } from "@/lib/org";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -63,7 +64,7 @@ export default async function MembersPage() {
             <ul className="mt-2 text-sm text-slate-600">
               {(invites ?? []).map((i) => (
                 <li key={i.id}>
-                  {t("mem.inviteLine", { email: i.email, role: tLabel(t, "role", i.role), date: new Date(i.expires_at).toLocaleDateString() })}
+                  <LocalTimeIn text={t("mem.inviteLine", { email: i.email, role: tLabel(t, "role", i.role), date: TIME_MARK })} iso={new Date(i.expires_at).toISOString()} style="day" />
                 </li>
               ))}
             </ul>

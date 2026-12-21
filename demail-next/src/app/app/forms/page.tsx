@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/ui/local-time";
 import Link from "next/link";
 import { getOrgContext } from "@/lib/org";
 import { ChevronRight, FileText, Plus } from "lucide-react";
@@ -49,7 +50,7 @@ export default async function FormsPage({ searchParams }: { searchParams: Promis
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-medium text-slate-900 group-hover:text-sky-700">{f.name}</span>
-                <span className="block text-[12px] text-slate-500">{new Date(f.created_at).toLocaleDateString()}</span>
+                <span className="block text-[12px] text-slate-500"><LocalTime iso={new Date(f.created_at).toISOString()} style="day" /></span>
               </span>
               <span className="hidden font-mono text-[12px] text-slate-500 tabular-nums sm:block">
                 {counts[i] === 1 ? t("fm.submission1", { n: counts[i] }) : t("fm.submissionN", { n: counts[i] })}

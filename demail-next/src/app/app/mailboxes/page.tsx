@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/ui/local-time";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getOrgContext } from "@/lib/org";
@@ -148,7 +149,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
         const replies = transport === "none"
           ? t(resendSetupIssue === "mailbox_address_mismatch" ? "mb.resendInboundMismatch" : resendSetupIssue ? "mb.resendInboundNeeded" : "mb.sendOnly")
           : transport === "resend_webhook" ? t("mb.resendReplyTest")
-          : m.last_synced_at ? new Date(m.last_synced_at).toLocaleString() : t("mb.replySyncPending");
+          : m.last_synced_at ? <LocalTime iso={new Date(m.last_synced_at).toISOString()} /> : t("mb.replySyncPending");
         const initial = (m.from_name || m.email).trim().charAt(0).toUpperCase();
         return (
           <details key={m.id} id={`mailbox-${m.id}`} className="group border-b border-slate-100 open:bg-slate-50/40">
@@ -179,7 +180,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                   </>
                 ) : <span className="text-slate-500">{t(reason === "no_imap" ? "mb.needsImap" : "mb.na")}</span>}
               </span>
-              <span className="hidden truncate text-[12px] text-slate-500 lg:block" title={replies}>{replies}</span>
+              <span className="hidden truncate text-[12px] text-slate-500 lg:block" title={typeof replies === "string" ? replies : undefined}>{replies}</span>
               <span className="hidden text-right text-[13px] text-slate-900 tabular-nums lg:block">{m.daily_limit}</span>
               <span className="flex items-center justify-end gap-2">
                 <span aria-hidden="true" className={`size-1.5 rounded-full lg:hidden ${statusDot(m.status)}`} />
@@ -384,7 +385,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                   <tr key={l.id} className="border-b border-slate-100 last:border-0">
                     <td className="py-2">{l.label || <span className="text-slate-500">{t("fm.noLabel")}</span>}</td>
                     <td className="py-2 tabular-nums">{t("mb.usesOf", { uses: l.uses, max: l.max_uses })}</td>
-                    <td className="py-2 text-slate-500">{new Date(l.expires_at).toLocaleDateString()}</td>
+                    <td className="py-2 text-slate-500"><LocalTime iso={new Date(l.expires_at).toISOString()} style="day" /></td>
                     <td className="py-2 text-right">
                       <form action={revokeConnectLink.bind(null, l.id)}>
                         <Button type="submit" variant="ghost" className="text-red-600 hover:text-red-700">{t("mb.revoke")}</Button>

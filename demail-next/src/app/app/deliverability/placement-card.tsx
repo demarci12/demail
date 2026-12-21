@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/ui/local-time";
 import { getOrgContext } from "@/lib/org";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -73,7 +74,7 @@ export async function PlacementCard() {
           <div key={test.id} className="flex flex-col gap-2 border-t border-slate-100 pt-3 text-sm">
             <div>
               <span className="font-medium">{t("pt.from", { email: emails.get(test.sender_mailbox_id) ?? "" })}</span>{" "}
-              <span className="text-xs text-slate-500">{new Date(test.created_at).toLocaleString()}</span>
+              <span className="text-xs text-slate-500"><LocalTime iso={new Date(test.created_at).toISOString()} /></span>
               <p className="text-slate-700">{summary}</p>
               <p className="text-xs text-slate-500">{t("pt.subject", { subject: test.subject })}</p>
             </div>

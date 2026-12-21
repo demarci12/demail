@@ -1,21 +1,31 @@
 "use client";
 import { useState, useSyncExternalStore } from "react";
+import { useLocale } from "@/lib/i18n/client";
 
-type Style = "datetime" | "time" | "date";
+type Style = "datetime" | "time" | "date" | "day";
 const OPTS: Record<Style, Intl.DateTimeFormatOptions> = {
   datetime: { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" },
   time: { hour: "2-digit", minute: "2-digit" },
   date: { weekday: "short", month: "short", day: "numeric" },
+  day: { year: "numeric", month: "short", day: "numeric" },
 };
 const noop = () => () => {};
 // True only in the browser, so server and first client render agree and the browser's timezone is used after hydration.
 const useInBrowser = () => useSyncExternalStore(noop, () => true, () => false);
 
 // The server has no idea of the viewer's timezone, so the time is formatted in the browser.
-export function LocalTime({ iso, locale, style = "datetime" }: { iso: string; locale: string; style?: Style }) {
+export function LocalTime({ iso, locale, style = "datetime" }: { iso: string; locale?: string; style?: Style }) {
   const browser = useInBrowser();
-  const text = browser ? new Intl.DateTimeFormat(locale === "hu" ? "hu-HU" : "en-US", OPTS[style]).format(new Date(iso)) : iso.slice(0, 16).replace("T", " ");
+  const reader = useLocale();
+  const text = browser ? new Intl.DateTimeFormat((locale ?? reader) === "hu" ? "hu-HU" : "en-US", OPTS[style]).format(new Date(iso)) : iso.slice(0, style === "day" ? 10 : 16).replace("T", " ");
   return <time dateTime={iso}>{text}</time>;
+}
+
+// Where a translated sentence holds a time: pass the sentence with TIME_MARK in the time's place.
+export const TIME_MARK = "\u2063";
+export function LocalTimeIn({ text, iso, style = "datetime" }: { text: string; iso: string; style?: Style }) {
+  const [before, ...rest] = text.split(TIME_MARK);
+  return <>{before}<LocalTime iso={iso} style={style} />{rest.join("")}</>;
 }
 
 function toLocalInput(iso: string | null | undefined) {

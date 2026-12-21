@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/ui/local-time";
 import { redirect } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
 import { Button } from "@/components/ui/button";
@@ -81,7 +82,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} className="border-t border-slate-100 align-top">
-                  <td className="py-2 whitespace-nowrap">{new Date(r.created_at).toLocaleString()}</td>
+                  <td className="py-2 whitespace-nowrap"><LocalTime iso={new Date(r.created_at).toISOString()} /></td>
                   <td className="py-2 font-mono text-xs">{r.actor ?? t("au.system")}</td>
                   <td className="py-2">{tLabel(t, "aa", r.action)}</td>
                   <td className="py-2 text-xs text-slate-600">

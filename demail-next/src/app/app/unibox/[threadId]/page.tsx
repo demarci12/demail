@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/ui/local-time";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
@@ -43,7 +44,6 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
   const contactName = contact ? [contact.first_name, contact.last_name].filter(Boolean).join(" ") || contact.email : null;
   const backQuery = new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => ["campaign", "status", "mailbox", "unread", "intent"].includes(e[0]) && typeof e[1] === "string")).toString();
   const inboxHref = backQuery ? `/app/unibox?${backQuery}` : archived ? "/app/unibox?status=archived" : "/app/unibox";
-  const stamp = (iso: string) => new Date(iso).toLocaleString(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   return (
     <UniboxShell sp={{ ...sp, error: undefined }} selectedId={thread.id}>
       {canWrite && thread.is_unread && <MarkRead threadId={thread.id} />}
@@ -105,7 +105,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
                   <span className="text-[13px] font-medium text-slate-900">{name}</span>
                   {!out && m.from_name && <span className="text-[12px] text-slate-500">{m.from_email}</span>}
                   {m.kind !== "sent" && m.kind !== "reply" && <span className="rounded bg-slate-100 px-1.5 text-[11px] text-slate-600">{tLabel(t, "ub.kind", m.kind)}</span>}
-                  <time dateTime={m.sent_at} className="ml-auto text-[11px] text-slate-500">{stamp(m.sent_at)}</time>
+                  <span className="ml-auto text-[11px] text-slate-500"><LocalTime iso={m.sent_at} /></span>
                 </div>
                 <pre className="mt-2 font-sans text-[13.5px] leading-relaxed whitespace-pre-wrap text-slate-800 [overflow-wrap:anywhere]">{m.body_text}</pre>
                 {verdict?.intent && (

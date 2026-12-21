@@ -1,3 +1,4 @@
+import { LocalTime, LocalTimeIn, TIME_MARK } from "@/components/ui/local-time";
 import { CopyField } from "@/components/ui/copy-field";
 import { readRows } from "@/lib/read-rows";
 import { getOrgContext } from "@/lib/org";
@@ -140,7 +141,7 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
                   <td className="p-3">{pct(h?.bounce_rate ?? 0)}</td>
                   <td className="p-3">{pct(h?.complaint_rate ?? 0, 2)}</td>
                   <td className="p-3 text-slate-600">{h?.reason ?? t("dl.none")}</td>
-                  <td className="p-3 text-slate-500">{changed ? new Date(changed).toLocaleString() : t("dl.none")}</td>
+                  <td className="p-3 text-slate-500">{changed ? <LocalTime iso={new Date(changed).toISOString()} /> : t("dl.none")}</td>
                 </tr>
               );
             })}
@@ -183,7 +184,7 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
                 <td className="p-3">{w.email}</td>
                 <td className="p-3">
                   {w.target}
-                  {w.frozenUntil && <span className="block text-xs text-slate-500">{t("dl.warmupHold", { date: w.frozenUntil.toLocaleString() })}</span>}
+                  {w.frozenUntil && <span className="block text-xs text-slate-500"><LocalTimeIn text={t("dl.warmupHold", { date: TIME_MARK })} iso={w.frozenUntil.toISOString()} /></span>}
                 </td>
                 <td className="p-3">{w.sent}</td>
                 <td className="p-3">{w.replies}</td>
@@ -260,7 +261,7 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
                     <Badge key={r.list} label={`${r.list}: ${tLabel(t, "ds", r.status)}`} style={r.status === "listed" ? "bg-red-100 text-red-800" : r.status === "clean" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-700"} />
                   ))}
                 </td>
-                <td className="p-3 text-slate-500">{new Date(Math.max(...v.rows.map((r) => new Date(r.checked_at).getTime()))).toLocaleString()}</td>
+                <td className="p-3 text-slate-500"><LocalTime iso={new Date(Math.max(...v.rows.map((r) => new Date(r.checked_at).getTime()))).toISOString()} /></td>
               </tr>
             ))}
             {byDomain.size === 0 && (
@@ -307,7 +308,7 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
               <span className="flex items-center gap-1 text-xs">
                 DMARC <Badge label={tLabel(t, "ds", d.dmarc_status)} style={STATUS_STYLE[d.dmarc_status]} />
               </span>
-              <span className="text-xs text-slate-500">{d.last_checked_at ? t("vb.checked", { date: new Date(d.last_checked_at).toLocaleString() }) : t("dl.notChecked")}</span>
+              <span className="text-xs text-slate-500">{d.last_checked_at ? <LocalTimeIn text={t("vb.checked", { date: TIME_MARK })} iso={new Date(d.last_checked_at).toISOString()} /> : t("dl.notChecked")}</span>
               {canManage && (
                 <div className="ml-auto flex gap-2">
                   <form action={checkDomainNow.bind(null, d.id)}>

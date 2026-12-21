@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Card, PageFrame } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/input";
-import { applyMapping, CONTACT_FIELDS, guessTarget, importEmail, mergeDuplicateContacts, parseCsv, type ColumnTarget } from "@/lib/csv";
+import { applyMapping, CONTACT_FIELDS, guessTarget, importEmail, mergeDuplicateContacts, parseCsv, readTimezones, type ColumnTarget } from "@/lib/csv";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n";
 import { importContacts, verifyPendingContacts, type ImportResult } from "../actions";
@@ -15,6 +15,7 @@ const LABELS: Record<ColumnTarget, MessageKey> = {
   last_name: "cf.last",
   company: "contacts.col.company",
   phone: "cf.phone",
+  timezone: "cf.timezone",
   custom: "ci.custom",
   ignore: "ci.ignore",
 };
@@ -28,6 +29,7 @@ export default function ImportPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<ReturnType<typeof mergeDuplicateContacts> | null>(null);
+  const [unreadable, setUnreadable] = useState(0);
   const [verify, setVerify] = useState<{ checked: number; invalid: number; remaining: number } | null>(null);
   const fileVersion = useRef(0);
 
@@ -53,6 +55,12 @@ export default function ImportPage() {
   }
 
   const hasEmail = Object.values(mapping).includes("email");
+
+  function review() {
+    const zones = readTimezones(applyMapping(rows, mapping));
+    setUnreadable(zones.unreadable);
+    setPreview(mergeDuplicateContacts(zones.rows));
+  }
 
   async function run() {
     if (!preview) return;
@@ -129,7 +137,7 @@ export default function ImportPage() {
             </div>
           ))}
           {!hasEmail && <Alert>{t("ci.needEmail")}</Alert>}
-          <Button onClick={() => setPreview(mergeDuplicateContacts(applyMapping(rows, mapping)))} disabled={!hasEmail || rows.length === 0}>
+          <Button onClick={review} disabled={!hasEmail || rows.length === 0}>
             {t("ci.review")}
           </Button>
         </Card>
@@ -138,6 +146,7 @@ export default function ImportPage() {
         <Card className="flex flex-col gap-4">
           <h2 ref={stageHeading} tabIndex={-1} className="font-semibold outline-none">{t("ci.review")}</h2>
           <p className="text-sm text-slate-600">{t("ci.previewCounts", { valid: valid.length, duplicates: preview.skipped, invalid: preview.rows.length - valid.length })}</p>
+          {unreadable > 0 && <Alert tone="info">{t("ci.badZones", { n: unreadable })}</Alert>}
           {valid.length > 0 && (
             <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 px-3 text-sm">
               {valid.slice(0, 5).map((row) => (

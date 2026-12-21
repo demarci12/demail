@@ -397,6 +397,7 @@ export const en = {
   "sh.label.proxy": "Visitor address header",
   "sh.hint.proxy": "Optional. TRUSTED_PROXY_HOPS tells forms and tracking which proxy header to trust.",
   "cp.blanks": "Blanks to fill",
+  "dc.noRate": "Not yet",
   "cd.back": "Back to contacts",
   "cd.saved": "Saved.",
   "cd.verifyAgain": "Verify again",

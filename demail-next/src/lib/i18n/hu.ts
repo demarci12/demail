@@ -398,6 +398,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "sh.label.proxy": "Látogatói cím fejléc",
   "sh.hint.proxy": "Választható. A TRUSTED_PROXY_HOPS megmondja az űrlapoknak és a követésnek, melyik proxy fejlécben bízzanak.",
   "cp.blanks": "Kitöltendő részek",
+  "dc.noRate": "Még nincs",
   "cd.back": "Vissza a névjegyekhez",
   "cd.saved": "Mentve.",
   "cd.verifyAgain": "Ellenőrzés újra",

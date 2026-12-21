@@ -90,7 +90,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {kpi(t("dc.kpiOpen"), view === "open" ? totalsText(boardDeals, locale) || "0" : "·", view === "open" ? t(boardDeals.length === 1 ? "dc.deals1" : "dc.dealsN", { n: boardDeals.length }) : undefined)}
         {kpi(t("dc.kpiWonMonth"), totalsText(wonMonth.map((d) => ({ value: d.value == null ? null : Number(d.value), currency: d.currency })), locale) || "0", t(wonMonth.length === 1 ? "dc.deals1" : "dc.dealsN", { n: wonMonth.length }))}
-        {kpi(t("dc.kpiWinRate"), winRate == null ? "·" : `${winRate}%`, t("dc.kpiWinRateHint", { won: won.length, lost: lost.length }))}
+        {kpi(t("dc.kpiWinRate"), winRate == null ? t("dc.noRate") : `${winRate}%`, t("dc.kpiWinRateHint", { won: won.length, lost: lost.length }))}
         {kpi(t("dc.kpiTasks"), String(tasks?.length ?? 0), overdue > 0 ? t("dc.overdue", { n: overdue }) : undefined)}
       </div>
       <DealTabs view={view} />

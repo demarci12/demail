@@ -1,4 +1,5 @@
-import { LocalTime, LocalTimeIn, TIME_MARK } from "@/components/ui/local-time";
+import { LocalTime, LocalTimeIn } from "@/components/ui/local-time";
+import { TIME_MARK } from "@/lib/time-mark";
 import { CopyField } from "@/components/ui/copy-field";
 import { readRows } from "@/lib/read-rows";
 import { getOrgContext } from "@/lib/org";

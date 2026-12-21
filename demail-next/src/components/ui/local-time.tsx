@@ -1,6 +1,7 @@
 "use client";
 import { useState, useSyncExternalStore } from "react";
 import { useLocale } from "@/lib/i18n/client";
+import { TIME_MARK } from "@/lib/time-mark";
 
 type Style = "datetime" | "time" | "date" | "day";
 const OPTS: Record<Style, Intl.DateTimeFormatOptions> = {
@@ -22,7 +23,6 @@ export function LocalTime({ iso, locale, style = "datetime" }: { iso: string; lo
 }
 
 // Where a translated sentence holds a time: pass the sentence with TIME_MARK in the time's place.
-export const TIME_MARK = "\u2063";
 export function LocalTimeIn({ text, iso, style = "datetime" }: { text: string; iso: string; style?: Style }) {
   const [before, ...rest] = text.split(TIME_MARK);
   return <>{before}<LocalTime iso={iso} style={style} />{rest.join("")}</>;

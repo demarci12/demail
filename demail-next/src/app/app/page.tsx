@@ -5,7 +5,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { ArrowRight, Circle, CircleCheck } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { buttonClass } from "@/components/ui/button";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
+import { LocalTime } from "@/components/ui/local-time";
 import { AdvisorCard } from "./advisor-card";
 import { HEARTBEAT_JOBS, jobState } from "@/lib/health/jobs";
 import { canWarm, warmupSetup } from "@/lib/warmup/status";
@@ -25,6 +26,7 @@ export default async function WorkspaceHome({ searchParams }: { searchParams: Pr
 
       {/* Figures and the checklist stream in on their own, so the page frame shows at once. */}
       <Suspense fallback={<StatsSkeleton />}><HomeStats /></Suspense>
+      <Suspense fallback={null}><UpNext /></Suspense>
       <Suspense fallback={null}><AdvisorCard searchParams={searchParams} /></Suspense>
       {canWrite && <Suspense fallback={<ChecklistSkeleton />}><HomeChecklist /></Suspense>}
     </div>
@@ -60,6 +62,42 @@ async function HomeStats() {
           </Link>
         ))}
       </div>
+  );
+}
+
+// What the active campaigns will send over the next day. Shown only while a campaign is active, and left out when it cannot be read.
+async function UpNext() {
+  const { supabase, org } = await getOrgContext();
+  const t = await getT();
+  const locale = await getLocale();
+  const { data: active, error } = await supabase.from("campaigns").select("id").eq("organization_id", org.id).eq("status", "active");
+  if (error || !active?.length) return null;
+  const ids = active.map((c) => c.id);
+  const until = new Date();
+  until.setDate(until.getDate() + 1);
+  const [day, first] = await Promise.all([
+    supabase.from("campaign_contacts").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("status", "active").in("campaign_id", ids)
+      .lte("next_send_at", until.toISOString()),
+    supabase.from("campaign_contacts").select("next_send_at").eq("organization_id", org.id).eq("status", "active").in("campaign_id", ids)
+      .not("next_send_at", "is", null).order("next_send_at").limit(1).maybeSingle(),
+  ]);
+  if (day.error || first.error) return null;
+  const n = day.count ?? 0;
+  const next = first.data?.next_send_at ?? null;
+  const overdue = next !== null && new Date(next) <= new Date();
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-200 px-4 py-3 text-[13px] text-slate-700 sm:px-6 lg:px-8">
+      <span className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{t("home.up.title")}</span>
+      {next ? (
+        <span>
+          {n === 1 ? t("home.up.one") : t("home.up.many", { n })}{" "}
+          {overdue ? t("home.up.window") : <>{t("home.up.first")} <LocalTime iso={next} locale={locale} />.</>}{" "}
+          <span className="text-slate-500">{t("home.up.note")}</span>
+        </span>
+      ) : (
+        <span>{t("home.up.none")}{" "}<Link href="/app/campaigns" className="text-sky-700 hover:underline">{t("home.up.add")}</Link></span>
+      )}
+    </div>
   );
 }
 

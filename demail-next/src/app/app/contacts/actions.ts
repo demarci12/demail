@@ -120,7 +120,8 @@ export async function importLabel(name: string): Promise<{ id?: string; error?: 
   if (!clean) return {};
   const { error } = await supabase.from("labels").insert({ name: clean, organization_id: org.id });
   if (error && error.code !== "23505") return { error: "Could not create the label." };
-  const { data } = await supabase.from("labels").select("id").eq("organization_id", org.id).eq("name", clean).maybeSingle();
+  // Names are unique ignoring case, so an existing "Budapest" is reused for "budapest".
+  const { data } = await supabase.from("labels").select("id").eq("organization_id", org.id).ilike("name", clean.replace(/[\\%_]/g, "\\$&")).maybeSingle();
   return data ? { id: data.id } : { error: "Could not create the label." };
 }
 

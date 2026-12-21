@@ -1,43 +1,53 @@
+import type { MessageKey, Translate } from "@/lib/i18n";
 import type { Node, TriggerType } from "./graph";
 
-export const TRIGGER_LABELS: Record<TriggerType, string> = {
-  contact_created: "A contact is created",
-  label_added: "A label is added to a contact",
-  form_submitted: "A form is submitted",
-  reply_received: "A reply is received",
-  email_opened: "An email is opened",
-  link_clicked: "A link is clicked",
-  campaign_completed: "A campaign completes",
-  inbound_webhook: "An inbound webhook is called",
+export const TRIGGER_KEYS: Record<TriggerType, MessageKey> = {
+  contact_created: "at.contact_created",
+  label_added: "at.label_added",
+  form_submitted: "at.form_submitted",
+  reply_received: "at.reply_received",
+  email_opened: "at.email_opened",
+  link_clicked: "at.link_clicked",
+  campaign_completed: "at.campaign_completed",
+  inbound_webhook: "at.inbound_webhook",
 };
 
-export function describeNode(n: Node, name: (kind: "label" | "campaign", id: string) => string): string {
-  if (n.kind === "wait") return `Wait ${n.minutes % 1440 === 0 ? `${n.minutes / 1440} day(s)` : n.minutes % 60 === 0 ? `${n.minutes / 60} hour(s)` : `${n.minutes} minute(s)`}`;
+const OP_KEYS: Record<string, MessageKey> = { eq: "af.op.eq", neq: "af.op.neq", contains: "af.op.contains", empty: "af.op.empty", not_empty: "af.op.not_empty" };
+
+export function describeNode(n: Node, name: (kind: "label" | "campaign", id: string) => string, t: Translate): string {
+  if (n.kind === "wait") {
+    if (n.minutes % 1440 === 0) return t("an.waitDays", { n: n.minutes / 1440 });
+    if (n.minutes % 60 === 0) return t("an.waitHours", { n: n.minutes / 60 });
+    return t("an.waitMinutes", { n: n.minutes });
+  }
   if (n.kind === "condition") {
-    const t = n.test;
-    if (t.type === "field_compare") return `If ${t.field} ${t.op.replace("_", " ")}${t.value ? ` "${t.value}"` : ""}`;
-    if (t.type === "label_has") return `If the contact has label ${name("label", t.label_id)}`;
-    if (t.type === "random_split") return `Random split, ${t.percent}% yes`;
-    return `Ask AI: ${t.question}`;
+    const c = n.test;
+    if (c.type === "field_compare") {
+      const op = OP_KEYS[c.op] ? t(OP_KEYS[c.op]) : c.op;
+      return c.value ? t("an.ifFieldValue", { field: c.field, op, value: c.value }) : t("an.ifField", { field: c.field, op });
+    }
+    if (c.type === "label_has") return t("an.ifLabel", { label: name("label", c.label_id) });
+    if (c.type === "random_split") return t("an.split", { n: c.percent });
+    return t("an.ai", { q: c.question });
   }
   const a = n.action;
   switch (a.type) {
     case "add_label":
-      return `Add label ${name("label", a.label_id)}`;
+      return t("an.addLabel", { label: name("label", a.label_id) });
     case "remove_label":
-      return `Remove label ${name("label", a.label_id)}`;
+      return t("an.removeLabel", { label: name("label", a.label_id) });
     case "update_field":
-      return `Set ${a.field} to "${a.value}"`;
+      return t("an.setField", { field: a.field, value: a.value });
     case "enroll_campaign":
-      return `Enroll in ${name("campaign", a.campaign_id)}`;
+      return t("an.enroll", { campaign: name("campaign", a.campaign_id) });
     case "stop_enrollment":
-      return a.campaign_id ? `Stop enrollment in ${name("campaign", a.campaign_id)}` : "Stop all enrollments";
+      return a.campaign_id ? t("an.stopIn", { campaign: name("campaign", a.campaign_id) }) : t("an.stopAll");
     case "suppress":
-      return "Add to the suppression list";
+      return t("an.suppress");
     case "outgoing_webhook":
-      return "Send an outgoing webhook (automation.fired)";
+      return t("an.webhook");
     case "notify_members":
-      return `Notify members: ${a.message}`;
+      return t("an.notify", { message: a.message });
   }
 }
 

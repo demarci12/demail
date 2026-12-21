@@ -187,11 +187,12 @@ export function detect(s: Snapshot, now: Date): Finding[] {
       out.push({ ...base, rule: "campaign_no_sender", severity: "critical", vars: { senders: c.senders, waiting: c.waiting }, href: `/app/campaigns/${c.campaign_id}#campaign-senders` });
     }
   }
+  // Nobody left to email and no segment feeding it: worth fixing before the next contacts, not urgent.
   for (const c of s.campaigns) {
     const codes = [...new Set(s.emails.filter((e) => e.campaign_id === c.campaign_id).flatMap((e) => [...brokenCodes(e.subject, e.body_plain), ...placeholders(e.subject, e.body_plain)]))];
     if (codes.length > 0) {
       out.push({
-        rule: "broken_code", severity: "high", subject: c.campaign_id, name: c.name, vars: { codes: codes.slice(0, 3).join(", "), waiting: c.waiting },
+        rule: "broken_code", severity: c.waiting > 0 || c.fed ? "high" : "medium", subject: c.campaign_id, name: c.name, vars: { codes: codes.slice(0, 3).join(", "), waiting: c.waiting },
         mailboxIds: [], href: `/app/campaigns/${c.campaign_id}#campaign-steps`, changes: [], manageOnly: false,
       });
     }

@@ -9,7 +9,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getT } from "@/lib/i18n/server";
 import type { MessageKey, Translate } from "@/lib/i18n";
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Connect a mailbox", robots: { index: false, follow: false }, referrer: "no-referrer" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("pub.connectTitle"), robots: { index: false, follow: false }, referrer: "no-referrer" };
+}
 const TOKEN_RE = /^[0-9a-f]{64}$/;
 const ERRORS: Record<string, MessageKey> = {
   expired: "cn.err.expired",

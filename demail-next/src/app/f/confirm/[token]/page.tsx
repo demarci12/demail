@@ -18,7 +18,10 @@ const MESSAGES: Record<string, MessageKey> = {
   invalid: "oi.invalid",
 };
 
-export const metadata: Metadata = { title: "Confirm your email", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("pub.confirmTitle"), robots: { index: false, follow: false } };
+}
 
 export default async function ConfirmPage({ params, searchParams }: { params: Params; searchParams: Promise<{ done?: string }> }) {
   const { token } = await params;

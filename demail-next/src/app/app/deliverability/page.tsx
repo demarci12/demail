@@ -327,8 +327,8 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
               <p className="text-xs text-slate-500">{t("dl.dkimUnknown")}</p>
             )}
             <div className="grid gap-3 md:grid-cols-3">
-              <RecordBlock title="SPF (TXT)" host={rec.spf.host} value={rec.spf.value} note={rec.spf.note} />
-              <RecordBlock title="DKIM" host={rec.dkim.host} value={null} note={rec.dkim.note} />
+              <RecordBlock title="SPF (TXT)" host={rec.spf.host} value={rec.spf.value} note={t(rec.spf.note)} />
+              <RecordBlock title="DKIM" host={rec.dkim.host} value={null} note={t(rec.dkim.note)} />
               <RecordBlock title="DMARC (TXT)" host={rec.dmarc.host} value={rec.dmarc.value} note={t("dl.dmarcNote")} />
             </div>
           </Card>

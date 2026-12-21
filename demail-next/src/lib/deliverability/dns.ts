@@ -1,4 +1,5 @@
 import "server-only";
+import type { MessageKey } from "@/lib/i18n";
 import { resolveCname, resolveTxt } from "node:dns/promises";
 
 export type CheckStatus = "pass" | "missing" | "fail" | "unknown";
@@ -91,25 +92,25 @@ export async function checkDomain(domain: string, providerHint: ProviderHint, dk
 }
 
 export type PublishRecords = {
-  spf: { host: string; value: string | null; note: string };
+  spf: { host: string; value: string | null; note: MessageKey };
   dmarc: { host: string; value: string };
-  dkim: { host: string; note: string };
+  dkim: { host: string; note: MessageKey };
 };
 
 // Merges the provider include into an existing SPF record instead of proposing a second one.
 export function recordsToPublish(domain: string, providerHint: ProviderHint, ownerEmail: string, existingSpf: string | null = null, dkimSelector: string | null = null): PublishRecords {
   const include = SPF_INCLUDE[providerHint];
   let spfValue: string | null = null;
-  let spfNote = "Resend lists its own SPF and DKIM records in its dashboard under Domains. Copy them from there.";
+  let spfNote: MessageKey = providerHint === "resend" ? "dns.spf.resend" : "dns.spf.other";
   if (include) {
     if (existingSpf && /^v=spf1(\s|$)/i.test(existingSpf)) {
       spfValue = existingSpf.toLowerCase().includes(`include:${include}`)
         ? existingSpf
         : existingSpf.replace(/\s*[~\-?+]all\s*$/i, "").trim() + ` include:${include} ~all`;
-      spfNote = "A domain may publish only one SPF record. This is your current record with the include added.";
+      spfNote = "dns.spf.merged";
     } else {
       spfValue = `v=spf1 include:${include} ~all`;
-      spfNote = "Publish this as a TXT record on the domain itself. A domain may publish only one SPF record.";
+      spfNote = "dns.spf.new";
     }
   }
   const selector = dkimSelector ?? (providerHint === "google" ? "google" : providerHint === "microsoft" ? "selector1" : providerHint === "resend" ? "resend" : "<selector>");
@@ -118,7 +119,7 @@ export function recordsToPublish(domain: string, providerHint: ProviderHint, own
     dmarc: { host: `_dmarc.${domain}`, value: `v=DMARC1; p=none; rua=mailto:${ownerEmail}` },
     dkim: {
       host: `${selector}._domainkey.${domain}`,
-      note: "The value comes from your provider: the Google Workspace or Microsoft 365 admin console, or the Resend dashboard. Publish exactly what it shows.",
+      note: providerHint === "other" ? "dns.dkim.other" : "dns.dkim.provider",
     },
   };
 }

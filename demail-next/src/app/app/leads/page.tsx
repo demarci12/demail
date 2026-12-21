@@ -122,7 +122,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                       className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] ${s.id === sel ? "bg-slate-200/70 font-medium text-slate-900" : "text-slate-700 hover:bg-slate-100"}`}>
                       {s.saved ? <Star aria-hidden="true" className="size-3.5 shrink-0 fill-amber-400 text-amber-400" /> : <MapPin aria-hidden="true" className="size-3.5 shrink-0 text-slate-400" />}
                       <span className="min-w-0 flex-1 truncate">{s.saved && s.name ? s.name : `${s.place}, ${tLabel(t, "lf.cat", s.category)}`}</span>
-                      <span className="shrink-0 font-mono text-[11px] text-slate-500">{s.result_count}</span>
+                      <span className="shrink-0 font-mono text-[11px] text-slate-600">{s.result_count}</span>
                     </Link>
                   </li>
                 ))}

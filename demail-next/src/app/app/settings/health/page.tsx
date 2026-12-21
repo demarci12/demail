@@ -1,9 +1,10 @@
+import { tLabel } from "@/lib/i18n";
 import { redirect } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Card } from "@/components/ui/card";
 import { HEARTBEAT_JOBS, jobState, type JobState } from "@/lib/health/jobs";
-import { setupChecks } from "@/lib/health/setup";
+import { setupChecks, type SetupCheck } from "@/lib/health/setup";
 import { getT } from "@/lib/i18n/server";
 import type { Translate } from "@/lib/i18n";
 
@@ -30,17 +31,20 @@ export default async function SetupHealthPage() {
   const byJob = new Map((beats ?? []).map((b) => [b.job, b]));
   const checks = setupChecks();
   const missing = checks.filter((c) => c.required && !c.ok);
+  // Translated per check key; a check without keys (such as key rotation) keeps its English text.
+  const label = (c: SetupCheck) => { const v = tLabel(t, "sh.label", c.key); return v === c.key ? c.label : v; };
+  const hint = (c: SetupCheck) => { const v = tLabel(t, "sh.hint", c.key); return v === c.key ? c.hint : v; };
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       <p className="text-sm text-slate-600">{t("hl.intro")}</p>
-      {missing.length > 0 && <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{t(missing.length === 1 ? "hl.missing1" : "hl.missingN", { n: missing.length, list: missing.map((m) => m.label).join(", ") })}</p>}
+      {missing.length > 0 && <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{t(missing.length === 1 ? "hl.missing1" : "hl.missingN", { n: missing.length, list: missing.map(label).join(", ") })}</p>}
       <Card className="p-0">
         <ul>
           {checks.map((c) => (
             <li key={c.key} className="flex items-start justify-between gap-4 border-b border-slate-100 p-3 text-sm last:border-0">
               <span>
-                <span className="font-medium">{c.label}</span>
-                <span className="block text-xs text-slate-500">{c.hint}</span>
+                <span className="font-medium">{label(c)}</span>
+                <span className="block text-xs text-slate-500">{hint(c)}</span>
               </span>
               <span className={`shrink-0 text-xs font-medium ${c.ok ? "text-emerald-700" : c.required ? "text-red-700" : c.warnIfInactive ? "text-amber-700" : "text-slate-500"}`}>
                 {c.ok ? t("hl.configured") : c.required ? t("hl.missing") : c.warnIfInactive ? t("hl.inactive") : t("hl.notSet")}

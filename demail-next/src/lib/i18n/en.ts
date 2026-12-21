@@ -189,6 +189,7 @@ export const en = {
   "cd.j.moved": "Moved to another campaign by a rule",
   "cd.j.stopped": "Stopped, for example after unsubscribing",
   "cd.j.failed": "Sending failed",
+  "cd.cut": "Only the most recent activity is shown.",
   "cd.back": "Back to contacts",
   "cd.saved": "Saved.",
   "cd.verifyAgain": "Verify again",

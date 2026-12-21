@@ -63,8 +63,8 @@ export default async function ContactPage({
   });
   const threadIds = (threadRows ?? []).map((t) => t.id);
   const { data: inbound } = threadIds.length
-    ? await supabase.from("thread_messages").select("id, kind, subject, sent_at").in("thread_id", threadIds).eq("organization_id", org.id).eq("direction", "in").order("sent_at", { ascending: false }).limit(50)
-    : { data: [] as { id: string; kind: string; subject: string | null; sent_at: string }[] };
+    ? await supabase.from("thread_messages").select("id, thread_id, kind, subject, sent_at").in("thread_id", threadIds).eq("organization_id", org.id).eq("direction", "in").order("sent_at", { ascending: false }).limit(50)
+    : { data: [] as { id: string; thread_id: string; kind: string; subject: string | null; sent_at: string }[] };
   const visitorIds = (visitorRows ?? []).map((v) => v.id);
   const { data: visits } = visitorIds.length
     ? await supabase.from("site_page_views").select("id, host, path, created_at").in("visitor_id", visitorIds).eq("organization_id", org.id).order("created_at", { ascending: false }).limit(50)
@@ -77,14 +77,16 @@ export default async function ContactPage({
     }
   };
   const activity = [
-    ...(sentMessages ?? []).map((m) => ({ key: `m${m.id}`, at: m.sent_at ?? "", text: `${t("cd.sent")}${m.subject ? `: ${m.subject}` : ""}` })),
-    ...(events ?? []).map((e) => ({ key: `e${e.id}`, at: e.created_at, text: e.type === "open" ? t("cd.opened") : t("cd.clicked", { host: host(e.url) }) })),
-    ...(visits ?? []).map((v) => ({ key: `v${v.id}`, at: v.created_at, text: t("cd.visited", { page: cleanText(`${v.host}${v.path}`, 300) }) })),
-    ...(inbound ?? []).map((m) => ({ key: `t${m.id}`, at: m.sent_at, text: `${m.kind === "reply" ? t("cd.replied") : m.kind === "bounce" ? t("cd.bounced") : t("cd.auto")}${m.subject ? `: ${m.subject}` : ""}` })),
+    ...(sentMessages ?? []).map((m) => ({ key: `m${m.id}`, at: m.sent_at ?? "", text: `${t("cd.sent")}${m.subject ? `: ${m.subject}` : ""}`, href: null as string | null })),
+    ...(events ?? []).map((e) => ({ key: `e${e.id}`, at: e.created_at, text: e.type === "open" ? t("cd.opened") : t("cd.clicked", { host: host(e.url) }), href: null })),
+    ...(visits ?? []).map((v) => ({ key: `v${v.id}`, at: v.created_at, text: t("cd.visited", { page: cleanText(`${v.host}${v.path}`, 300) }), href: null })),
+    ...(inbound ?? []).map((m) => ({ key: `t${m.id}`, at: m.sent_at, text: `${m.kind === "reply" ? t("cd.replied") : m.kind === "bounce" ? t("cd.bounced") : t("cd.auto")}${m.subject ? `: ${m.subject}` : ""}`, href: `/app/unibox/${m.thread_id}` })),
   ]
     .filter((a) => a.at)
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, 50);
+  // Each source is read up to 50 rows, so the merged list may leave older entries out.
+  const cut = [sentMessages, events, visits, inbound].some((list) => (list?.length ?? 0) >= 50);
   const assigned = new Set((links ?? []).map((l) => l.label_id));
   const custom = contact.custom_fields && typeof contact.custom_fields === "object" && !Array.isArray(contact.custom_fields) ? Object.entries(contact.custom_fields) : [];
 
@@ -201,7 +203,7 @@ export default async function ContactPage({
           <ul className="flex flex-col gap-1 text-sm">
             {activity.map((a) => (
               <li key={a.key} className="flex justify-between gap-3">
-                <span className="truncate">{a.text}</span>
+                {a.href ? <Link href={a.href} className="truncate text-sky-700 hover:underline">{a.text}</Link> : <span className="truncate">{a.text}</span>}
                 <time dateTime={a.at} className="shrink-0 text-xs text-slate-500">
                   <LocalTime iso={a.at} locale={locale} />
                 </time>
@@ -209,6 +211,7 @@ export default async function ContactPage({
             ))}
           </ul>
         )}
+        {cut && <p className="mt-2 text-xs text-slate-500">{t("cd.cut")}</p>}
       </Card>
       {custom.length > 0 && (
         <Card>

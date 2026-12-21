@@ -190,6 +190,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "cd.j.moved": "Egy szabály másik kampányba helyezte",
   "cd.j.stopped": "Leállt, például leiratkozás miatt",
   "cd.j.failed": "A küldés nem sikerült",
+  "cd.cut": "Csak a legutóbbi tevékenység látható.",
   "cd.back": "Vissza a névjegyekhez",
   "cd.saved": "Mentve.",
   "cd.verifyAgain": "Ellenőrzés újra",

@@ -408,6 +408,18 @@ export type Database = {
         Update: { reason?: string | null };
         Relationships: [];
       };
+      contact_research: {
+        Row: { contact_id: string; organization_id: string; status: "queued" | "running" | "done" | "nothing_found" | "failed"; reason: string | null; language: "en" | "hu"; website: string | null; summary: string | null; summary_url: string | null; facts: Json; opening_line: string | null; opening_url: string | null; requested_by: string | null; requested_at: string; finished_at: string | null; attempts: number; next_attempt_at: string; lease_token: string | null; lease_until: string | null };
+        Insert: { contact_id: string; organization_id: string };
+        Update: { status?: "queued" | "running" | "done" | "nothing_found" | "failed"; reason?: string | null; website?: string | null; summary?: string | null; summary_url?: string | null; facts?: Json; opening_line?: string | null; opening_url?: string | null; finished_at?: string | null; attempts?: number; next_attempt_at?: string; lease_token?: string | null; lease_until?: string | null };
+        Relationships: [];
+      };
+      contact_research_usage: {
+        Row: { organization_id: string; day: string; contacts: number };
+        Insert: { organization_id: string; day: string; contacts?: number };
+        Update: { contacts?: number };
+        Relationships: [];
+      };
       tool_migrations: {
         Row: { id: string; organization_id: string; provider: string; status: string; options: Json; preview: Json; progress: Json; counts: Json; error: string | null; attempts: number; next_run_at: string; lease_token: string | null; lease_until: string | null; created_by: string | null; created_at: string; started_at: string | null; finished_at: string | null; updated_at: string };
         Insert: { id?: string; organization_id: string; provider: string; status?: string; created_by?: string | null };
@@ -2881,6 +2893,9 @@ export type Database = {
       save_tool_lead_stats: { Args: { p_migration: string; p_token: string; p_source: string; p_rows: Json; p_progress: Json }; Returns: boolean };
       import_tool_leads: { Args: { p_migration: string; p_token: string; p_source: string; p_rows: Json; p_label: string; p_tool: string; p_progress: Json }; Returns: boolean };
       link_tool_senders: { Args: { p_org: string }; Returns: number };
+      queue_contact_research: { Args: { p_org: string; p_contacts: string[]; p_language: string; p_again: boolean }; Returns: { queued: number; skipped: number; over_limit: number }[] };
+      claim_contact_research: { Args: { p_limit: number; p_contact?: string | null }; Returns: Database["public"]["Tables"]["contact_research"]["Row"][] };
+      set_contact_opening_line: { Args: { p_org: string; p_contact: string; p_line: string; p_expected: string }; Returns: boolean };
       record_cron_heartbeat: { Args: { p_job: string; p_ok: boolean; p_ms: number }; Returns: undefined };
       contacts_to_verify: { Args: { p_limit: number }; Returns: { id: string; organization_id: string; email: string }[] };
       set_contact_verification: { Args: { p_org: string; p_results: Json }; Returns: number };

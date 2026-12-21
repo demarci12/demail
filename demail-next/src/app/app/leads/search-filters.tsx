@@ -47,6 +47,7 @@ export function SearchFilters({ initialCategory, initialProvider, geoapifyEnable
           <option value="overpass">{t("lf.osm")}</option>
           {googleEnabled && <option value="google">{t("lf.google", { n: GOOGLE_COST_CENTS })}</option>}
         </Select>
+        <span className="mt-1 block text-[12px] text-slate-500">{t(provider === "geoapify" ? "lf.hint.geoapify" : provider === "google" ? "lf.hint.google" : "lf.hint.osm")}</span>
       </Field>
       {provider === "google" && (
         <label className="flex items-start gap-2 text-xs text-slate-600">

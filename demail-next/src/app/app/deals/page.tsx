@@ -116,7 +116,7 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
                   {contactName(d.contact_id) && <span className="truncate text-slate-500">{contactName(d.contact_id)}</span>}
                   {view === "lost" && d.lost_reason && <span className="w-full truncate text-slate-500 sm:w-auto sm:max-w-64">{d.lost_reason}</span>}
                   {d.value != null && <span className="font-mono text-slate-700">{money(Number(d.value), d.currency, locale)}</span>}
-                  {at && <time dateTime={at} className="font-mono text-[11px] text-slate-400">{date.format(new Date(at))}</time>}
+                  {at && <time dateTime={at} className="font-mono text-[11px] text-slate-500">{date.format(new Date(at))}</time>}
                 </Link>
               </li>
             );

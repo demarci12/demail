@@ -53,7 +53,7 @@ export default async function DealTasks({ searchParams }: { searchParams: Promis
               <li key={x.id} className="flex items-center gap-2 px-2 py-1.5 text-[12.5px]">
                 <TaskCheck done={!!x.done_at} disabled={!canWrite} action={toggleTask.bind(null, x.id, "/app/deals/tasks")} doneLabel={t("dc.taskDone")} reopenLabel={t("dc.taskReopen")} />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className={`[overflow-wrap:anywhere] ${x.done_at ? "text-slate-400 line-through" : "text-slate-800"}`}>{x.title}</span>
+                  <span className={`[overflow-wrap:anywhere] ${x.done_at ? "text-slate-500 line-through" : "text-slate-800"}`}>{x.title}</span>
                   <Link href={`/app/deals/${x.deal_id}`} className="truncate text-[11.5px] text-sky-700 hover:underline">{dealNames.get(x.deal_id)}</Link>
                 </span>
                 {x.due_at && <time dateTime={x.due_at} className={`font-mono text-[11px] ${g.key === "overdue" ? "text-red-700" : "text-slate-500"}`}>{dateFmt.format(new Date(x.due_at))}</time>}

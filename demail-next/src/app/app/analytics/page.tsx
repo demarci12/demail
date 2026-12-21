@@ -92,7 +92,7 @@ async function AnalyticsBody({ range, metric, campaignId, href }: { range: Analy
           <div key={k.label} className={`flex flex-col gap-1 border-slate-200 px-4 py-4 ${i % 2 === 0 ? "border-r" : ""} ${i < 2 ? "max-md:border-b" : ""} ${i === 1 ? "md:border-r" : ""}`}>
             <span className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{k.label}</span>
             <span className="text-2xl text-slate-900 tabular-nums">{k.value}</span>
-            <span className="font-mono text-[11px] text-slate-400">{k.sub}</span>
+            <span className="font-mono text-[11px] text-slate-500">{k.sub}</span>
           </div>
         ))}
       </div>
@@ -146,9 +146,9 @@ async function AnalyticsBody({ range, metric, campaignId, href }: { range: Analy
               <ul className="flex flex-col divide-y divide-slate-100">
                 {breakdown.map((b) => (
                   <li key={b.key} className="flex h-9 items-center gap-2 text-[12.5px]">
-                    <b.icon aria-hidden="true" className="size-3.5 text-slate-400" />
+                    <b.icon aria-hidden="true" className="size-3.5 text-slate-500" />
                     <span className="text-slate-700">{b.label}</span>
-                    {b.note && <span className="text-[11px] text-slate-400">{b.note}</span>}
+                    {b.note && <span className="text-[11px] text-slate-500">{b.note}</span>}
                     <span className="ml-auto text-slate-900 tabular-nums">{num.format(b.value)}</span>
                   </li>
                 ))}
@@ -162,8 +162,8 @@ async function AnalyticsBody({ range, metric, campaignId, href }: { range: Analy
               <div className="grid grid-cols-4 gap-2 text-center">
                 {(["healthy", "watch", "throttled", "paused"] as const).map((band) => (
                   <div key={band} className="rounded-md border border-slate-100 py-3">
-                    <div className={`text-xl tabular-nums ${band === "healthy" ? "text-emerald-600" : band === "watch" ? "text-amber-600" : "text-rose-600"}`}>{a.health[band]}</div>
-                    <div className="mt-1 text-[10px] tracking-[0.12em] text-slate-400 uppercase">{t(`an.band.${band}`)}</div>
+                    <div className={`text-xl tabular-nums ${band === "healthy" ? "text-emerald-700" : band === "watch" ? "text-amber-700" : "text-rose-700"}`}>{a.health[band]}</div>
+                    <div className="mt-1 text-[10px] tracking-[0.12em] text-slate-500 uppercase">{t(`an.band.${band}`)}</div>
                   </div>
                 ))}
               </div>
@@ -183,8 +183,8 @@ async function AnalyticsBody({ range, metric, campaignId, href }: { range: Analy
                       <Link href={`/app/campaigns/${c.id}`} className="-mx-2 flex h-10 items-center gap-3 rounded-md px-2 text-[12.5px] hover:bg-slate-50">
                         <span className="min-w-0 flex-1 truncate font-medium text-slate-900">{c.name}</span>
                         <span className="text-slate-500 tabular-nums">{t("an.nSent", { n: num.format(c.sent) })}</span>
-                        <span className="hidden text-emerald-600 tabular-nums sm:inline">{t("an.nOpen", { p: pct(c.opened, c.sent) })}</span>
-                        <span className="text-amber-600 tabular-nums">{t("an.nReply", { p: pct(c.replied, c.sent) })}</span>
+                        <span className="hidden text-emerald-700 tabular-nums sm:inline">{t("an.nOpen", { p: pct(c.opened, c.sent) })}</span>
+                        <span className="text-amber-700 tabular-nums">{t("an.nReply", { p: pct(c.replied, c.sent) })}</span>
                       </Link>
                     </li>
                   ))}
@@ -203,7 +203,7 @@ async function AnalyticsBody({ range, metric, campaignId, href }: { range: Analy
                         <span className="flex items-center gap-2">
                           <Reply aria-hidden="true" className="size-3.5 text-amber-500" />
                           <span className="min-w-0 flex-1 truncate font-medium text-slate-900">{r.from}</span>
-                          <time dateTime={r.at} className="font-mono text-[11px] text-slate-400">{r.at.slice(0, 10)}</time>
+                          <time dateTime={r.at} className="font-mono text-[11px] text-slate-500">{r.at.slice(0, 10)}</time>
                         </span>
                         {r.subject && <span className="truncate pl-5.5 text-slate-500">{r.subject}</span>}
                       </Link>
@@ -240,7 +240,7 @@ function DailyChart({ points, metric, label, locale }: { points: DailyPoint[]; m
   return (
     <figure className="flex flex-col gap-1">
       <div className="flex gap-2">
-        <div className="flex h-40 flex-col justify-between text-right font-mono text-[10px] text-slate-400 tabular-nums" aria-hidden="true">
+        <div className="flex h-40 flex-col justify-between text-right font-mono text-[10px] text-slate-500 tabular-nums" aria-hidden="true">
           <span>{max}</span>
           <span>0</span>
         </div>
@@ -255,7 +255,7 @@ function DailyChart({ points, metric, label, locale }: { points: DailyPoint[]; m
           })}
         </svg>
       </div>
-      <div className="relative ml-6 h-4 font-mono text-[10px] text-slate-400" aria-hidden="true">
+      <div className="relative ml-6 h-4 font-mono text-[10px] text-slate-500" aria-hidden="true">
         {ticks.map((i) => (
           <span key={i} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `${(i + 0.5) * w}%` }}>{fmt.format(new Date(points[i].date))}</span>
         ))}

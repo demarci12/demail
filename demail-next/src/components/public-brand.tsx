@@ -16,7 +16,7 @@ export function BrandFooter({ brand, poweredBy = true }: { brand: Branding | nul
   const showPowered = poweredBy && !brand?.hide_powered_by;
   if (legal.length === 0 && !showPowered) return null;
   return (
-    <div className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 text-center text-xs text-slate-400">
+    <div className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-1 text-center text-xs text-slate-500">
       {legal.map((l) => (
         <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer" className="hover:text-slate-600 hover:underline">
           {l.label}

@@ -102,10 +102,10 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
       className={`flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] transition-colors ${active ? "bg-sky-50 font-medium text-sky-800" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}>
       {icon}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {!!count && <span className="text-[11px] text-slate-400 tabular-nums">{count}</span>}
+      {!!count && <span className="text-[11px] text-slate-500 tabular-nums">{count}</span>}
     </Link>
   );
-  const railLabel = (text: string) => <h2 className="mt-4 mb-1 px-2.5 text-[10px] font-medium tracking-[0.14em] text-slate-400 uppercase first:mt-0">{text}</h2>;
+  const railLabel = (text: string) => <h2 className="mt-4 mb-1 px-2.5 text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase first:mt-0">{text}</h2>;
 
   return (
     <div className="-mx-4 -my-6 flex flex-col sm:-mx-6 lg:-mx-8 lg:h-[calc(100dvh-3.5rem)]">
@@ -179,10 +179,10 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
                         <span className="flex items-center gap-2">
                           <span className={`min-w-0 truncate text-[13px] ${t.is_unread ? "font-semibold text-slate-900" : "font-medium text-slate-800"}`}>{who}</span>
                           {t.is_unread && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-sky-500" />}
-                          <time dateTime={t.last_message_at} className="ml-auto shrink-0 text-[11px] text-slate-400">{when(t.last_message_at)}</time>
+                          <time dateTime={t.last_message_at} className="ml-auto shrink-0 text-[11px] text-slate-500">{when(t.last_message_at)}</time>
                         </span>
                         <span className={`block truncate text-[12.5px] ${t.is_unread ? "text-slate-900" : "text-slate-700"}`}>{t.subject || tr("ub.nosubject")}</span>
-                        {t.snippet && <span className="block truncate text-[12px] text-slate-400">{t.snippet}</span>}
+                        {t.snippet && <span className="block truncate text-[12px] text-slate-500">{t.snippet}</span>}
                         {t.intent && isIntent(t.intent) && (
                           <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-slate-500">
                             <span aria-hidden="true" className={`size-1.5 rounded-full ${INTENT_DOT[t.intent]}`} />
@@ -219,7 +219,7 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
 export function UniboxPlaceholder({ text }: { text: string }) {
   return (
     <div className="grid flex-1 place-items-center p-8 text-center">
-      <div className="flex flex-col items-center gap-2 text-[13px] text-slate-400">
+      <div className="flex flex-col items-center gap-2 text-[13px] text-slate-500">
         <Inbox aria-hidden="true" className="size-8 text-slate-300" strokeWidth={1.5} />
         {text}
       </div>

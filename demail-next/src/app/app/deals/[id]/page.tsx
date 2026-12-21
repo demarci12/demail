@@ -77,7 +77,7 @@ export default async function DealPage({ params, searchParams }: { params: Promi
               {(tasks ?? []).map((task) => (
                 <li key={task.id} className="flex items-center gap-2 py-1.5 text-[12.5px]">
                   <TaskCheck done={!!task.done_at} disabled={!canWrite} action={toggleTask.bind(null, task.id, back)} doneLabel={t("dc.taskDone")} reopenLabel={t("dc.taskReopen")} />
-                  <span className={`min-w-0 flex-1 [overflow-wrap:anywhere] ${task.done_at ? "text-slate-400 line-through" : "text-slate-800"}`}>{task.title}</span>
+                  <span className={`min-w-0 flex-1 [overflow-wrap:anywhere] ${task.done_at ? "text-slate-500 line-through" : "text-slate-800"}`}>{task.title}</span>
                   {task.due_at && <time dateTime={task.due_at} className={`font-mono text-[11px] ${!task.done_at && task.due_at < now ? "text-red-700" : "text-slate-500"}`}>{dateFmt.format(new Date(task.due_at))}</time>}
                   {canWrite && (
                     <form action={deleteTask.bind(null, task.id, id)}>
@@ -146,7 +146,7 @@ export default async function DealPage({ params, searchParams }: { params: Promi
             {deal.campaign_id && campaignName && <Link href={`/app/campaigns/${deal.campaign_id}`} className="flex items-center gap-2 text-sky-700 hover:underline"><Megaphone aria-hidden="true" className="size-3.5" />{campaignName}</Link>}
             {deal.thread_id && <Link href={`/app/unibox/${deal.thread_id}`} className="flex items-center gap-2 text-sky-700 hover:underline"><MessageSquare aria-hidden="true" className="size-3.5" />{t("dc.openReply")}</Link>}
             {!deal.contact_id && !deal.campaign_id && !deal.thread_id && <p className="text-slate-500">{t("dc.noRelated")}</p>}
-            <p className="text-[11.5px] text-slate-400">{t("dc.createdOn", { date: dateFmt.format(new Date(deal.created_at)) })}</p>
+            <p className="text-[11.5px] text-slate-500">{t("dc.createdOn", { date: dateFmt.format(new Date(deal.created_at)) })}</p>
           </Card>
           {canWrite && (
             <Card className="flex flex-col gap-3">

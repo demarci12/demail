@@ -83,7 +83,7 @@ export function LiveNotifications({ userId, organizationId, unread, toasts, chil
       {children}
       <div role="status" className="fixed right-4 bottom-4 left-4 z-40 sm:left-auto sm:w-80">
         {shown && text && (
-          <div className="flex items-start gap-1 rounded-md border border-slate-200 bg-white p-1 shadow-lg">
+          <div className="flex items-start gap-1 rounded-md border border-slate-200 bg-raised p-1 shadow-lg">
             <button
               type="button"
               onClick={() => {
@@ -118,7 +118,7 @@ export function NotificationBell() {
       <Bell aria-hidden="true" className="size-4" />
       <span className="sr-only">{count > 0 ? t("nt.unreadN", { n: count }) : t("nt.title")}</span>
       {count > 0 && (
-        <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-sky-600 px-1 font-mono text-[10px] leading-none font-medium text-white">
+        <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 font-mono text-[10px] leading-none font-medium text-on-accent">
           {count > 99 ? "99+" : count}
         </span>
       )}

@@ -59,7 +59,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
                 <span className="block truncate text-[13px] font-medium text-slate-900 group-hover:text-sky-700">{a.name}</span>
                 <span className="block truncate text-[12px] text-slate-500">When {TRIGGER_LABELS[a.trigger_type].toLowerCase()}</span>
               </span>
-              <span className={`inline-flex items-center gap-1.5 text-[10px] font-medium tracking-[0.1em] uppercase ${a.enabled ? "text-emerald-700" : "text-slate-400"}`}>
+              <span className={`inline-flex items-center gap-1.5 text-[10px] font-medium tracking-[0.1em] uppercase ${a.enabled ? "text-emerald-700" : "text-slate-500"}`}>
                 <span aria-hidden="true" className={`size-1.5 rounded-full ${a.enabled ? "animate-pulse bg-emerald-500" : "bg-slate-300"}`} />
                 {a.enabled ? "On" : "Off"}
               </span>
@@ -82,7 +82,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
               <li key={n.id} className="flex items-start gap-3 px-3 py-2 text-[13px]">
                 <Bell aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
                 <span className="min-w-0 flex-1">{n.message}</span>
-                <span className="shrink-0 font-mono text-[11px] text-slate-400">{new Date(n.created_at).toLocaleString()}</span>
+                <span className="shrink-0 font-mono text-[11px] text-slate-500">{new Date(n.created_at).toLocaleString()}</span>
               </li>
             ))}
           </ul>

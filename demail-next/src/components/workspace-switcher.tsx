@@ -18,7 +18,7 @@ export function WorkspaceSwitcher({
   const initial = [...direct, ...agencies.flatMap((g) => g.clients)].find((o) => o.id === current)?.name ?? "?";
   return (
     <form action={action} className="relative">
-      <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2 grid size-5 -translate-y-1/2 place-items-center rounded bg-sky-600 text-[11px] font-semibold text-white uppercase">
+      <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2 grid size-5 -translate-y-1/2 place-items-center rounded bg-accent text-[11px] font-semibold text-on-accent uppercase">
         {initial.slice(0, 1)}
       </span>
       <select

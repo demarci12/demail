@@ -19,7 +19,7 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
         </Link>{" "}
         {error.digest ? t("er.quote", { digest: error.digest }) : t("er.ask")}
       </p>
-      <button onClick={reset} className="h-9 rounded-md bg-sky-600 px-3 text-sm font-medium text-white hover:bg-sky-700">
+      <button onClick={reset} className="h-9 rounded-md bg-accent px-3 text-sm font-medium text-on-accent hover:bg-accent-hover">
         {t("er.retry")}
       </button>
     </div>

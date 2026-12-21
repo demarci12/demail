@@ -70,7 +70,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
                         <span className="truncate text-slate-500">{x.subject}</span>
                       </span>
                       {x.category && <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600 sm:inline">{x.category}</span>}
-                      <time dateTime={x.updated_at} className="font-mono text-[11px] text-slate-400">{date.format(new Date(x.updated_at))}</time>
+                      <time dateTime={x.updated_at} className="font-mono text-[11px] text-slate-500">{date.format(new Date(x.updated_at))}</time>
                     </Link>
                   </li>
                 ))}
@@ -91,7 +91,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
             {presets.map((p) => (
               <Link key={p.id} href={`/app/templates/new?preset=${p.id}`}
                 className="flex flex-col gap-1 rounded-md border border-slate-200 bg-white p-3 text-[12.5px] transition-colors hover:border-sky-300 hover:bg-sky-50/40">
-                <span className="text-[10px] font-medium tracking-[0.12em] text-slate-400 uppercase">{p.category}</span>
+                <span className="text-[10px] font-medium tracking-[0.12em] text-slate-500 uppercase">{p.category}</span>
                 <span className="font-medium text-slate-900">{p.name}</span>
                 <span className="text-slate-500">{p.description}</span>
               </Link>

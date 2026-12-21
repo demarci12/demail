@@ -18,7 +18,7 @@ async function ProviderList({ rows, hints, canManage }: { rows: Row[]; hints: Ma
     <ol className="flex flex-col gap-2 text-sm">
       {rows.map((p, i) => (
         <li key={p.id} className="flex flex-wrap items-center gap-2 rounded border border-slate-200 px-3 py-2">
-          <span className="w-5 text-slate-400">{i + 1}.</span>
+          <span className="w-5 text-slate-500">{i + 1}.</span>
           <span className="font-medium">{p.label}</span>
           <span className="text-slate-500">
             {t("en.keyEnd", { kind: kindName(p.kind), hint: hints.get(p.id) ?? "?" })}

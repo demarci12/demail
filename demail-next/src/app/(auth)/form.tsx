@@ -7,11 +7,12 @@ import { BrandFooter, BrandLogo } from "@/components/public-brand";
 import type { Branding } from "@/lib/branding";
 import { getT } from "@/lib/i18n/server";
 import { LocaleSwitch } from "@/components/locale-switch";
+import { ThemeScope } from "@/components/theme";
 const HEX_RE = /^#[0-9a-f]{6}$/;
 
 export async function AuthFrame({ title, error, message, brand = null, children }: { title: string; error?: string; message?: string; brand?: Branding | null; children: React.ReactNode }) {
   const name = brand?.brand_name ?? "Demail";
-  return (
+  const page = (
     <main className="grid min-h-dvh place-items-center bg-slate-50 px-4 py-8 sm:py-12">
       <div className="w-full max-w-md">
         <Card className="flex flex-col gap-5 rounded-xl p-6 shadow-sm sm:p-8">
@@ -33,6 +34,8 @@ export async function AuthFrame({ title, error, message, brand = null, children 
       </div>
     </main>
   );
+  // A client portal keeps the light page its agency branded.
+  return brand ? page : <ThemeScope>{page}</ThemeScope>;
 }
 
 export async function AuthForm({
@@ -55,7 +58,7 @@ export async function AuthForm({
   const name = brand?.brand_name ?? "Demail";
   const buttonStyle = brand && HEX_RE.test(brand.accent_color) ? { backgroundColor: brand.accent_color } : undefined;
   const suffix = next !== "/app" ? `?next=${encodeURIComponent(next)}` : "";
-  return (
+  const page = (
     <main className="grid min-h-dvh place-items-center bg-slate-50 px-4 py-8 sm:py-12">
       <div className="w-full max-w-md">
         <Card className="flex flex-col gap-5 rounded-xl p-6 shadow-sm sm:p-8">
@@ -97,4 +100,6 @@ export async function AuthForm({
       </div>
     </main>
   );
+  // A client portal keeps the light page its agency branded.
+  return brand ? page : <ThemeScope>{page}</ThemeScope>;
 }

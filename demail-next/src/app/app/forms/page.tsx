@@ -54,7 +54,7 @@ export default async function FormsPage({ searchParams }: { searchParams: Promis
               <span className="hidden font-mono text-[12px] text-slate-500 tabular-nums sm:block">
                 {counts[i] === 1 ? t("fm.submission1", { n: counts[i] }) : t("fm.submissionN", { n: counts[i] })}
               </span>
-              <span className={`inline-flex items-center gap-1.5 text-[10px] font-medium tracking-[0.1em] uppercase ${f.published ? "text-emerald-700" : "text-slate-400"}`}>
+              <span className={`inline-flex items-center gap-1.5 text-[10px] font-medium tracking-[0.1em] uppercase ${f.published ? "text-emerald-700" : "text-slate-500"}`}>
                 <span aria-hidden="true" className={`size-1.5 rounded-full ${f.published ? "bg-emerald-500" : "bg-slate-300"}`} />
                 {f.published ? t("fm.published") : t("fm.draft")}
               </span>

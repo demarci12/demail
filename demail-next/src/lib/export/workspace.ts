@@ -87,6 +87,7 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   t("api_keys", "id,name,prefix,scopes,created_by,created_at,last_used_at,revoked_at"),
   t("webhook_endpoints", "id,url,description,events,enabled,created_by,created_at"),
   t("webhook_deliveries", "id,endpoint_id,event_type,payload,status,attempts,next_attempt_at,last_status,last_error,created_at,delivered_at"),
+  t("slack_connections", "organization_id,events,locale,status,last_posted_at,created_by,created_at,updated_at", "organization_id"),
   t("report_links", "id,campaign_id,title,created_by,expires_at,revoked_at,created_at"),
   t("portal_domains", "hostname,verified_at,last_checked_at,created_by,created_at,updated_at", "hostname"),
   t("agency_pools", "organization_id,monthly_send_pool,monthly_ai_pool,share_ai_key,created_at,updated_at", "organization_id"),
@@ -109,6 +110,7 @@ export const EXCLUDED_TABLES: readonly { table: string; reason: string }[] = [
   { table: "booking_integrations", reason: "secret: booking webhook URL tokens and signing keys; reconnect after import" },
   { table: "warmup_content_bank", reason: "internal: shared warmup content library" },
   { table: "tool_migration_leads", reason: "internal: working notes of a running move, cleared when it ends" },
+  { table: "slack_deliveries", reason: "internal: Slack post queue, kept for 14 days" },
   { table: "warmup_jobs", reason: "internal: scheduler queue" },
   { table: "mailbox_sync_state", reason: "internal: mailbox sync cursors" },
   { table: "form_mail_jobs", reason: "internal: mail queue" },
@@ -133,5 +135,7 @@ export const EXCLUDED_COLUMNS: readonly { table: string; column: string; reason:
   { table: "portal_domains", column: "verify_token", reason: "secret: domain verification token" },
   { table: "crm_connections", column: "pull_cursor, push_cursor, lease_until", reason: "internal: sync checkpoints" },
   { table: "tool_migrations", column: "progress, lease_token, lease_until", reason: "internal: import checkpoints" },
+  { table: "slack_connections", column: "url_sealed", reason: "secret: Slack webhook address (ciphertext); connect Slack again after import" },
+  { table: "slack_connections", column: "last_error, paused_until, lease_token, lease_until", reason: "internal: posting state" },
   { table: "form_files", column: "storage_path", reason: "internal: storage key; uploaded files themselves are not in the archive" },
 ];

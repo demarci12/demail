@@ -60,9 +60,17 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   // Drafts and paused campaigns with placeholder text cannot start; active ones are flagged by the advisor instead.
   const idleIds = all.filter((c) => c.status === "draft" || c.status === "paused").map((c) => c.id);
   const { data: idleSteps } = idleIds.length
-    ? await supabase.from("campaign_steps").select("campaign_id, subject, body_plain").eq("organization_id", org.id).eq("type", "email").in("campaign_id", idleIds)
-    : { data: [] as { campaign_id: string; subject: string | null; body_plain: string | null }[] };
-  const blanked = new Set((idleSteps ?? []).filter((s) => placeholders(s.subject, s.body_plain).length > 0).map((s) => s.campaign_id));
+    ? await supabase.from("campaign_steps").select("id, campaign_id, subject, body_plain").eq("organization_id", org.id).eq("type", "email").in("campaign_id", idleIds)
+    : { data: [] as { id: string; campaign_id: string; subject: string | null; body_plain: string | null }[] };
+  const stepIds = (idleSteps ?? []).map((s) => s.id);
+  const { data: idleVariants } = stepIds.length
+    ? await supabase.from("campaign_step_variants").select("step_id, subject, body_plain").eq("organization_id", org.id).eq("active", true).in("step_id", stepIds)
+    : { data: [] as { step_id: string; subject: string | null; body_plain: string | null }[] };
+  const campaignOfStep = new Map((idleSteps ?? []).map((s) => [s.id, s.campaign_id]));
+  const blanked = new Set([
+    ...(idleSteps ?? []).filter((s) => placeholders(s.subject, s.body_plain).length > 0).map((s) => s.campaign_id),
+    ...(idleVariants ?? []).filter((v) => placeholders(v.subject, v.body_plain).length > 0).map((v) => campaignOfStep.get(v.step_id)),
+  ]);
   const counts = Object.fromEntries(campaignStatuses.map((s) => [s, all.filter((c) => c.status === s).length])) as Record<CampaignStatus, number>;
   const needle = q.toLowerCase();
   const shown = all.filter((c) => (!selectedStatus || c.status === selectedStatus) && (!needle || c.name.toLowerCase().includes(needle)));

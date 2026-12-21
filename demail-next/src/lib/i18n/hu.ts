@@ -2394,4 +2394,12 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "ad.broken_code.problem": "A(z) „{name}” kampány leveleiben olyan kódok vannak, amelyeket a címzettek pontosan így fognak látni.",
   "ad.broken_code.numbers": "Talált kódok: {codes}. Még hátralévő névjegyek: {waiting}.",
   "ad.broken_code.cta": "Levelek javítása",
+  "ra.title": "Érdemes előbb javítani",
+  "ra.intro": "Így is elindíthatja a kampányt, de ezek rontják a kézbesítést és a válaszok esélyét.",
+  "ra.deaf": "A Demail nem látja a(z) {email} címre érkező válaszokat.",
+  "ra.deafFollow": "A Demail nem látja a(z) {email} címre érkező válaszokat, ezért az utánkövető leveleket azok is megkapják, akik már válaszoltak.",
+  "ra.domain": "A(z) {domain} domainnél hiányzik vagy hibás: {records}. Emiatt több levél kerülhet a levélszemétbe.",
+  "ra.unchecked": "Még nem ellenőrzött címek: {n}. A nem létező címek rontják a küldés megítélését.",
+  "ra.risky": "Címek, amelyek talán nem fogadnak levelet: {n}.",
+  "ra.riskyCta": "Kockázatos névjegyek",
 };

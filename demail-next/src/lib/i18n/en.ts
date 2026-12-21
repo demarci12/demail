@@ -2393,5 +2393,13 @@ export const en = {
   "ad.broken_code.problem": "Emails in \"{name}\" contain codes that people will see exactly as typed.",
   "ad.broken_code.numbers": "Found: {codes}. Contacts still to email: {waiting}.",
   "ad.broken_code.cta": "Fix the emails",
+  "ra.title": "Worth fixing first",
+  "ra.intro": "You can still launch, but these make replies and good delivery less likely.",
+  "ra.deaf": "Demail cannot see replies to {email}.",
+  "ra.deafFollow": "Demail cannot see replies to {email}, so follow-ups will also go to people who already answered.",
+  "ra.domain": "{domain} is missing a correct {records} record, so more emails can land in spam.",
+  "ra.unchecked": "Addresses not checked yet: {n}. Addresses that do not exist hurt your sending.",
+  "ra.risky": "Addresses that may not accept email: {n}.",
+  "ra.riskyCta": "See risky contacts",
 } as const;
 export type MessageKey = keyof typeof en;

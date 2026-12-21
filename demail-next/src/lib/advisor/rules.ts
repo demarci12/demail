@@ -63,6 +63,21 @@ const DAY_MS = 86_400_000;
 const failing = (status: string) => status === "missing" || status === "fail";
 const domainOf = (email: string) => email.split("@").at(-1)!.toLowerCase();
 
+type DomainCheck = Snapshot["domains"][number];
+// The failed DNS records of a domain. One that was never checked is not failing, and a redirected SPF record is valid but not read by the check.
+function failingRecords(d: DomainCheck) {
+  const spf = !!d.last_checked_at && failing(d.spf_status) && !/\sredirect=/i.test(d.spf_record ?? "");
+  // DKIM selectors cannot be looked up, so an unfound key stays "unknown" and is never reported.
+  const dkim = !!d.last_checked_at && failing(d.dkim_status);
+  const dmarc = !!d.last_checked_at && failing(d.dmarc_status);
+  return { spf, dkim, records: [spf && "SPF", dkim && "DKIM", dmarc && "DMARC"].filter(Boolean).join(", ") };
+}
+// Domains of the given senders with a failed record; nobody can edit the DNS of a free provider.
+export function failingDomains(domains: DomainCheck[], emails: string[]) {
+  const used = new Set(emails.map(domainOf).filter((d) => !FREE_PROVIDERS.has(d)));
+  return domains.filter((d) => used.has(d.domain.toLowerCase())).map((d) => ({ domain: d.domain, records: failingRecords(d).records })).filter((d) => d.records);
+}
+
 export function detect(s: Snapshot, now: Date): Finding[] {
   const out: Finding[] = [];
   const stats = new Map(s.mailboxStats.map((row) => [row.mailbox_id, row]));
@@ -139,17 +154,11 @@ export function detect(s: Snapshot, now: Date): Finding[] {
 
   for (const d of s.domains) {
     const group = senders.get(d.domain.toLowerCase());
-    // A domain that was never checked is not failing, and a redirected SPF record is valid but not read by the check.
-    if (!group || !d.last_checked_at) continue;
-    const spf = failing(d.spf_status) && !/\sredirect=/i.test(d.spf_record ?? "");
-    const dmarc = failing(d.dmarc_status);
-    // DKIM selectors cannot be looked up, so an unfound key stays "unknown" and is never reported.
-    const dkim = failing(d.dkim_status);
-    const records = [spf && "SPF", dkim && "DKIM", dmarc && "DMARC"].filter(Boolean);
-    if (records.length === 0) continue;
+    const { spf, dkim, records } = failingRecords(d);
+    if (!group || !d.last_checked_at || !records) continue;
     out.push({
       rule: "domain_auth", severity: !group.live ? "medium" : spf || dkim ? "critical" : "high", subject: d.domain.toLowerCase(), name: d.domain,
-      vars: { records: records.join(", "), spf: d.spf_status, dkim: d.dkim_status, dmarc: d.dmarc_status, checked: d.last_checked_at, mailboxes: group.ids.length },
+      vars: { records, spf: d.spf_status, dkim: d.dkim_status, dmarc: d.dmarc_status, checked: d.last_checked_at, mailboxes: group.ids.length },
       mailboxIds: group.ids, href: `/app/deliverability#domain-${d.domain}`, changes: [], manageOnly: false,
     });
   }

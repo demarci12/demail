@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
 import { Alert, Card, PageFrame } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { deafMailboxes } from "@/lib/mail/reply-transport";
+import { failingDomains } from "@/lib/advisor/rules";
 import { copyIssues } from "@/lib/copy-check";
 import { requiredEmailFields } from "@/lib/merge";
 import { launchCampaign } from "../../actions";
@@ -22,13 +24,19 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
   if (!campaign) notFound();
   const frame = { label: t("rv.title", { name: campaign.name }), back: { href: `/app/campaigns/${id}`, text: t("form.back") }, className: "max-w-5xl" };
   const loadFailure = <PageFrame {...frame}><Alert>{t("rv.loadFailed")}</Alert></PageFrame>;
-  const [{ data: steps, error: stepsError }, { count: activeCount, error: audienceError }, { data: selected, error: assignmentError }, { data: blocked, error: blockedError }] = await Promise.all([
+  const [{ data: steps, error: stepsError }, { count: activeCount, error: audienceError }, { data: selected, error: assignmentError }, { data: blocked, error: blockedError }, unchecked, risky, boxes, servers, domains] = await Promise.all([
     supabase.from("campaign_steps").select("id, type, name, subject, body_plain, body_html, position").eq("campaign_id", id).eq("organization_id", org.id).order("position"),
     supabase.from("campaign_contacts").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id).eq("status", "active"),
     supabase.from("campaign_mailboxes").select("mailbox_id").eq("campaign_id", id).eq("organization_id", org.id),
     supabase.rpc("campaign_blocked_enrollments", { p_campaign: id }),
+    supabase.from("campaign_contacts").select("id, contacts!inner(id)", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id).eq("status", "active").is("contacts.verify_status", null),
+    supabase.from("campaign_contacts").select("id, contacts!inner(id)", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id).eq("status", "active").eq("contacts.verify_status", "risky"),
+    // Every mailbox, because replies to one sender may arrive in another.
+    supabase.from("mailboxes").select("id, email, provider, status, reply_to, last_synced_at").eq("organization_id", org.id),
+    supabase.from("mailbox_servers").select("mailbox_id, smtp_host, imap_host").eq("organization_id", org.id),
+    supabase.from("sending_domains").select("domain, spf_status, dkim_status, dmarc_status, spf_record, last_checked_at").eq("organization_id", org.id),
   ]);
-  if (stepsError || audienceError || assignmentError || blockedError) {
+  if (stepsError || audienceError || assignmentError || blockedError || !boxes.data || !servers.data || !domains.data) {
     return loadFailure;
   }
   const senderIds = (selected ?? []).map((s) => s.mailbox_id);
@@ -67,6 +75,18 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
   const withIssues = checks.filter((c) => c.issues.length > 0);
   const blockedRows = blocked ?? [];
   const blockedTotal = Number(blockedRows[0]?.total ?? 0);
+  // Advice only: a count that cannot be read never stands in the way of a launch.
+  if (unchecked.error || risky.error) console.error("campaign review address counts failed", unchecked.error?.code ?? risky.error?.code);
+  const serverOf = new Map(servers.data.map((x) => [x.mailbox_id, x]));
+  const deaf = deafMailboxes(boxes.data.map((m) => ({ ...m, mailbox_servers: serverOf.get(m.id) ?? null })));
+  const deafSenders = boxes.data.filter((m) => m.status === "active" && senderIds.includes(m.id) && deaf.has(m.id));
+  const weakDomains = failingDomains(domains.data, (senders ?? []).filter((m) => m.status === "active").map((m) => m.email));
+  const advice = [
+    ...deafSenders.map((m) => ({ key: m.id, text: t(emailSteps.length > 1 ? "ra.deafFollow" : "ra.deaf", { email: m.email }), href: m.provider === "smtp" ? `/app/mailboxes/inbox/${m.id}` : "/app/mailboxes/connect/smtp", cta: t("ad.replies_unseen.cta") })),
+    ...weakDomains.map((d) => ({ key: d.domain, text: t("ra.domain", { domain: d.domain, records: d.records }), href: `/app/deliverability#domain-${d.domain}`, cta: t("ad.domain_auth.cta") })),
+    ...(unchecked.count ? [{ key: "unchecked", text: t("ra.unchecked", { n: unchecked.count }), href: "/app/contacts?verify=unverified", cta: t("ad.bounce_rate.cta") }] : []),
+    ...(risky.count ? [{ key: "risky", text: t("ra.risky", { n: risky.count }), href: "/app/contacts?verify=risky", cta: t("ra.riskyCta") }] : []),
+  ];
   const setupIssues: string[] = [];
   if (emailSteps.length === 0) setupIssues.push(t("rv.needStep"));
   if (senderIds.length === 0) setupIssues.push(t("rv.needSender"));
@@ -116,6 +136,19 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
               })}
             </ul>
           </Card>
+          {advice.length > 0 && (
+            <Card>
+              <h2 className="mb-1 font-medium">{t("ra.title")}</h2>
+              <p className="mb-3 text-sm text-slate-600">{t("ra.intro")}</p>
+              <ul className="flex flex-col gap-3 text-sm">
+                {advice.map((a) => (
+                  <li key={a.key} className="break-words text-amber-800">
+                    {a.text} <Link href={a.href} prefetch={false} className="font-medium text-sky-700 underline">{a.cta}</Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           {emailSteps.length > 0 && (
             <Card>
               <h2 className="mb-3 font-medium">{t("cc.title")}</h2>

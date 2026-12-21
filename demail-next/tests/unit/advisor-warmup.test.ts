@@ -1,6 +1,6 @@
 import { deafMailboxes } from "@/lib/mail/reply-transport";
 import { describe, expect, test } from "vitest";
-import { detect, type Snapshot } from "@/lib/advisor/rules";
+import { detect, failingDomains, type Snapshot } from "@/lib/advisor/rules";
 
 const now = new Date("2026-06-01T10:00:00Z");
 const box = (id: string, over: Partial<Snapshot["mailboxes"][number]> = {}): Snapshot["mailboxes"][number] => ({
@@ -33,4 +33,11 @@ describe("warmup finding", () => {
     expect(found([box("a"), box("b", { provider: "smtp" })], { a: 1 })).toEqual([]);
     expect(found([box("a"), box("b", { provider: "smtp" })], { a: 1 }, ["b"])).toHaveLength(1);
   });
+});
+
+test("only checked domains of the campaign's own senders are named, with their failed records", () => {
+  const domain = (name: string, over: Partial<Snapshot["domains"][number]> = {}): Snapshot["domains"][number] =>
+    ({ domain: name, spf_status: "missing", dkim_status: "unknown", dmarc_status: "missing", spf_record: null, last_checked_at: "2026-06-01T00:00:00Z", ...over });
+  const all = [domain("a.example"), domain("b.example"), domain("c.example", { last_checked_at: null }), domain("gmail.com"), domain("d.example", { spf_status: "pass", dmarc_status: "pass" })];
+  expect(failingDomains(all, ["x@A.example", "x@c.example", "x@gmail.com", "x@d.example"])).toEqual([{ domain: "a.example", records: "SPF, DMARC" }]);
 });

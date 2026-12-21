@@ -5,7 +5,6 @@ import { cleanText, isSafeAnswer } from "@/lib/input";
 import { visibleText } from "@/lib/leads/extract";
 import { DISPOSABLE_DOMAINS, DOMAIN_TYPOS, FREE_PROVIDERS } from "@/lib/verify/lists";
 
-export const OPENING_LINE_FIELD = "opening_line";
 export const MAX_LINE = 300;
 const MAX_PAGE_CHARS = 6000;
 const MAX_FACTS = 4;

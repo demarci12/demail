@@ -29,7 +29,8 @@ test("queueing skips answered contacts unless asked again, and stops at 50 a day
   expect(await queue(ownerId, orgId, [first])).toEqual({ queued: 0, skipped: 1, over_limit: 0 });
   expect(await queue(ownerId, orgId, [first], true)).toEqual({ queued: 1, skipped: 0, over_limit: 0 });
   expect(await queue(ownerId, orgId, rest)).toEqual({ queued: 48, skipped: 0, over_limit: 11 });
-  expect(await queue(ownerId, orgId, rest.slice(-1))).toEqual({ queued: 0, skipped: 0, over_limit: 1 });
+  const { rows: [left] } = await db.query<{ id: string }>("select id from public.contacts c where organization_id = $1 and not exists (select 1 from public.contact_research r where r.contact_id = c.id) limit 1", [orgId]);
+  expect(await queue(ownerId, orgId, [left.id])).toEqual({ queued: 0, skipped: 0, over_limit: 1 });
 });
 
 test("viewers, strangers and direct writes are refused, and another workspace's contacts are ignored", async () => {

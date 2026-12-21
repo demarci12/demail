@@ -14,6 +14,9 @@ import { SelectionBar } from "./selection-bar";
 import { getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n";
 
+// Bulk research keeps running after the answer is sent.
+export const maxDuration = 60;
+
 const PAGE_SIZE = 50;
 const VERIFY = new Set(["valid", "risky", "invalid", "unknown", "unverified"]);
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -202,6 +205,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
             <option value="enroll">{t("contacts.bulk.enroll")}</option>
             <option value="enrich_phone">{t("contacts.bulk.enrich_phone")}</option>
             <option value="enrich_email">{t("contacts.bulk.enrich_email")}</option>
+            {canWrite && <option value="research">{t("contacts.bulk.research")}</option>}
             <option value="consensus">{t("contacts.bulk.consensus")}</option>
             {canManage && <option value="delete">{t("contacts.bulk.delete")}</option>}
           </Select>

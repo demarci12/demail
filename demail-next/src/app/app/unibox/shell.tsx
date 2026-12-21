@@ -10,6 +10,7 @@ import { getLocale, getT } from "@/lib/i18n/server";
 import { tLabel } from "@/lib/i18n";
 import { decodeCursor, encodeCursor, isUuid, olderThreadFilter } from "@/lib/api/pagination";
 import { syncNow } from "./actions";
+import { deafMailboxes } from "@/lib/mail/reply-transport";
 import { UniboxLive } from "./live";
 
 const PAGE = 30;
@@ -45,11 +46,16 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
     if (!campaign) notFound();
   }
   const status = sp.status === "archived" ? "archived" : sp.status === "open" || !campaignId ? "open" : "all";
-  const [{ data: boxes }, { count: unreadCount }] = await Promise.all([
-    supabase.from("mailboxes").select("id, email, provider, status").eq("organization_id", org.id).order("email"),
+  const [{ data: boxes }, { count: unreadCount }, { data: servers }] = await Promise.all([
+    supabase.from("mailboxes").select("id, email, provider, status, reply_to, last_synced_at").eq("organization_id", org.id).order("email"),
     supabase.from("threads").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("status", "open").eq("is_unread", true),
+    supabase.from("mailbox_servers").select("mailbox_id, smtp_host, imap_host").eq("organization_id", org.id),
   ]);
   const mailboxes = boxes ?? [];
+  // Active mailboxes whose replies never reach Demail, so the unibox can say why it stays empty.
+  const serverOf = new Map((servers ?? []).map((x) => [x.mailbox_id, x]));
+  const deaf = deafMailboxes(mailboxes.map((m) => ({ ...m, mailbox_servers: serverOf.get(m.id) ?? null })));
+  const unheard = mailboxes.filter((m) => m.status === "active" && deaf.has(m.id)).map((m) => m.email);
   const inboxMailboxes = mailboxes.filter((m) => m.provider !== "resend");
   const mailboxId = sp.mailbox && mailboxes.some((m) => m.id === sp.mailbox) ? sp.mailbox : undefined;
   const intent = isIntent(sp.intent) ? sp.intent : undefined;
@@ -164,6 +170,12 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
               </Link>
             ))}
           </div>
+          {unheard.length > 0 && (
+            <p className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-[12px] break-words text-amber-900">
+              {tr("ub.deaf", { emails: unheard.join(", ") })}{" "}
+              <Link href="/app/mailboxes" className="font-medium underline">{tr("ub.deafFix")}</Link>
+            </p>
+          )}
           {threadsError ? <div className="p-4"><Alert>{tr("ub.loadError")}</Alert></div> : (
             <ul>
               {threads.map((t) => {

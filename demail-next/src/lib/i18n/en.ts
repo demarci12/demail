@@ -1068,6 +1068,8 @@ export const en = {
   "ub.instructionLabel": "Instruction for the AI draft",
   "ub.draftReply": "Draft reply with AI",
   "ub.composeNone": "Connect an active mailbox on the Mailboxes page to write emails here.",
+  "ub.deaf": "Replies to {emails} will not show up here, because Demail cannot read that inbox yet.",
+  "ub.deafFix": "Add its inbox",
   "ub.unheard": "You can send from these mailboxes, but answers to them will not appear in Demail: {emails}.",
   "ub.from": "From",
   "ub.to": "To",

@@ -1069,6 +1069,8 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "ub.instructionLabel": "Útmutatás az MI-piszkozathoz",
   "ub.draftReply": "Válasz piszkozata MI-vel",
   "ub.composeNone": "Levélíráshoz csatlakoztasson egy aktív postafiókot a Postafiókok oldalon.",
+  "ub.deaf": "A(z) {emails} címre érkező válaszok nem jelennek meg itt, mert a Demail még nem tudja olvasni azt a postafiókot.",
+  "ub.deafFix": "Postafiók hozzáadása",
   "ub.unheard": "Ezekről a címekről tud küldeni, de a rájuk érkező válaszok nem jelennek meg a Demailben: {emails}.",
   "ub.from": "Feladó",
   "ub.to": "Címzett",

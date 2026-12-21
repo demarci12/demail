@@ -312,6 +312,8 @@ export const en = {
   "cp.sub.paused": "resumable",
   "cp.sub.draft": "not started",
   "cp.sub.completed": "finished",
+  "cp.nothingLeft": "nothing left to send",
+  "cm.nothingLeft": "This campaign is on, but it is not sending: nobody in it is waiting for an email. Everyone has been through all the steps or was stopped, for example by a reply. If you add contacts, sending starts on its own.",
   "cp.created": "Created {date}",
   "home.setupCount": "{done}/{total} setup steps",
   "home.last7": "last 7 days",

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { readRows } from "@/lib/read-rows";
 import { getOrgContext } from "@/lib/org";
 import { ArrowLeft, Clock, GitBranch, Inbox, Mail, Pause, Rocket, Share2 } from "lucide-react";
 import { Alert, SectionLabel } from "@/components/ui/card";
@@ -238,19 +239,22 @@ export default async function CampaignPage({
   const { supabase, org, user, canWrite } = await getOrgContext();
   const { data: campaign } = await supabase.from("campaigns").select("*").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!campaign) notFound();
-  const [{ data: steps }, { data: mailboxes }, { data: selected }, { data: labels }, { data: enrollments }, { data: sample }, { data: engagement, error: engagementError }, { data: messageStats, error: statsError }, { data: aiSettings }, { data: aiDrafts }, { data: trackerRows }, { data: branchRows }, { data: templateRows }, { data: zoneRows }] = await Promise.all([
+  const [{ data: steps }, { data: mailboxes }, { data: selected }, { data: labels }, enrollments, { data: sample }, { data: engagement, error: engagementError }, { data: messageStats, error: statsError }, { data: aiSettings }, { data: aiDrafts }, { data: trackerRows }, { data: branchRows }, { data: templateRows }, { data: zoneRows }] = await Promise.all([
     supabase.from("campaign_steps").select("*").eq("campaign_id", id).eq("organization_id", org.id).order("position"),
     supabase.from("mailboxes").select("id, email, from_name, status").eq("organization_id", org.id).order("email"),
     supabase.from("campaign_mailboxes").select("mailbox_id").eq("campaign_id", id).eq("organization_id", org.id),
     supabase.from("labels").select("id, name").eq("organization_id", org.id).order("name"),
-    supabase.from("campaign_contacts").select("status").eq("campaign_id", id).eq("organization_id", org.id).limit(10000),
+    Promise.all((["active", "completed", "stopped", "failed"] as const).map(async (status) => {
+      const { count } = await supabase.from("campaign_contacts").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id).eq("status", status);
+      return { status, n: count };
+    })),
     supabase.from("contacts").select("*").eq("organization_id", org.id).order("created_at").limit(1).maybeSingle(),
     supabase.rpc("campaign_engagement", { p_campaign: id }),
     supabase.rpc("campaign_message_stats", { p_campaign: id }),
     supabase.from("ai_settings").select("enabled").eq("organization_id", org.id).maybeSingle(),
     supabase.from("ai_drafts").select("id, subject, body").eq("organization_id", org.id).eq("campaign_id", id).eq("kind", "step").eq("status", "draft").order("created_at", { ascending: false }).limit(3),
     supabase.from("site_trackers").select("id, name").eq("organization_id", org.id).order("name"),
-    supabase.from("campaign_branch_results").select("step_id, outcome").eq("campaign_id", id).eq("organization_id", org.id).limit(10000),
+    readRows((a, b) => supabase.from("campaign_branch_results").select("step_id, outcome").eq("campaign_id", id).eq("organization_id", org.id).order("enrollment_id").order("step_id").range(a, b)),
     supabase.from("email_templates").select("id, name, subject, body_plain").eq("organization_id", org.id).order("name").limit(200),
     supabase.rpc("campaign_lead_timezones", { p_org: org.id, p_campaign: id }),
   ]);
@@ -273,7 +277,7 @@ export default async function CampaignPage({
   for (const v of variantRows ?? []) variantsByStep.set(v.step_id, [...(variantsByStep.get(v.step_id) ?? []), v]);
   const [{ data: ruleRows }, { data: moveRows }, { data: otherCampaigns }, reportLinks] = await Promise.all([
     supabase.from("campaign_rules").select("*").eq("campaign_id", id).eq("organization_id", org.id).order("created_at"),
-    supabase.from("campaign_rule_moves").select("rule_id, outcome").eq("from_campaign_id", id).eq("organization_id", org.id).limit(10000),
+    readRows((a, b) => supabase.from("campaign_rule_moves").select("rule_id, outcome").eq("from_campaign_id", id).eq("organization_id", org.id).order("id").range(a, b)),
     supabase.from("campaigns").select("id, name, status").eq("organization_id", org.id).neq("id", id).neq("status", "completed").order("name").limit(200),
     listCampaignReportLinks(supabase, org.id, id),
   ]);
@@ -345,8 +349,9 @@ export default async function CampaignPage({
     if (removedMailbox) mailboxLines.push({ key: "removed-mailbox", label: t("cm.removedMailbox"), stat: removedMailbox });
   }
   const chosen = new Set((selected ?? []).map((s) => s.mailbox_id));
-  const counts: Record<string, number> = {};
-  for (const e of enrollments ?? []) counts[e.status] = (counts[e.status] ?? 0) + 1;
+  const counts = Object.fromEntries(enrollments.filter((e) => e.n).map((e) => [e.status, e.n]));
+  // A failed count is null and never claims that sending is over.
+  const nothingLeft = campaign.status === "active" && enrollments.some((e) => e.status === "active" && e.n === 0);
   const sampleData = sample ? contactData(sample) : SAMPLE_CONTACT;
   const locked = campaign.status === "active" || !canWrite;
   const testMailboxes = (mailboxes ?? []).filter((m) => m.status === "active").sort((a, b) => Number(chosen.has(b.id)) - Number(chosen.has(a.id)));
@@ -400,10 +405,11 @@ export default async function CampaignPage({
           <a key={section} href={`#${section}`} className="inline-flex h-10 shrink-0 items-center px-2.5 text-[12.5px] text-slate-600 hover:text-slate-900">{t(label)}</a>
         ))}
       </nav>
-      {(sp.error || sp.msg) && (
+      {(sp.error || sp.msg || nothingLeft) && (
         <div className="flex flex-col gap-2 px-4 pt-3 sm:px-6 lg:px-8">
           {sp.error && <Alert>{sp.error}</Alert>}
           {sp.msg && <Alert tone="info">{sp.msg}</Alert>}
+          {nothingLeft && <Alert tone="info">{t("cm.nothingLeft")}</Alert>}
         </div>
       )}
       <section aria-labelledby="campaign-results" className={SECTION}>

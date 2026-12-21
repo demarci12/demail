@@ -39,6 +39,11 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
     .eq("organization_id", org.id)
     .order("created_at", { ascending: false });
   const all = campaigns ?? [];
+  // An active campaign whose people have all been through it sends nothing, so it says so. One it could not check stays plain "active".
+  const { data: waiting, error: waitingError } = await supabase.from("campaigns").select("id, campaign_contacts!campaign_contacts_campaign_id_organization_id_fkey(id)")
+    .eq("organization_id", org.id).eq("status", "active").eq("campaign_contacts.status", "active").limit(1, { referencedTable: "campaign_contacts" });
+  if (waitingError) console.error("campaign waiting check failed", waitingError.code);
+  const nothingLeft = new Set((waiting ?? []).filter((c) => c.campaign_contacts.length === 0).map((c) => c.id));
   const counts = Object.fromEntries(campaignStatuses.map((s) => [s, all.filter((c) => c.status === s).length])) as Record<CampaignStatus, number>;
   const needle = q.toLowerCase();
   const shown = all.filter((c) => (!selectedStatus || c.status === selectedStatus) && (!needle || c.name.toLowerCase().includes(needle)));
@@ -125,7 +130,8 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
         <ul>
           {shown.map((c) => {
             const style = statusStyle[c.status as CampaignStatus] ?? statusStyle.draft;
-            const Icon = style.icon;
+            const idle = nothingLeft.has(c.id);
+            const Icon = idle ? CircleCheck : style.icon;
             return (
               <li key={c.id} className="border-b border-slate-100">
                 <Link href={`/app/campaigns/${c.id}`} className="group flex min-h-11 items-center gap-3 px-4 py-2 transition-colors hover:bg-slate-50 sm:px-6 lg:px-8">
@@ -135,7 +141,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                   <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-900">{c.name}</span>
                   {c.status === "active" && <Suspense fallback={null}><AdvisorFlag kind="campaign" id={c.id} /></Suspense>}
                   <span className="hidden font-mono text-[11px] text-slate-500 md:inline">{c.id.slice(0, 7)}</span>
-                  <span className={`shrink-0 text-[10px] font-semibold tracking-[0.14em] uppercase ${style.text}`}>{t(`st.${c.status}` as MessageKey)}</span>
+                  <span className={`shrink-0 text-[10px] font-semibold tracking-[0.14em] uppercase ${idle ? "text-slate-600" : style.text}`}>{idle ? t("cp.nothingLeft") : t(`st.${c.status}` as MessageKey)}</span>
                   <time dateTime={c.created_at} title={t("cp.created", { date: date.format(new Date(c.created_at)) })}
                     className="hidden w-14 shrink-0 text-right font-mono text-[11px] text-slate-500 sm:inline">
                     {date.format(new Date(c.created_at))}

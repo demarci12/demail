@@ -1,3 +1,4 @@
+import { readRows } from "@/lib/read-rows";
 import { getOrgContext } from "@/lib/org";
 import { recordsToPublish, type ProviderHint } from "@/lib/deliverability/dns";
 import { Alert, Card, PageFrame } from "@/components/ui/card";
@@ -57,12 +58,13 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
     supabase.from("mailbox_health").select("*").eq("organization_id", org.id),
     supabase.from("mailbox_health_events").select("mailbox_id, to_band, created_at").eq("organization_id", org.id).order("created_at", { ascending: false }).limit(200),
     supabase.from("sending_domains").select("*").eq("organization_id", org.id).order("domain"),
-    supabase
+    readRows((a, b) => supabase
       .from("warmup_messages")
       .select("sender_mailbox_id, turn, placement, sent_at")
       .eq("organization_id", org.id)
       .gte("sent_at", new Date(now.getTime() - 7 * 86_400_000).toISOString())
-      .limit(5000),
+      .order("id")
+      .range(a, b)),
     supabase.from("dnsbl_results").select("domain, kind, list, status, answer, checked_at").eq("organization_id", org.id).order("domain").order("list").limit(500),
     supabase.from("dnsbl_settings").select("auto_pause").eq("organization_id", org.id).maybeSingle(),
     supabase.from("dnsbl_pauses").select("domain, active, reason, paused_at").eq("organization_id", org.id).eq("active", true),

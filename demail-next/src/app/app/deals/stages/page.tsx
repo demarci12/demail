@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { ArrowDown, ArrowUp } from "lucide-react";
+import { readRows } from "@/lib/read-rows";
 import { getOrgContext } from "@/lib/org";
 import { getT } from "@/lib/i18n/server";
 import { STAGE_COLORS } from "@/lib/crm";
@@ -17,7 +18,7 @@ export default async function Stages({ searchParams }: { searchParams: Promise<{
   if (!pipeline) redirect("/app/deals");
   const [{ data: stages }, { data: deals }] = await Promise.all([
     supabase.from("pipeline_stages").select("id, name, color").eq("pipeline_id", pipeline.id).eq("organization_id", org.id).order("position").order("created_at"),
-    supabase.from("deals").select("stage_id").eq("pipeline_id", pipeline.id).eq("organization_id", org.id).limit(10000),
+    readRows((a, b) => supabase.from("deals").select("stage_id").eq("pipeline_id", pipeline.id).eq("organization_id", org.id).order("id").range(a, b)),
   ]);
   const counts = new Map<string, number>();
   for (const d of deals ?? []) counts.set(d.stage_id, (counts.get(d.stage_id) ?? 0) + 1);

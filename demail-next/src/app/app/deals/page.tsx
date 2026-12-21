@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Plus, Settings2 } from "lucide-react";
+import { readRows } from "@/lib/read-rows";
 import { getOrgContext } from "@/lib/org";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { defaultPipeline, money, totalsText } from "@/lib/crm";
@@ -39,8 +40,8 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
     supabase.from("pipeline_stages").select("id, name, color").eq("pipeline_id", pipeline.id).eq("organization_id", org.id).order("position").order("created_at"),
     supabase.from("deals").select("id, stage_id, name, value, currency, status, expected_close_date, won_at, lost_at, lost_reason, contact_id")
       .eq("organization_id", org.id).eq("pipeline_id", pipeline.id).eq("status", view).order(view === "open" ? "created_at" : view === "won" ? "won_at" : "lost_at", { ascending: view === "open" }).limit(1000),
-    supabase.from("deals").select("status, value, currency, won_at").eq("organization_id", org.id).in("status", ["won", "lost"]).limit(10000),
-    supabase.from("deal_tasks").select("deal_id, due_at").eq("organization_id", org.id).is("done_at", null).limit(5000),
+    readRows((a, b) => supabase.from("deals").select("status, value, currency, won_at").eq("organization_id", org.id).in("status", ["won", "lost"]).order("id").range(a, b)),
+    readRows((a, b) => supabase.from("deal_tasks").select("deal_id, due_at").eq("organization_id", org.id).is("done_at", null).order("id").range(a, b)),
   ]);
 
   const rows = deals ?? [];

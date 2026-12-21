@@ -498,13 +498,15 @@ export async function enrollContacts(id: string, formData: FormData) {
   let ids: string[] = [];
   if (label === "all") {
     for (let from = 0; ; from += 1000) {
-      const { data } = await supabase.from("contacts").select("id").eq("organization_id", org.id).eq("subscribed", true).order("id").range(from, from + 999);
+      const { data, error } = await supabase.from("contacts").select("id").eq("organization_id", org.id).eq("subscribed", true).order("id").range(from, from + 999);
+      if (error) back(id, "error", "Could not enroll contacts.");
       ids = ids.concat((data ?? []).map((c) => c.id));
       if (!data || data.length < 1000) break;
     }
   } else if (uuid.safeParse(label).success) {
     for (let from = 0; ; from += 1000) {
-      const { data } = await supabase.from("contact_labels").select("contact_id").eq("label_id", label).eq("organization_id", org.id).order("contact_id").range(from, from + 999);
+      const { data, error } = await supabase.from("contact_labels").select("contact_id").eq("label_id", label).eq("organization_id", org.id).order("contact_id").range(from, from + 999);
+      if (error) back(id, "error", "Could not enroll contacts.");
       ids = ids.concat((data ?? []).map((c) => c.contact_id));
       if (!data || data.length < 1000) break;
     }

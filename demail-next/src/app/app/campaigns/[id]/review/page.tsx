@@ -73,6 +73,7 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
   if (results.some(({ error }) => error)) return loadFailure;
   const withBlanks = results.filter((r) => r.rows.length > 0);
   const withIssues = checks.filter((c) => c.issues.length > 0);
+  const blanksFound = [...new Set(checks.flatMap((c) => c.issues.flatMap((x) => (x.kind === "placeholder" ? x.found.split(", ") : []))))];
   const blockedRows = blocked ?? [];
   const blockedTotal = Number(blockedRows[0]?.total ?? 0);
   // Advice only: a count that cannot be read never stands in the way of a launch.
@@ -227,11 +228,12 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
           {canWrite && campaign.status !== "active" && (
             <form action={launchCampaign.bind(null, id)}>
               {/* The database refuses these two anyway; the button says so before the click. */}
-              <Button type="submit" className="w-full" disabled={emailSteps.length === 0 || !senders?.some((sender) => sender.status === "active")}>
+              <Button type="submit" className="w-full" disabled={emailSteps.length === 0 || blanksFound.length > 0 || !senders?.some((sender) => sender.status === "active")}>
                 {campaign.status === "paused" ? t("cm.resume") : t("cm.launch")}
               </Button>
             </form>
           )}
+          {canWrite && campaign.status !== "active" && blanksFound.length > 0 && <p className="text-[12px] text-amber-800">{t("rv.blanksBlock", { found: blanksFound.slice(0, 5).join(", ") })}</p>}
           {canWrite && campaign.status !== "active" && !activeCount && emailSteps.length > 0 && <p className="text-[12px] text-slate-600">{t("rv.launchEmpty")}</p>}
           <Link href={`/app/campaigns/${id}`} className="inline-block text-sm text-sky-700">
             {t("rv.backCampaign")}

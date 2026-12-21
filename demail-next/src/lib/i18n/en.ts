@@ -363,6 +363,7 @@ export const en = {
   "ib.rs.step4": "Redeploy, then reply to one of your sent emails to see it arrive here.",
   "ib.rs.missing": "Not set yet: {names}.",
   "ib.rs.mismatch": "RESEND_INBOUND_ADDRESS and this mailbox's reply-to address must both be {email}.",
+  "rv.blanksBlock": "Starting is held until the blanks are filled in: {found}. Edit the emails listed above.",
   "cd.back": "Back to contacts",
   "cd.saved": "Saved.",
   "cd.verifyAgain": "Verify again",

@@ -364,6 +364,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "ib.rs.step4": "Telepítse újra az alkalmazást, majd válaszoljon egy elküldött levelére, és nézze meg, hogy megérkezik-e ide.",
   "ib.rs.missing": "Még nincs beállítva: {names}.",
   "ib.rs.mismatch": "A RESEND_INBOUND_ADDRESS és a postafiók válaszcíme is legyen {email}.",
+  "rv.blanksBlock": "Az indítás addig nem lehetséges, amíg ki nem tölti a hiányzó részeket: {found}. Szerkessze a fent felsorolt leveleket.",
   "cd.back": "Vissza a névjegyekhez",
   "cd.saved": "Mentve.",
   "cd.verifyAgain": "Ellenőrzés újra",

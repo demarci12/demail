@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { buttonClass } from "@/components/ui/button";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { LocalTime } from "@/components/ui/local-time";
+import { deafMailboxes } from "@/lib/mail/reply-transport";
 import { AdvisorCard } from "./advisor-card";
 import { HEARTBEAT_JOBS, jobState } from "@/lib/health/jobs";
 import { canWarm, warmupSetup } from "@/lib/warmup/status";
@@ -105,8 +106,8 @@ async function HomeChecklist() {
   const { supabase, org, canManage } = await getOrgContext();
   const t = await getT();
   const [mailboxes, servers, contacts, campaigns, launched, beat] = await Promise.all([
-    supabase.from("mailboxes").select("id, provider, status, warmup_enabled").eq("organization_id", org.id).eq("status", "active").in("provider", ["google", "microsoft", "smtp"]),
-    supabase.from("mailbox_servers").select("mailbox_id, imap_host").eq("organization_id", org.id),
+    supabase.from("mailboxes").select("id, email, provider, status, warmup_enabled, reply_to, last_synced_at").eq("organization_id", org.id).eq("status", "active").in("provider", ["google", "microsoft", "smtp"]),
+    supabase.from("mailbox_servers").select("mailbox_id, smtp_host, imap_host").eq("organization_id", org.id),
     supabase.from("contacts").select("id", { count: "exact", head: true }).eq("organization_id", org.id),
     supabase.from("campaigns").select("id", { count: "exact", head: true }).eq("organization_id", org.id),
     supabase.from("campaigns").select("id", { count: "exact", head: true }).eq("organization_id", org.id).in("status", ["active", "paused", "completed"]),
@@ -116,6 +117,10 @@ async function HomeChecklist() {
     .every(({ job, everySeconds }) => jobState(beat.data?.find((row) => row.job === job), everySeconds) === "ok");
   // Asked only once two mailboxes can write to each other, so nobody is stuck on it.
   const imap = new Set((servers.data ?? []).filter((s) => s.imap_host).map((s) => s.mailbox_id));
+  const serverOf = new Map((servers.data ?? []).map((x) => [x.mailbox_id, x]));
+  const deaf = deafMailboxes((mailboxes.data ?? []).map((m) => ({ ...m, mailbox_servers: serverOf.get(m.id) ?? null })));
+  // Shown only while a sending mailbox cannot be read, so replies are never silently missed.
+  const unread = (mailboxes.data ?? []).find((m) => m.provider === "smtp" && deaf.has(m.id));
   const warmup = warmupSetup((mailboxes.data ?? []).filter((m) => canWarm(m.provider, imap.has(m.id))));
   const steps: Step[] = [
     {
@@ -126,6 +131,9 @@ async function HomeChecklist() {
       cta: t(canManage ? "home.mailbox.cta" : "nav.mailboxes"),
       done: (mailboxes.data ?? []).length > 0,
     },
+    ...(canManage && unread
+      ? [{ key: "inbox", title: t("home.inbox.title"), text: t("home.inbox.text", { email: unread.email }), href: `/app/mailboxes/inbox/${unread.id}`, cta: t("home.inbox.cta"), done: false } satisfies Step]
+      : []),
     ...(canManage && warmup.ready.length >= 2
       ? [{ key: "warmup", title: t("home.warmup.title"), text: t("home.warmup.text"), href: "/app/mailboxes#warmup", cta: t("home.warmup.cta"), done: warmup.off.length === 0 } satisfies Step]
       : []),

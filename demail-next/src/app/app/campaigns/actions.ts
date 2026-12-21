@@ -79,7 +79,13 @@ export async function createGuidedCampaign(formData: FormData) {
   if (!parsed.success) fail("Give the campaign a name.");
   const steps = g.emails.map((e, i) => ({ email: parseStepFields("email", { subject: e.subject, body_plain: e.body }), wait: i > 0 ? Math.max(1, e.waitDays) : 0 }));
   if (steps.some((s) => !s.email)) fail("Every email needs a subject and a body.");
-  const { data: camp, error } = await supabase.from("campaigns").insert({ ...parsed.data!, organization_id: org.id }).select("id").single();
+  // The wizard suggests the goal as the name, so number a repeat to keep campaigns apart in lists.
+  const base = parsed.data!.name;
+  const { data: taken } = await supabase.from("campaigns").select("name").eq("organization_id", org.id).ilike("name", `${base.replace(/[\\%_]/g, "\\$&")}%`).limit(200);
+  const names = new Set((taken ?? []).map((c) => c.name.toLowerCase()));
+  let name = base;
+  for (let n = 2; names.has(name.toLowerCase()) && n < 200; n++) name = `${base.slice(0, 190)} (${n})`;
+  const { data: camp, error } = await supabase.from("campaigns").insert({ ...parsed.data!, name, organization_id: org.id }).select("id").single();
   if (error || !camp) fail("Could not create the campaign.");
   const id = camp!.id;
   // From here the draft exists, so problems are reported on the campaign page where they can be fixed.

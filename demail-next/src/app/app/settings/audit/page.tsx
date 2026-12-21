@@ -11,7 +11,7 @@ const PAGE = 50;
 const ACTIONS = [
   "member.invited", "member.role_changed", "mailbox.added", "mailbox.removed", "campaign.launched", "campaign.paused",
   "ai_key.set", "ai_key.removed", "domain.added", "domain.checked", "domain.removed", "placement_test.started", "portal_domain.added",
-  "portal_domain.removed", "crm.connected", "crm.disconnected", "security.settings_changed", "workspace.exported",
+  "portal_domain.removed", "crm.connected", "crm.disconnected", "security.settings_changed", "workspace.exported", "workspace.imported",
   "migration.connected", "migration.started", "migration.canceled",
   "slack.connected", "slack.changed", "slack.disconnected",
 ];

@@ -55,7 +55,7 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
   // Active mailboxes whose replies never reach Demail, so the unibox can say why it stays empty.
   const serverOf = new Map((servers ?? []).map((x) => [x.mailbox_id, x]));
   const deaf = deafMailboxes(mailboxes.map((m) => ({ ...m, mailbox_servers: serverOf.get(m.id) ?? null })));
-  const unheard = mailboxes.filter((m) => m.status === "active" && deaf.has(m.id)).map((m) => m.email);
+  const unheard = mailboxes.filter((m) => m.status === "active" && deaf.has(m.id));
   const inboxMailboxes = mailboxes.filter((m) => m.provider !== "resend");
   const mailboxId = sp.mailbox && mailboxes.some((m) => m.id === sp.mailbox) ? sp.mailbox : undefined;
   const intent = isIntent(sp.intent) ? sp.intent : undefined;
@@ -172,8 +172,15 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
           </div>
           {unheard.length > 0 && (
             <p className="border-b border-amber-200 bg-amber-50 px-4 py-2.5 text-[12px] break-words text-amber-900">
-              {tr("ub.deaf", { emails: unheard.join(", ") })}{" "}
-              <Link href="/app/mailboxes" className="font-medium underline">{tr("ub.deafFix")}</Link>
+              {tr("ub.deaf", { emails: unheard.map((m) => m.email).join(", ") })}{" "}
+              {unheard.map((m, i) => (
+                <span key={m.id}>
+                  {i > 0 && " · "}
+                  <Link href={m.provider === "smtp" ? `/app/mailboxes/inbox/${m.id}` : "/app/mailboxes"} className="font-medium underline">
+                    {unheard.length > 1 ? `${tr("ub.deafFix")}: ${m.email}` : tr("ub.deafFix")}
+                  </Link>
+                </span>
+              ))}
             </p>
           )}
           {threadsError ? <div className="p-4"><Alert>{tr("ub.loadError")}</Alert></div> : (

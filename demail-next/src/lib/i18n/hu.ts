@@ -397,6 +397,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "sh.hint.turnstile": "Választható. A TURNSTILE_SITE_KEY és a TURNSTILE_SECRET_KEY Cloudflare Turnstile ellenőrzést ad a hosztolt űrlapokhoz.",
   "sh.label.proxy": "Látogatói cím fejléc",
   "sh.hint.proxy": "Választható. A TRUSTED_PROXY_HOPS megmondja az űrlapoknak és a követésnek, melyik proxy fejlécben bízzanak.",
+  "cp.blanks": "Kitöltendő részek",
   "cd.back": "Vissza a névjegyekhez",
   "cd.saved": "Mentve.",
   "cd.verifyAgain": "Ellenőrzés újra",

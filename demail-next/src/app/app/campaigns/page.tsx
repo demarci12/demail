@@ -7,6 +7,7 @@ import { buttonClass } from "@/components/ui/button";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n";
 import { AdvisorFlag } from "../advisor-card";
+import { placeholders } from "@/lib/copy-check";
 
 const campaignStatuses = ["active", "paused", "draft", "completed"] as const;
 type CampaignStatus = (typeof campaignStatuses)[number];
@@ -56,6 +57,12 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
     .eq("organization_id", org.id).eq("status", "active").eq("campaign_contacts.status", "active").limit(1, { referencedTable: "campaign_contacts" });
   if (waitingError) console.error("campaign waiting check failed", waitingError.code);
   const nothingLeft = new Set((waiting ?? []).filter((c) => c.campaign_contacts.length === 0).map((c) => c.id));
+  // Drafts and paused campaigns with placeholder text cannot start; active ones are flagged by the advisor instead.
+  const idleIds = all.filter((c) => c.status === "draft" || c.status === "paused").map((c) => c.id);
+  const { data: idleSteps } = idleIds.length
+    ? await supabase.from("campaign_steps").select("campaign_id, subject, body_plain").eq("organization_id", org.id).eq("type", "email").in("campaign_id", idleIds)
+    : { data: [] as { campaign_id: string; subject: string | null; body_plain: string | null }[] };
+  const blanked = new Set((idleSteps ?? []).filter((s) => placeholders(s.subject, s.body_plain).length > 0).map((s) => s.campaign_id));
   const counts = Object.fromEntries(campaignStatuses.map((s) => [s, all.filter((c) => c.status === s).length])) as Record<CampaignStatus, number>;
   const needle = q.toLowerCase();
   const shown = all.filter((c) => (!selectedStatus || c.status === selectedStatus) && (!needle || c.name.toLowerCase().includes(needle)));
@@ -152,6 +159,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                   </span>
                   <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-900">{c.name}</span>
                   {c.status === "active" && <Suspense fallback={null}><AdvisorFlag kind="campaign" id={c.id} /></Suspense>}
+                  {blanked.has(c.id) && <span className="shrink-0 rounded-full bg-amber-50 px-1.5 py-px text-[11px] font-medium text-amber-800">{t("cp.blanks")}</span>}
                   {c.status !== "draft" && <Suspense fallback={null}><CampaignFigures id={c.id} /></Suspense>}
                   <span className="hidden font-mono text-[11px] text-slate-500 md:inline">{c.id.slice(0, 7)}</span>
                   <span className={`shrink-0 text-[10px] font-semibold tracking-[0.14em] uppercase ${idle ? "text-slate-600" : style.text}`}>{idle ? t("cp.nothingLeft") : t(`st.${c.status}` as MessageKey)}</span>

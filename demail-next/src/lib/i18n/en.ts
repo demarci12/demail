@@ -396,6 +396,7 @@ export const en = {
   "sh.hint.turnstile": "Optional. TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY add Cloudflare Turnstile to hosted forms.",
   "sh.label.proxy": "Visitor address header",
   "sh.hint.proxy": "Optional. TRUSTED_PROXY_HOPS tells forms and tracking which proxy header to trust.",
+  "cp.blanks": "Blanks to fill",
   "cd.back": "Back to contacts",
   "cd.saved": "Saved.",
   "cd.verifyAgain": "Verify again",

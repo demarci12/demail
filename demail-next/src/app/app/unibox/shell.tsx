@@ -177,7 +177,7 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
                 <span key={m.id}>
                   {i > 0 && " · "}
                   <Link href={m.provider === "smtp" ? `/app/mailboxes/inbox/${m.id}` : "/app/mailboxes"} className="font-medium underline">
-                    {unheard.length > 1 ? `${tr("ub.deafFix")}: ${m.email}` : tr("ub.deafFix")}
+                    {(() => { const fix = tr(serverOf.get(m.id)?.smtp_host === "smtp.resend.com" ? "ub.deafFixResend" : "ub.deafFix"); return unheard.length > 1 ? `${fix}: ${m.email}` : fix; })()}
                   </Link>
                 </span>
               ))}

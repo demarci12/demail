@@ -134,7 +134,7 @@ const toolScopes: Record<z.infer<typeof call>["name"], Scope> = {
 const tools = [
   {
     name: "import_contacts_csv",
-    description: "Import up to 500 CSV rows into this workspace, using recognized headers such as email, first_name and company. Merges duplicates, skips suppressed addresses, preserves subscription status, and returns counts. Reuse the idempotency key and CSV for retries.",
+    description: "Import up to 500 CSV rows into this workspace, using recognized headers such as email, first_name, company and timezone (an IANA name such as Europe/Budapest). Merges duplicates, skips suppressed addresses, preserves subscription status, and returns counts. Reuse the idempotency key and CSV for retries.",
     inputSchema: z.toJSONSchema(importContactArgs, { io: "input" }),
     annotations: { readOnlyHint: false, destructiveHint: false },
   },

@@ -20,6 +20,7 @@ export const campaignSettingsFields = z.object({
   stop_on_reply: z.boolean(),
   skip_holidays: z.boolean(),
   esp_matching: z.boolean(),
+  lead_local_time: z.boolean(),
 });
 
 export function orderedCampaignWindow({ send_start, send_end }: { send_start?: string; send_end?: string }) {

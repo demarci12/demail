@@ -1,10 +1,12 @@
 import { Field, Input } from "@/components/ui/input";
 import { getT } from "@/lib/i18n/server";
+import { timezoneNames, timezoneState } from "@/lib/timezone";
 
-type Values = { email?: string; first_name?: string | null; last_name?: string | null; company?: string | null; phone?: string | null };
+type Values = { email?: string; first_name?: string | null; last_name?: string | null; company?: string | null; phone?: string | null; timezone?: string | null; timezone_guess?: string | null };
 
 export async function ContactFields({ values = {} }: { values?: Values }) {
   const t = await getT();
+  const zone = timezoneState(values);
   return (
     <>
       <Field label={t("contacts.col.email")}>
@@ -24,6 +26,15 @@ export async function ContactFields({ values = {} }: { values?: Values }) {
       <Field label={t("cf.phone")}>
         <Input name="phone" defaultValue={values.phone ?? ""} />
       </Field>
+      <Field label={t("cf.timezone")}>
+        <Input name="timezone" list="contact-timezones" maxLength={64} placeholder="Europe/Budapest" defaultValue={values.timezone ?? ""} aria-describedby="contact-timezone-state" />
+      </Field>
+      <datalist id="contact-timezones">
+        {timezoneNames().map((name) => <option key={name} value={name} />)}
+      </datalist>
+      <p id="contact-timezone-state" className="-mt-2 text-xs text-slate-500">
+        {zone === "known" ? t("cf.zoneKnown") : zone === "guessed" ? t("cf.zoneGuessed", { tz: values.timezone_guess ?? "" }) : t("cf.zoneMissing")}
+      </p>
     </>
   );
 }

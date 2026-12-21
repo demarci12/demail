@@ -20,6 +20,7 @@ import { rampLimit } from "./ramp";
 import { readColdCeilings } from "./cold-feedback";
 import { chooseSender, type Esp } from "./esp";
 import { recipientEsp } from "./esp-lookup";
+import { leadTimezone } from "@/lib/timezone";
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 type Campaign = Row<"campaigns">;
 type Step = Row<"campaign_steps">;
@@ -330,7 +331,7 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       }
       continue;
     }
-    const window = { timezone: campaign.timezone, sendDays: campaign.send_days, start: campaign.send_start, end: campaign.send_end };
+    const window = { timezone: leadTimezone(campaign, contact), sendDays: campaign.send_days, start: campaign.send_start, end: campaign.send_end };
     // Holiday skipping uses the recipient's country; a contact with no known country is never skipped.
     const country = campaign.skip_holidays ? contactCountry(contact.custom_fields) : null;
     const start = nextWindowStart(now, window, country ? (y, m, d) => isHoliday(country, { y, m, d }) : undefined);
@@ -485,7 +486,7 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       p_instance_cap: env.INSTANCE_DAILY_SEND_CAP,
       p_variant: variant?.id,
       p_rfc_message_id: trackingRfcId ?? undefined,
-      p_window_day: localDateKey(now, campaign.timezone),
+      p_window_day: localDateKey(now, window.timezone),
     });
     if (reservationError) throw new Error("Could not reserve the campaign send");
     if (!reserved) continue;

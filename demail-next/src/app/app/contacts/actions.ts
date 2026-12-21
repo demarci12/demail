@@ -3,10 +3,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getOrgContext } from "@/lib/org";
-import { EMAIL_PATTERN, importEmail, mergeDuplicateContacts } from "@/lib/csv";
+import { EMAIL_PATTERN, importEmail, mergeDuplicateContacts, readTimezones } from "@/lib/csv";
 import { verifyTargets } from "@/lib/verify/run";
 import { contactPersonName } from "@/lib/contact-name";
 import { validateDisplayName } from "@/lib/input";
+import { normalizeTimezone } from "@/lib/timezone";
 
 const text = z.string().trim().max(200).optional().transform((v) => v || null);
 const contactSchema = z.object({
@@ -15,7 +16,18 @@ const contactSchema = z.object({
   last_name: contactPersonName.transform((name) => name || null),
   company: text,
   phone: text,
+  timezone: z.string().max(100).optional().transform((value, ctx) => {
+    if (!value?.trim()) return null;
+    const name = normalizeTimezone(value);
+    if (!name) ctx.addIssue({ code: "custom", message: "timezone" });
+    return name;
+  }),
 });
+const BAD_TIMEZONE = "Unknown timezone. Use a name like Europe/Budapest, or leave it empty.";
+const BAD_CONTACT = "Check the email address and use plain-text names of up to 50 characters.";
+function problem(error: z.ZodError) {
+  return encodeURIComponent(error.issues.every((issue) => issue.path[0] === "timezone") ? BAD_TIMEZONE : BAD_CONTACT);
+}
 
 function fields(formData: FormData) {
   return contactSchema.safeParse({
@@ -24,13 +36,14 @@ function fields(formData: FormData) {
     last_name: formData.get("last_name") ?? undefined,
     company: formData.get("company") ?? undefined,
     phone: formData.get("phone") ?? undefined,
+    timezone: formData.get("timezone") ?? undefined,
   });
 }
 
 export async function createContact(formData: FormData) {
   const { supabase, org } = await getOrgContext();
   const parsed = fields(formData);
-  if (!parsed.success) redirect("/app/contacts/new?error=" + encodeURIComponent("Check the email address and use plain-text names of up to 50 characters."));
+  if (!parsed.success) redirect("/app/contacts/new?error=" + problem(parsed.error));
   const { data, error } = await supabase.from("contacts").insert({ ...parsed.data, organization_id: org.id }).select("id").single();
   if (error || !data) redirect("/app/contacts/new?error=" + encodeURIComponent(error?.code === "23505" ? "That email already exists." : "Could not create the contact."));
   revalidatePath("/app/contacts");
@@ -40,7 +53,7 @@ export async function createContact(formData: FormData) {
 export async function updateContact(id: string, formData: FormData) {
   const { supabase, org } = await getOrgContext();
   const parsed = fields(formData);
-  if (!parsed.success) redirect(`/app/contacts/${id}?error=` + encodeURIComponent("Check the email address and use plain-text names of up to 50 characters."));
+  if (!parsed.success) redirect(`/app/contacts/${id}?error=` + problem(parsed.error));
   const { error } = await supabase.from("contacts").update(parsed.data).eq("id", id).eq("organization_id", org.id);
   if (error) redirect(`/app/contacts/${id}?error=` + encodeURIComponent(error.code === "23505" ? "That email already exists." : "Could not save the contact."));
   revalidatePath("/app/contacts");
@@ -79,6 +92,7 @@ const importSchema = z.array(
     last_name: z.string().max(200).optional(),
     company: z.string().max(200).optional(),
     phone: z.string().max(200).optional(),
+    timezone: z.string().max(200).optional(),
     custom: z.record(z.string().max(100), z.string().max(1000)).optional(),
   }),
 ).max(50000);
@@ -99,7 +113,7 @@ export async function importContacts(rows: unknown): Promise<ImportResult> {
   const parsed = importSchema.safeParse(rows);
   if (!parsed.success) return { ...result, error: "The file could not be read. Check the column mapping." };
 
-  const merged = mergeDuplicateContacts(parsed.data.map((row) => ({
+  const merged = mergeDuplicateContacts(readTimezones(parsed.data).rows.map((row) => ({
     ...row,
     first_name: validateDisplayName(row.first_name, "person", true) || undefined,
     last_name: validateDisplayName(row.last_name, "person", true) || undefined,

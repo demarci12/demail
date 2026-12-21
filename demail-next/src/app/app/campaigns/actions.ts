@@ -37,6 +37,7 @@ function settings(formData: FormData) {
     stop_on_reply: formData.get("stop_on_reply") === "on",
     skip_holidays: formData.get("skip_holidays") === "on",
     esp_matching: formData.get("esp_matching") === "on",
+    lead_local_time: formData.get("lead_local_time") === "on",
   });
 }
 export async function createCampaign(formData: FormData) {
@@ -73,7 +74,7 @@ export async function createGuidedCampaign(formData: FormData) {
   const g = input.data!;
   const parsed = campaignSettings.safeParse({
     name: g.name, timezone: g.timezone, send_days: 62, send_start: "08:00", send_end: "18:00",
-    track_opens: true, track_clicks: true, stop_on_reply: true, skip_holidays: false, esp_matching: false,
+    track_opens: true, track_clicks: true, stop_on_reply: true, skip_holidays: false, esp_matching: false, lead_local_time: false,
   });
   if (!parsed.success) fail("Give the campaign a name.");
   const steps = g.emails.map((e, i) => ({ email: parseStepFields("email", { subject: e.subject, body_plain: e.body }), wait: i > 0 ? Math.max(1, e.waitDays) : 0 }));

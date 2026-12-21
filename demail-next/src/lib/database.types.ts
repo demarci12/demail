@@ -103,6 +103,8 @@ export type Database = {
           last_name: string | null;
           company: string | null;
           phone: string | null;
+          timezone: string | null;
+          timezone_guess: string | null;
           custom_fields: Json;
           subscribed: boolean;
           created_by: string | null;
@@ -126,6 +128,7 @@ export type Database = {
           last_name?: string | null;
           company?: string | null;
           phone?: string | null;
+          timezone?: string | null;
           custom_fields?: Json;
           subscribed?: boolean;
           created_by?: string | null;
@@ -149,6 +152,7 @@ export type Database = {
           last_name?: string | null;
           company?: string | null;
           phone?: string | null;
+          timezone?: string | null;
           custom_fields?: Json;
           subscribed?: boolean;
           created_by?: string | null;
@@ -691,6 +695,7 @@ export type Database = {
           track_clicks: boolean;
           skip_holidays: boolean;
           esp_matching: boolean;
+          lead_local_time: boolean;
           created_by: string | null;
           created_at: string;
           updated_at: string;
@@ -711,6 +716,7 @@ export type Database = {
           track_clicks?: boolean;
           skip_holidays?: boolean;
           esp_matching?: boolean;
+          lead_local_time?: boolean;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -731,6 +737,7 @@ export type Database = {
           track_clicks?: boolean;
           skip_holidays?: boolean;
           esp_matching?: boolean;
+          lead_local_time?: boolean;
           created_by?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -2746,6 +2753,10 @@ export type Database = {
       advisor_campaign_stats: {
         Args: { p_org: string };
         Returns: { campaign_id: string; name: string; enrolled: number; waiting: number; senders: number; sendable: number; fed: boolean }[];
+      };
+      campaign_lead_timezones: {
+        Args: { p_org: string; p_campaign: string };
+        Returns: { known: number; guessed: number; missing: number }[];
       };
       campaign_audience_readiness: {
         Args: { p_org: string; p_campaign: string };

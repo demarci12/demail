@@ -18,7 +18,7 @@ import { addLeadsToContacts, deleteSearch, saveLeadSettings, saveSearch, searchL
 // A search over busy map servers and a batch of websites both run in server actions on this page.
 export const maxDuration = 120;
 
-type Params = { s?: string; min?: string; reach?: string; fresh?: string; error?: string; msg?: string };
+type Params = { s?: string; min?: string; reach?: string; fresh?: string; error?: string; msg?: string; label?: string };
 type Search = { id: string; provider: string; place: string; category: string; latitude: number; longitude: number; radius_m: number; name: string | null; saved: boolean; result_count: number; created_at: string };
 type Lead = {
   id: string; name: string; category: string | null; address: string | null; latitude: number | null; longitude: number | null; website: string | null; phone: string | null;
@@ -74,6 +74,9 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         <div className="flex flex-col gap-2 px-4 pt-3 sm:px-6 lg:px-8">
           {sp.error && <Alert>{sp.error}</Alert>}
           {sp.msg && <Alert tone="info">{sp.msg}</Alert>}
+          {sp.msg && sp.label && UUID.test(sp.label) && (
+            <Link href={`/app/campaigns/guided?audience=label:${sp.label}`} className={buttonClass("primary", "self-start")}>{t("ci.next")}</Link>
+          )}
         </div>
       )}
       {current && current.result_count >= MAX_RESULTS && (

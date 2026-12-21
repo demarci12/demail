@@ -17,11 +17,12 @@ const MAX_ROWS = 500;
 const ID_CHUNK = 100;
 const chunks = <T,>(items: T[]) => Array.from({ length: Math.ceil(items.length / ID_CHUNK) }, (_, i) => items.slice(i * ID_CHUNK, (i + 1) * ID_CHUNK));
 
-async function back(search: string | null, kind: "msg" | "error", key: MessageKey, vars?: Record<string, string | number>): Promise<never> {
+async function back(search: string | null, kind: "msg" | "error", key: MessageKey, vars?: Record<string, string | number>, label?: string): Promise<never> {
   const t = await getT();
   const p = new URLSearchParams();
   if (search && uuid.safeParse(search).success) p.set("s", search);
   p.set(kind, t(key, vars));
+  if (label) p.set("label", label);
   revalidatePath(PATH);
   return redirect(`${PATH}?${p}`);
 }
@@ -130,7 +131,7 @@ export async function addLeadsToContacts(formData: FormData) {
     await Promise.all(part.map((l) => admin.from("leads").update({ contact_id: byEmail.get(String(l.email).toLowerCase()) ?? null }).eq("id", l.id).eq("organization_id", org.id)));
   }
   revalidatePath("/app/contacts");
-  return back(search, "msg", "lf.added", { n: fresh.length, known: contactIds.length - fresh.length, skipped: ids.length - usable.length, label: label.name });
+  return back(search, "msg", "lf.added", { n: fresh.length, known: contactIds.length - fresh.length, skipped: ids.length - usable.length, label: label.name }, label.id);
 }
 
 export async function saveSearch(formData: FormData) {

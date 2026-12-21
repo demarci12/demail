@@ -33,3 +33,10 @@ export function describeReplyTransport(mailbox: ReplyMailbox) {
       ? "verify_reply_with_controlled_inbox" : "check_mailbox_sync";
   return { transport, nextAction, resendSetupIssue };
 }
+
+// Mailboxes whose replies never reach Demail. One whose replies go to another connected inbox is fine.
+export function deafMailboxes(mailboxes: (ReplyMailbox & { id: string; status: string })[]): Set<string> {
+  const hears = new Map(mailboxes.map((m) => [m.id, describeReplyTransport(m).transport !== "none"]));
+  const inboxes = new Set(mailboxes.filter((m) => m.status === "active" && hears.get(m.id)).map((m) => m.email.toLowerCase()));
+  return new Set(mailboxes.filter((m) => !hears.get(m.id) && !(m.reply_to && inboxes.has(parseAddress(m.reply_to).address.toLowerCase()))).map((m) => m.id));
+}

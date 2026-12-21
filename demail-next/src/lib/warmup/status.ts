@@ -30,6 +30,12 @@ export function warmupReason(m: Box, warmable: Box[], bandOf: (id: string) => Ba
   return inWorkday(now, m) ? "running" : "outside_hours";
 }
 
+// The active mailboxes of a workspace that could warm each other, and those of them still off. Fewer than two means there is nobody to write to.
+export function warmupSetup<M extends { status: string; warmup_enabled: boolean }>(warmable: M[]): { ready: M[]; off: M[] } {
+  const ready = warmable.filter((m) => m.status === "active");
+  return { ready, off: ready.length < 2 ? [] : ready.filter((m) => !m.warmup_enabled) };
+}
+
 export type WarmupStats = { sentToday: number; checked: number; inbox: number };
 
 export async function readWarmupStats(supabase: SupabaseClient<Database>, orgId: string, mailboxes: { id: string; timezone: string }[], now: Date) {

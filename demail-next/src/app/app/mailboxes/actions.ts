@@ -11,7 +11,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { readRefreshToken } from "@/lib/mail/credentials";
 import { revokeGoogle } from "@/lib/mail/oauth";
 import { newFilterTag, parseFilterTag } from "@/lib/warmup/tag";
-import { canWarm } from "@/lib/warmup/status";
+import { canWarm, warmupSetup } from "@/lib/warmup/status";
 import { recordAudit } from "@/lib/audit";
 import { isLocale, LOCALE_COOKIE } from "@/lib/i18n";
 import { getT } from "@/lib/i18n/server";
@@ -67,6 +67,42 @@ const warms = (m: { provider: string; mailbox_servers: unknown }) => {
   const servers = [m.mailbox_servers].flat() as ({ imap_host: string | null } | null)[];
   return canWarm(m.provider, !!servers[0]?.imap_host);
 };
+type Session = Awaited<ReturnType<typeof getOrgContext>>["supabase"];
+// A mailbox that rested for over a week starts again from the first day's volume.
+async function startWarmup(supabase: Session, orgId: string, m: { id: string; warmup_started_at: string | null; warmup_disabled_at: string | null }, now: Date) {
+  const idleMs = m.warmup_disabled_at ? now.getTime() - new Date(m.warmup_disabled_at).getTime() : 0;
+  const restart = !m.warmup_started_at || idleMs > 7 * 86_400_000;
+  const { error } = await supabase
+    .from("mailboxes")
+    .update({ warmup_enabled: true, warmup_disabled_at: null, ...(restart ? { warmup_started_at: now.toISOString() } : {}) })
+    .eq("id", m.id)
+    .eq("organization_id", orgId);
+  if (error) return error;
+  if (!m.warmup_started_at) {
+    // The first start follows the saved interface language; warmup works in English when this cannot be stored.
+    const locale = (await cookies()).get(LOCALE_COOKIE)?.value;
+    if (isLocale(locale)) await supabase.from("mailboxes").update({ warmup_language: locale }).eq("id", m.id).eq("organization_id", orgId);
+  }
+  return null;
+}
+
+// Turns warmup on for every active mailbox that can use it and has it off.
+export async function warmAllMailboxes() {
+  const { supabase, org, canManage } = await getOrgContext();
+  const t = await getT();
+  if (!canManage) return fail(t("ad.msg.role"));
+  const { data } = await supabase
+    .from("mailboxes")
+    .select("id, provider, status, warmup_enabled, warmup_started_at, warmup_disabled_at, mailbox_servers(imap_host)")
+    .eq("organization_id", org.id);
+  if (!data) return fail(t("mb.warmupFailed"));
+  const now = new Date();
+  const errors = await Promise.all(warmupSetup(data.filter(warms)).off.map((m) => startWarmup(supabase, org.id, m, now)));
+  for (const path of ["/app", "/app/mailboxes"]) revalidatePath(path);
+  if (errors.some(Boolean)) return fail(t("mb.warmupFailed"));
+  notice(t("mb.warmAllDone"));
+}
+
 // Turns warmup on or off for a Google, Microsoft or SMTP and IMAP mailbox. The ramp restarts when it was off for more than 7 days.
 export async function setWarmup(id: string, enabled: boolean) {
   const { supabase, org, canManage } = await getOrgContext();
@@ -86,19 +122,8 @@ export async function setWarmup(id: string, enabled: boolean) {
     revalidatePath("/app/mailboxes");
     return;
   }
-  const idleMs = m.warmup_disabled_at ? now.getTime() - new Date(m.warmup_disabled_at).getTime() : 0;
-  const restart = !m.warmup_started_at || idleMs > 7 * 86_400_000;
-  const { error } = await supabase
-    .from("mailboxes")
-    .update({ warmup_enabled: true, warmup_disabled_at: null, ...(restart ? { warmup_started_at: now.toISOString() } : {}) })
-    .eq("id", id)
-    .eq("organization_id", org.id);
-  if (error) return fail(error.code === "23514" ? t("mb.warmupNotReady") : "Could not turn warmup on.");
-  if (!m.warmup_started_at) {
-    // The first start follows the saved interface language; warmup works in English when this cannot be stored.
-    const locale = (await cookies()).get(LOCALE_COOKIE)?.value;
-    if (isLocale(locale)) await supabase.from("mailboxes").update({ warmup_language: locale }).eq("id", id).eq("organization_id", org.id);
-  }
+  const error = await startWarmup(supabase, org.id, { ...m, id }, now);
+  if (error) return fail(t(error.code === "23514" ? "mb.warmupNotReady" : "mb.warmupFailed"));
   const { data: active } = await supabase
     .from("mailboxes")
     .select("provider, mailbox_servers(imap_host)")

@@ -1,5 +1,6 @@
 import type { Database } from "@/lib/database.types";
 import { FREE_PROVIDERS } from "@/lib/verify/lists";
+import { canWarm, warmupSetup } from "@/lib/warmup/status";
 
 type Tables = Database["public"]["Tables"];
 type Functions = Database["public"]["Functions"];
@@ -21,7 +22,7 @@ export const LIMITS = {
   blocklistMaxAgeDays: 3,
 } as const;
 
-export const RULES = ["complaint_rate", "bounce_rate", "domain_auth", "blocklist", "campaign_no_sender", "mailbox_disconnected", "new_mailbox_fast", "campaign_no_contacts"] as const;
+export const RULES = ["complaint_rate", "bounce_rate", "domain_auth", "blocklist", "campaign_no_sender", "mailbox_disconnected", "new_mailbox_fast", "campaign_no_contacts", "replies_unseen", "warmup_off"] as const;
 export type Rule = (typeof RULES)[number];
 export type Severity = "critical" | "high" | "medium";
 export const SEVERITY_RANK: Record<Severity, number> = { critical: 3, high: 2, medium: 1 };
@@ -30,7 +31,7 @@ export type SettingChange = { field: "daily_limit" | "ramp_enabled" | "ramp_star
 export type Finding = {
   rule: Rule;
   severity: Severity;
-  // Mailbox id, campaign id or domain.
+  // Mailbox id, campaign id or domain, or "warmup" for the one finding about the whole workspace.
   subject: string;
   name: string;
   // Measured values shown under the sentence.
@@ -44,7 +45,11 @@ export type Finding = {
 };
 
 export type Snapshot = {
-  mailboxes: Pick<Tables["mailboxes"]["Row"], "id" | "email" | "provider" | "status" | "daily_limit" | "ramp_enabled" | "ramp_start" | "ramp_step" | "created_at">[];
+  mailboxes: Pick<Tables["mailboxes"]["Row"], "id" | "email" | "provider" | "status" | "daily_limit" | "ramp_enabled" | "ramp_start" | "ramp_step" | "created_at" | "warmup_enabled">[];
+  // Mailboxes with an IMAP server, which SMTP needs for warmup.
+  imapIds: ReadonlySet<string>;
+  // Mailboxes whose replies cannot reach Demail.
+  deafIds: ReadonlySet<string>;
   mailboxStats: Functions["advisor_mailbox_stats"]["Returns"];
   campaigns: Functions["advisor_campaign_stats"]["Returns"];
   domains: Pick<Tables["sending_domains"]["Row"], "domain" | "spf_status" | "dkim_status" | "dmarc_status" | "spf_record" | "last_checked_at">[];
@@ -81,6 +86,13 @@ export function detect(s: Snapshot, now: Date): Finding[] {
         ...base, rule: "mailbox_disconnected", severity: live ? "high" : "medium", changes: [],
         vars: { campaigns: stat.active_campaigns, sent: stat.sent_30d },
         href: m.provider === "resend" ? anchor : `/app/mailboxes/connect/${m.provider}`,
+      });
+    }
+
+    if (live && m.status === "active" && s.deafIds.has(m.id)) {
+      out.push({
+        ...base, rule: "replies_unseen", severity: "high", changes: [],
+        vars: { campaigns: stat.active_campaigns, sent: stat.sent_30d }, href: "/app/mailboxes/connect/smtp",
       });
     }
 
@@ -161,6 +173,15 @@ export function detect(s: Snapshot, now: Date): Finding[] {
     } else if (c.sendable === 0) {
       out.push({ ...base, rule: "campaign_no_sender", severity: "critical", vars: { senders: c.senders, waiting: c.waiting }, href: `/app/campaigns/${c.campaign_id}#campaign-senders` });
     }
+  }
+  // Cold email from mailboxes that could be warming each other but are not. One finding, because one button turns them all on.
+  const cold = warmupSetup(s.mailboxes.filter((m) => canWarm(m.provider, s.imapIds.has(m.id)))).off.filter((m) => (stats.get(m.id)?.active_campaigns ?? 0) > 0);
+  if (cold.length > 0) {
+    out.push({
+      rule: "warmup_off", severity: "medium", subject: "warmup", name: cold.map((m) => m.email).join(", "),
+      vars: { mailboxes: cold.length, sent: cold.reduce((n, m) => n + (stats.get(m.id)?.sent_30d ?? 0), 0) },
+      mailboxIds: cold.map((m) => m.id), href: "/app/mailboxes#warmup", changes: [], manageOnly: true,
+    });
   }
   return out.sort((a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] || RULES.indexOf(a.rule) - RULES.indexOf(b.rule) || a.name.localeCompare(b.name));
 }

@@ -8,6 +8,7 @@ import { buttonClass } from "@/components/ui/button";
 import { getT } from "@/lib/i18n/server";
 import { AdvisorCard } from "./advisor-card";
 import { HEARTBEAT_JOBS, jobState } from "@/lib/health/jobs";
+import { canWarm, warmupSetup } from "@/lib/warmup/status";
 
 type Step = { key: string; title: string; text: string; href: string; cta: string; done: boolean };
 
@@ -65,8 +66,9 @@ async function HomeStats() {
 async function HomeChecklist() {
   const { supabase, org, canManage } = await getOrgContext();
   const t = await getT();
-  const [mailboxes, contacts, campaigns, launched, beat] = await Promise.all([
-    supabase.from("mailboxes").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("status", "active").in("provider", ["google", "microsoft", "smtp"]),
+  const [mailboxes, servers, contacts, campaigns, launched, beat] = await Promise.all([
+    supabase.from("mailboxes").select("id, provider, status, warmup_enabled").eq("organization_id", org.id).eq("status", "active").in("provider", ["google", "microsoft", "smtp"]),
+    supabase.from("mailbox_servers").select("mailbox_id, imap_host").eq("organization_id", org.id),
     supabase.from("contacts").select("id", { count: "exact", head: true }).eq("organization_id", org.id),
     supabase.from("campaigns").select("id", { count: "exact", head: true }).eq("organization_id", org.id),
     supabase.from("campaigns").select("id", { count: "exact", head: true }).eq("organization_id", org.id).in("status", ["active", "paused", "completed"]),
@@ -74,6 +76,9 @@ async function HomeChecklist() {
   ]);
   const schedulerReady = HEARTBEAT_JOBS.filter(({ job }) => job === "send" || job === "sync")
     .every(({ job, everySeconds }) => jobState(beat.data?.find((row) => row.job === job), everySeconds) === "ok");
+  // Asked only once two mailboxes can write to each other, so nobody is stuck on it.
+  const imap = new Set((servers.data ?? []).filter((s) => s.imap_host).map((s) => s.mailbox_id));
+  const warmup = warmupSetup((mailboxes.data ?? []).filter((m) => canWarm(m.provider, imap.has(m.id))));
   const steps: Step[] = [
     {
       key: "mailbox",
@@ -81,8 +86,11 @@ async function HomeChecklist() {
       text: t(canManage ? "home.mailbox.text" : "home.mailbox.memberText"),
       href: "/app/mailboxes",
       cta: t(canManage ? "home.mailbox.cta" : "nav.mailboxes"),
-      done: (mailboxes.count ?? 0) > 0,
+      done: (mailboxes.data ?? []).length > 0,
     },
+    ...(canManage && warmup.ready.length >= 2
+      ? [{ key: "warmup", title: t("home.warmup.title"), text: t("home.warmup.text"), href: "/app/mailboxes#warmup", cta: t("home.warmup.cta"), done: warmup.off.length === 0 } satisfies Step]
+      : []),
     { key: "contacts", title: t("home.contacts.title"), text: t("home.contacts.text"), href: "/app/contacts/import", cta: t("home.contacts.cta"), done: (contacts.count ?? 0) > 0 },
     { key: "campaign", title: t("home.campaign.title"), text: t("home.campaign.text"), href: "/app/campaigns/guided", cta: t("home.campaign.cta"), done: (campaigns.count ?? 0) > 0 },
     ...(canManage

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getOrgContext } from "@/lib/org";
 import { oauthProviders } from "@/lib/env";
-import { ChevronDown, Inbox, Pause, Play, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
+import { ChevronDown, Flame, Inbox, Pause, Play, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
 import { Alert, SectionLabel } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
@@ -11,9 +11,9 @@ import { readColdCeilings } from "@/lib/send/cold-feedback";
 import { dailyTarget, type Band } from "@/lib/warmup/plan";
 import { readPlacementSignals } from "@/lib/warmup/placement-signals";
 import { readActiveCampaignMailboxes } from "@/lib/warmup/campaign-mailboxes";
-import { canWarm, readWarmupStats, warmupReason, type WarmupReason } from "@/lib/warmup/status";
+import { canWarm, readWarmupStats, warmupReason, warmupSetup, type WarmupReason } from "@/lib/warmup/status";
 import { MAX_FILTER_TAG_LENGTH } from "@/lib/warmup/tag";
-import { addMailbox, deleteMailbox, revokeConnectLink, setMailboxStatus, setSendingLimits, setWarmup, setWarmupFilterTag, setWarmupLanguage, setWarmupWindow } from "./actions";
+import { addMailbox, deleteMailbox, revokeConnectLink, setMailboxStatus, setSendingLimits, setWarmup, setWarmupFilterTag, setWarmupLanguage, setWarmupWindow, warmAllMailboxes } from "./actions";
 import { AdvisorFlag, AdvisorNotes } from "../advisor-card";
 import { ConnectLinkForm } from "./connect-link-form";
 import { getT } from "@/lib/i18n/server";
@@ -72,6 +72,9 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
     : { data: null };
   const openLinks = (links ?? []).filter((l) => l.uses < l.max_uses);
   const list = mailboxes ?? [];
+  const setup = warmupSetup(warmable);
+  const sendOnly = list.some((m) => m.status === "active" && !warmableIds.has(m.id));
+  const hint = setup.off.length > 0 ? "warmAll" : setup.ready.length === 1 ? "warmOne" : setup.ready.length === 0 && sendOnly ? "warmNone" : null;
   const strip = "border-b border-slate-200 px-4 sm:px-6 lg:px-8";
   const statusDot = (s: string) => (s === "active" ? "bg-emerald-500" : s === "disconnected" ? "bg-amber-500" : "bg-slate-300");
   return (
@@ -110,6 +113,19 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
         <div className="flex flex-col gap-2 px-4 pt-3 sm:px-6 lg:px-8">
           {error && <Alert>{error}</Alert>}
           {message && <Alert tone="info">{message}</Alert>}
+        </div>
+      )}
+
+      {canManage && hint && (
+        <div id="warmup" className={`flex scroll-mt-20 flex-wrap items-center gap-3 bg-amber-50 py-3 ${strip}`}>
+          <Flame aria-hidden="true" className="size-4 shrink-0 text-amber-600" />
+          <div className="min-w-0 flex-1 basis-72">
+            <p className="text-[13px] font-medium text-slate-900">{t(`mb.${hint}Title`)}</p>
+            <p className="text-[12px] text-slate-600">{t(`mb.${hint}Text`)}</p>
+          </div>
+          {hint === "warmAll" && (
+            <form action={warmAllMailboxes}><Button type="submit">{t("mb.warmAll", { n: setup.off.length })}</Button></form>
+          )}
         </div>
       )}
 

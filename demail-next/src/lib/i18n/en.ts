@@ -2401,5 +2401,16 @@ export const en = {
   "ra.unchecked": "Addresses not checked yet: {n}. Addresses that do not exist hurt your sending.",
   "ra.risky": "Addresses that may not accept email: {n}.",
   "ra.riskyCta": "See risky contacts",
+  "sc.authSmtp": "The sending server refused the username or password. Many providers need an app password.",
+  "sc.authImap": "The server for reading replies refused the username or password. Many providers need an app password.",
+  "sc.reachSmtp": "Could not reach the sending server. Check its name, port and security.",
+  "sc.reachImap": "Could not reach the server for reading replies. Check its name, port and security.",
+  "sc.invalid": "Check the email address and the server details.",
+  "sc.name": "That sender name is not allowed.",
+  "sc.exists": "That address is already connected another way.",
+  "sc.save": "The mailbox could not be saved. Try again in a minute.",
+  "sc.tested": "The sign-in works. Nothing was saved yet: press Test and save.",
+  "sc.testedBoth": "Both sign-ins work. Nothing was saved yet: press Test and save.",
+  "sc.connected": "Connected {email}.",
 } as const;
 export type MessageKey = keyof typeof en;

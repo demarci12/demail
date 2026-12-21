@@ -4,6 +4,7 @@ import { Alert } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { useT } from "@/lib/i18n/client";
+import { keepValues } from "@/lib/keep-values";
 import { PRESETS, presetById } from "@/lib/mail/smtp/presets";
 import { submitSmtp, type SmtpFormState } from "./actions";
 export function SmtpForm() {
@@ -13,7 +14,7 @@ export function SmtpForm() {
   const p = presetById(preset) ?? PRESETS[0];
   // Keyed on the preset so choosing one refills the server fields.
   return (
-    <form action={action} className="flex max-w-2xl flex-col gap-4">
+    <form action={action} onSubmit={keepValues(action)} className="flex max-w-2xl flex-col gap-4">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t("mb.smtpEmail")}>
           <Input name="email" type="email" required maxLength={320} />
@@ -80,8 +81,8 @@ export function SmtpForm() {
           <Input name="imap_password" type="password" autoComplete="new-password" placeholder={t("mb.smtpSameHint")} />
         </Field>
       </fieldset>}
-      {state.error && <Alert>{state.error}</Alert>}
-      {state.ok && <Alert tone="info">{state.ok}</Alert>}
+      {state.error && <Alert>{t(state.error)}</Alert>}
+      {state.ok && <Alert tone="info">{t(state.ok)}</Alert>}
       <div className="flex gap-2">
         <Button type="submit" name="intent" value="test" variant="secondary" disabled={pending}>
           {t("mb.smtpTest")}

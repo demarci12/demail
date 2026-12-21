@@ -3,12 +3,14 @@ import { useActionState } from "react";
 import { Alert } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
+import { keepValues } from "@/lib/keep-values";
 import { createWebhookEndpoint, type EndpointState } from "./actions";
 
 export function CreateEndpointForm({ events }: { events: readonly string[] }) {
   const [state, action, pending] = useActionState<EndpointState, FormData>(createWebhookEndpoint, null);
   return (
-    <form action={action} className="flex flex-col gap-3 border-t border-slate-100 pt-3">
+    // The new result as key empties the form once it worked; a refused one stays as typed.
+    <form key={state?.secret ?? "new"} action={action} onSubmit={keepValues(action)} className="flex flex-col gap-3 border-t border-slate-100 pt-3">
       {state?.error && <Alert>{state.error}</Alert>}
       {state?.secret && (
         <Alert tone="info">

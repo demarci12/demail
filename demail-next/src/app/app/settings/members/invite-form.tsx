@@ -4,13 +4,15 @@ import { Alert } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { useT } from "@/lib/i18n/client";
+import { keepValues } from "@/lib/keep-values";
 import { createInvite, type InviteState } from "./actions";
 
 export function InviteForm() {
   const t = useT();
   const [state, action, pending] = useActionState<InviteState, FormData>(createInvite, {});
   return (
-    <form action={action} className="flex flex-col gap-3">
+    // The new result as key empties the form once it worked; a refused one stays as typed.
+    <form key={state.link ?? "new"} action={action} onSubmit={keepValues(action)} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end gap-2">
         <Field label={t("contacts.col.email")}>
           <Input name="email" type="email" required />

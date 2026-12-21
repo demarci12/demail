@@ -1514,7 +1514,7 @@ export const en = {
   "mb.expires": "Expires",
   "mb.usesOf": "{uses} of {max}",
   "mb.revoke": "Revoke",
-  "mb.addResend": "Add Resend sender (default free path)",
+  "mb.addResend": "Add a sender through Resend",
   "mb.minGapLabel": "Minimum gap between sends (seconds)",
   "mb.addSender": "Add sender",
   "mb.clientName": "Client name",

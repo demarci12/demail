@@ -1515,7 +1515,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "mb.expires": "Lejár",
   "mb.usesOf": "{uses} / {max}",
   "mb.revoke": "Visszavonás",
-  "mb.addResend": "Resend-feladó hozzáadása (alapértelmezett, ingyenes út)",
+  "mb.addResend": "Feladó hozzáadása Resenden keresztül",
   "mb.minGapLabel": "Legkisebb szünet két küldés között (másodperc)",
   "mb.addSender": "Feladó hozzáadása",
   "mb.clientName": "Ügyfél neve",

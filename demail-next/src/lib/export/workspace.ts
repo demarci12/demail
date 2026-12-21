@@ -25,7 +25,7 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   t("suppressed_recipients", "id,email,reason,source,campaign_id,expires_at,created_at"),
   t("suppressed_domains", "id,domain,reason,source,created_at"),
   t("email_templates", "id,name,category,subject,body_plain,created_by,created_at,updated_at"),
-  t("mailboxes", "id,email,from_name,reply_to,provider,status,daily_limit,min_gap_seconds,signature_plain,signature_html,timezone,created_by,created_at,updated_at,last_synced_at,last_error,warmup_enabled,warmup_started_at,warmup_disabled_at,warmup_start,warmup_end,warmup_filter_tag_enabled,warmup_filter_tag,ramp_enabled,ramp_start,ramp_step,ramp_started_at,send_window_enabled,send_days,send_start,send_end"),
+  t("mailboxes", "id,email,from_name,reply_to,provider,status,daily_limit,min_gap_seconds,signature_plain,signature_html,timezone,created_by,created_at,updated_at,last_synced_at,last_error,warmup_enabled,warmup_started_at,warmup_disabled_at,warmup_start,warmup_end,warmup_filter_tag_enabled,warmup_filter_tag,warmup_language,ramp_enabled,ramp_start,ramp_step,ramp_started_at,send_window_enabled,send_days,send_start,send_end"),
   t("mailbox_servers", "mailbox_id,smtp_host,smtp_port,smtp_security,imap_host,imap_port,imap_security,spam_folder,updated_at", "mailbox_id"),
   t("mailbox_health", "mailbox_id,band,sent_7d,bounces_7d,complaints_7d,bounce_rate,complaint_rate,spam_rate,reason,band_changed_at,updated_at", "mailbox_id"),
   t("mailbox_health_events", "id,mailbox_id,from_band,to_band,reason,created_at"),

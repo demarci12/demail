@@ -1,6 +1,6 @@
 import net from "node:net";
 import tls from "node:tls";
-import { capabilities, parseFetch, parseList, parseResponse, parseSearch, parseSelect, splitResponses, type Fetched, type Folder, type Response, type Selected } from "./parse";
+import { capabilities, parseCopyUid, parseFetch, parseFetchedHeaders, parseList, parseResponse, parseSearch, parseSelect, splitResponses, type Fetched, type Folder, type Response, type Selected } from "./parse";
 
 export class ImapError extends Error {
   constructor(
@@ -20,7 +20,7 @@ export type ConnectOptions = {
   timeoutMs?: number;
 };
 
-const quote = (s: string) => `"${s.replace(/["\\]/g, "\\$&")}"`;
+export const quote = (s: string) => `"${s.replace(/["\\]/g, "\\$&")}"`;
 
 // A small IMAP client: one command at a time, bounded by a per-command timeout. Passwords are never logged.
 export class ImapClient {
@@ -106,29 +106,40 @@ export class ImapClient {
       });
     });
     const c = new ImapClient(socket, timeoutMs);
-    const greeting = await c.next(timeoutMs);
-    if (greeting.status !== "OK" && greeting.status !== "PREAUTH") {
+    try {
+      await c.open(o, timeoutMs);
+      return c;
+    } catch (e) {
       c.close();
-      throw new ImapError("The IMAP server refused the connection", "protocol");
+      throw e;
     }
-    await c.capability();
+  }
+
+  // Greeting, capabilities and the STARTTLS upgrade.
+  private async open(o: ConnectOptions, timeoutMs: number) {
+    const greeting = await this.next(timeoutMs);
+    if (greeting.status !== "OK" && greeting.status !== "PREAUTH") throw new ImapError("The IMAP server refused the connection", "protocol");
+    await this.capability();
     if (o.security === "starttls") {
-      if (!c.caps.includes("STARTTLS")) {
-        c.close();
-        throw new ImapError("The IMAP server does not offer STARTTLS", "protocol");
-      }
-      await c.run("STARTTLS");
-      c.socket.removeAllListeners("data");
-      c.socket = tls.connect({ socket: c.socket, servername: o.host, rejectUnauthorized: true, minVersion: "TLSv1.2" });
-      c.buf = Buffer.alloc(0);
-      c.attach();
+      if (!this.caps.includes("STARTTLS")) throw new ImapError("The IMAP server does not offer STARTTLS", "protocol");
+      await this.run("STARTTLS");
+      this.socket.removeAllListeners("data");
+      this.socket = tls.connect({ socket: this.socket, servername: o.host, rejectUnauthorized: true, minVersion: "TLSv1.2" });
+      this.buf = Buffer.alloc(0);
+      this.attach();
       await new Promise<void>((resolve, reject) => {
-        c.socket.once("secureConnect", () => resolve());
-        c.socket.once("error", () => reject(new ImapError("Could not make a secure connection to the IMAP server", "network")));
+        const timer = setTimeout(() => reject(new ImapError("Could not make a secure connection to the IMAP server", "network")), timeoutMs);
+        this.socket.once("secureConnect", () => {
+          clearTimeout(timer);
+          resolve();
+        });
+        this.socket.once("error", () => {
+          clearTimeout(timer);
+          reject(new ImapError("Could not make a secure connection to the IMAP server", "network"));
+        });
       });
-      await c.capability();
+      await this.capability();
     }
-    return c;
   }
 
   // Sends one tagged command and returns its untagged data. A NO or BAD answer throws.
@@ -147,7 +158,8 @@ export class ImapClient {
     }
   }
 
-  private async capability() {
+  // Asked again after login by callers that need MOVE or UIDPLUS: many servers announce them only then.
+  async capability() {
     this.caps = capabilities(await this.run("CAPABILITY"));
   }
 
@@ -168,6 +180,31 @@ export class ImapClient {
 
   async select(folder: string): Promise<Selected> {
     return parseSelect(await this.run(`EXAMINE ${quote(folder)}`));
+  }
+
+  // Opens a folder for changes; everything else uses the read-only select().
+  async selectForChange(folder: string): Promise<Selected> {
+    return parseSelect(await this.run(`SELECT ${quote(folder)}`));
+  }
+
+  // Reads the identifying headers per message without setting \Seen.
+  async fetchIds(uids: number[]): Promise<{ uid: number; messageId: string | null; ref: string | null; references: string | null }[]> {
+    if (uids.length === 0) return [];
+    const res = await this.run(`UID FETCH ${uids.join(",")} (UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID X-DEMAIL-REF REFERENCES)])`);
+    return res
+      .map(parseFetch)
+      .filter((f): f is Fetched => !!f && f.uid !== null && f.body !== null)
+      .map((f) => ({ uid: f.uid as number, ...parseFetchedHeaders(f.body as Buffer) }));
+  }
+
+  // Moves exactly one message and returns its UID in the target folder when the server says it, else null.
+  async moveUid(uid: number, target: string): Promise<{ uidValidity: number; uid: number } | null> {
+    if (this.caps.includes("MOVE")) return parseCopyUid(await this.run(`UID MOVE ${uid} ${quote(target)}`));
+    const copied = parseCopyUid(await this.run(`UID COPY ${uid} ${quote(target)}`));
+    await this.run(`UID STORE ${uid} +FLAGS.SILENT (\\Deleted)`);
+    // Without UIDPLUS an expunge would also remove other messages the owner flagged, so the copy only stays flagged.
+    if (this.caps.includes("UIDPLUS")) await this.run(`UID EXPUNGE ${uid}`);
+    return copied;
   }
 
   async searchUids(criteria: string): Promise<number[]> {

@@ -6,14 +6,14 @@ import { ChevronDown, Inbox, Pause, Play, Plus, RefreshCw, Trash2, Upload } from
 import { Alert, SectionLabel } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
-import { localDayStart } from "@/lib/send/schedule";
 import { rampLimit } from "@/lib/send/ramp";
 import { readColdCeilings } from "@/lib/send/cold-feedback";
 import { dailyTarget, type Band } from "@/lib/warmup/plan";
 import { readPlacementSignals } from "@/lib/warmup/placement-signals";
 import { readActiveCampaignMailboxes } from "@/lib/warmup/campaign-mailboxes";
+import { canWarm, readWarmupStats, warmupReason, type WarmupReason } from "@/lib/warmup/status";
 import { MAX_FILTER_TAG_LENGTH } from "@/lib/warmup/tag";
-import { addMailbox, deleteMailbox, revokeConnectLink, setMailboxStatus, setSendingLimits, setWarmup, setWarmupFilterTag, setWarmupWindow } from "./actions";
+import { addMailbox, deleteMailbox, revokeConnectLink, setMailboxStatus, setSendingLimits, setWarmup, setWarmupFilterTag, setWarmupLanguage, setWarmupWindow } from "./actions";
 import { AdvisorFlag, AdvisorNotes } from "../advisor-card";
 import { ConnectLinkForm } from "./connect-link-form";
 import { getT } from "@/lib/i18n/server";
@@ -26,6 +26,18 @@ const BAND_STYLE: Record<string, string> = {
   throttled: "bg-orange-100 text-orange-800",
   paused: "bg-red-100 text-red-800",
 };
+const REASON_KEY: Record<WarmupReason, MessageKey> = {
+  no_imap: "mb.whyNoImap",
+  off: "mb.whyOff",
+  off_alone: "mb.whyOffAlone",
+  inactive: "mb.whyInactive",
+  health: "mb.whyHealth",
+  alone: "mb.whyAlone",
+  outside_hours: "mb.whyOutsideHours",
+  running: "mb.whyRunning",
+};
+// Reasons that need the owner to do something.
+const NEEDS_ACTION: WarmupReason[] = ["no_imap", "off_alone", "inactive", "health", "alone"];
 export default async function MailboxesPage({ searchParams }: { searchParams: Promise<{ error?: string; message?: string }> }) {
   const { error, message } = await searchParams;
   const t = await getT();
@@ -36,24 +48,19 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
     supabase.from("mailbox_servers").select("mailbox_id, smtp_host, imap_host").eq("organization_id", org.id),
   ]);
   const serversById = new Map((mailServers ?? []).map((server) => [server.mailbox_id, server]));
-  const warmable = (mailboxes ?? []).filter((m) => m.provider === "google" || m.provider === "microsoft");
+  const warmable = (mailboxes ?? []).filter((m) => canWarm(m.provider, !!serversById.get(m.id)?.imap_host));
   const now = new Date();
   const warmupIds = warmable.filter((m) => m.warmup_enabled).map((m) => m.id);
-  const [{ data: health }, { data: recent }, signals, campaignMailboxes, coldCeilings] = await Promise.all([
+  const [{ data: health }, stats, signals, campaignMailboxes, coldCeilings] = await Promise.all([
     supabase.from("mailbox_health").select("mailbox_id, band, band_changed_at").eq("organization_id", org.id),
-    warmable.length === 0
-      ? Promise.resolve({ data: [] as { sender_mailbox_id: string; sent_at: string }[] })
-      : supabase
-          .from("warmup_messages")
-          .select("sender_mailbox_id, sent_at")
-          .eq("organization_id", org.id)
-          .gte("sent_at", new Date(now.getTime() - 36 * 3_600_000).toISOString())
-          .limit(2000),
+    readWarmupStats(supabase, org.id, warmable, now),
     readPlacementSignals(supabase, org.id, warmupIds, now),
     readActiveCampaignMailboxes(supabase, org.id, warmupIds),
     readColdCeilings(supabase, org.id, warmable, now),
   ]);
   const healthById = new Map((health ?? []).map((h) => [h.mailbox_id, h]));
+  const bandOf = (id: string) => (healthById.get(id)?.band ?? "healthy") as Band;
+  const warmableIds = new Set(warmable.map((m) => m.id));
   const showLinks = canManage && (providers.google || providers.microsoft);
   const { data: links } = showLinks
     ? await supabase
@@ -117,10 +124,11 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
       {list.map((m) => {
         const h = healthById.get(m.id);
         const band = (h?.band ?? "healthy") as Band;
-        const warmable = m.provider === "google" || m.provider === "microsoft";
+        const canWarmUp = warmableIds.has(m.id);
+        const reason = warmupReason(m, warmable, bandOf, now);
+        const { sentToday, checked, inbox } = stats.get(m.id) ?? { sentToday: 0, checked: 0, inbox: 0 };
+        const target = dailyTarget(m.warmup_started_at, now, m.timezone, band, h?.band_changed_at, signals.get(m.id), campaignMailboxes.has(m.id));
         const { transport, resendSetupIssue } = describeReplyTransport({ ...m, mailbox_servers: serversById.get(m.id) ?? null });
-        const dayStart = localDayStart(now, m.timezone).getTime();
-        const sentToday = (recent ?? []).filter((x) => x.sender_mailbox_id === m.id && new Date(x.sent_at).getTime() >= dayStart).length;
         const replies = transport === "none"
           ? t(resendSetupIssue === "mailbox_address_mismatch" ? "mb.resendInboundMismatch" : resendSetupIssue ? "mb.resendInboundNeeded" : "mb.sendOnly")
           : transport === "resend_webhook" ? t("mb.resendReplyTest")
@@ -145,13 +153,15 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                 {tLabel(t, "st", m.status)}
               </span>
               <span className="hidden flex-col text-[12px] lg:flex">
-                {warmable ? (
+                {canWarmUp ? (
                   <>
                     <span className={`w-fit rounded-full px-1.5 py-px text-[11px] font-medium ${BAND_STYLE[band]}`}>{tLabel(t, "hb", band)}</span>
-                    {m.warmup_enabled && <span className="text-slate-500 tabular-nums">{sentToday} / {dailyTarget(m.warmup_started_at, now, m.timezone, band, h?.band_changed_at, signals.get(m.id), campaignMailboxes.has(m.id))}</span>}
+                    {m.warmup_enabled && (reason === "alone" || reason === "inactive" || reason === "health"
+                      ? <span className="text-amber-700">{t("mb.warmupStopped")}</span>
+                      : <span className="text-slate-500 tabular-nums">{t("mb.todayShort", { sent: sentToday, target })}</span>)}
                     {!m.warmup_enabled && <span className="text-slate-400">{t("mb.warmupOff")}</span>}
                   </>
-                ) : <span className="text-slate-400">{t("mb.na")}</span>}
+                ) : <span className="text-slate-400">{t(reason === "no_imap" ? "mb.needsImap" : "mb.na")}</span>}
               </span>
               <span className="hidden truncate text-[12px] text-slate-500 lg:block" title={replies}>{replies}</span>
               <span className="hidden text-right text-[13px] text-slate-900 tabular-nums lg:block">{m.daily_limit}</span>
@@ -256,14 +266,28 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                   </div>
                 )}
               </div>
-              {warmable && (
+              {!canWarmUp && reason && (
+                <div className="flex flex-col gap-3">
+                  <SectionLabel>{t("mb.warmup")}</SectionLabel>
+                  <Alert tone="info">{t(REASON_KEY[reason])}</Alert>
+                </div>
+              )}
+              {canWarmUp && (
                 <div className="flex flex-col gap-3">
                   <SectionLabel>{t("mb.warmup")}</SectionLabel>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`rounded-full px-2 py-0.5 font-medium ${BAND_STYLE[band]}`}>{tLabel(t, "hb", band)}</span>
                     <span>{m.warmup_enabled ? t("mb.warmupOn") : t("mb.warmupOff")}</span>
-                    {m.warmup_enabled && <span>{t("mb.today", { sent: sentToday, target: dailyTarget(m.warmup_started_at, now, m.timezone, band, h?.band_changed_at, signals.get(m.id), campaignMailboxes.has(m.id)) })}</span>}
                   </div>
+                  {reason && (NEEDS_ACTION.includes(reason) ? <Alert tone="info">{t(REASON_KEY[reason])}</Alert> : <p>{t(REASON_KEY[reason])}</p>)}
+                  {m.warmup_enabled && (
+                    <dl className="grid w-fit grid-cols-[auto_auto] gap-x-4 gap-y-1">
+                      <dt className="text-slate-500">{t("mb.sentToday")}</dt>
+                      <dd className="text-slate-900 tabular-nums">{t("mb.todayShort", { sent: sentToday, target })}</dd>
+                      <dt className="text-slate-500">{t("mb.inbox7d")}</dt>
+                      <dd className="text-slate-900 tabular-nums">{checked === 0 ? t("mb.inboxNone") : t("mb.inboxShare", { percent: Math.round((inbox / checked) * 100), inbox, checked })}</dd>
+                    </dl>
+                  )}
                   {canManage && (
                     <div className="flex flex-wrap gap-2">
                       <form action={setWarmup.bind(null, m.id, !m.warmup_enabled)}>
@@ -274,6 +298,18 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                       </form>
                     </div>
                   )}
+                  {canManage && (
+                    <form action={setWarmupLanguage.bind(null, m.id)} className="flex flex-wrap items-end gap-2">
+                      <Field label={t("mb.warmupLanguage")}>
+                        <Select name="warmup_language" defaultValue={m.warmup_language ?? "en"} className="w-40">
+                          <option value="en">{t("mb.langEn")}</option>
+                          <option value="hu">{t("mb.langHu")}</option>
+                        </Select>
+                      </Field>
+                      <Button type="submit" variant="secondary">{t("mb.saveLanguage")}</Button>
+                    </form>
+                  )}
+                  <p className="text-slate-500">{t("mb.languageHint")}</p>
                   {canManage && (
                     <form action={setWarmupWindow.bind(null, m.id)} className="flex flex-wrap items-end gap-2">
                       <Field label={t("mb.dayStart")}><Input name="warmup_start" type="time" defaultValue={m.warmup_start.slice(0, 5)} required className="w-28" /></Field>

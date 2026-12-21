@@ -429,7 +429,7 @@ What demail-next already has (checked in `src/lib`, `src/app`, `supabase/migrati
 
 3. Feature list sections: 3 (health bands, fraud detection, quarantine and appeals).
 
-4. Already in demail-next: cold-send bands in `supabase/migrations/20260101001300_deliverability.sql` (`mailbox_health`: watch at bounce 2 percent or complaint 0.1 percent, throttled 5 and 0.3, paused 8 and 0.5, one band at a time up, 24 hours in a band). Warmup between own mailboxes in `src/lib/warmup/*` with placement checks (`placement.ts`). No warmup health bands, no tampering, no appeals. The pool is own mailboxes only, so quarantine and appeals have no counterpart yet.
+4. Already in demail-next: cold-send bands in `supabase/migrations/20260101001300_deliverability.sql` (`mailbox_health`: watch at bounce 2 percent or complaint 0.1 percent, throttled 5 and 0.3, paused 8 and 0.5, one band at a time up, 24 hours in a band). Warmup between own mailboxes (Google, Microsoft, SMTP with IMAP) in `src/lib/warmup/*` with placement checks (`placement.ts`, `imap-placement.ts`). No warmup health bands, no tampering, no appeals. The pool is own mailboxes only, so quarantine and appeals have no counterpart yet.
 
 5. Decision: ADAPT. Do not port quarantine, block, appeals or tampering until a shared pool (the planned opt-in "Demail Network") exists; those protect strangers from each other. Do port the placement rule (watch 10, throttle 20, exit at 0.75 of the line, sample floor 20) as input to the existing warmup plan, because it changes warmup volume (see warmupramp).
 

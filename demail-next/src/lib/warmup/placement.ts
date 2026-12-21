@@ -2,10 +2,11 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { MailAuthError, getAccessToken } from "@/lib/mail/credentials";
+import { findImap, rescueImap, type ImapQuery } from "./imap-placement";
 type Admin = SupabaseClient<Database>;
 type Target = { id: string; organization_id: string; provider: string };
 export type Placement = "inbox" | "spam" | "other";
-export type Found = { providerMessageId: string; providerThreadId: string | null; placement: Placement };
+export type Found = { providerMessageId: string; providerThreadId: string | null; rfcMessageId?: string | null; placement: Placement };
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 const GRAPH = "https://graph.microsoft.com/v1.0/me";
 const TIMEOUT_MS = 20_000;
@@ -61,8 +62,9 @@ async function findGraph(admin: Admin, mailbox: Target, rfcMessageId: string): P
   if (!msg) return null;
   return { providerMessageId: msg.id, providerThreadId: msg.conversationId ?? null, placement: await graphPlacement(admin, mailbox, msg) };
 }
-// Looks for the message in the recipient mailbox, spam and trash included; null while it has not arrived.
-export async function findInRecipient(admin: Admin, recipient: Target, rfcMessageId: string): Promise<Found | null> {
+// Looks for the message in the recipient mailbox; null while it has not arrived. IMAP reads the inbox and the spam folder and needs the hint.
+export async function findInRecipient(admin: Admin, recipient: Target, rfcMessageId: string, hint?: Omit<ImapQuery, "rfcMessageId">): Promise<Found | null> {
+  if (recipient.provider === "smtp") return hint ? findImap(admin, recipient, { rfcMessageId, ...hint }) : null;
   if (recipient.provider === "google") return findGmail(admin, recipient, rfcMessageId);
   if (recipient.provider === "microsoft") return findGraph(admin, recipient, rfcMessageId);
   return null;
@@ -74,25 +76,31 @@ export async function findByRef(admin: Admin, recipient: Target, sender: string,
     const list = await authed(admin, recipient, "google", `${GMAIL}/messages?q=${encodeURIComponent(q)}&includeSpamTrash=true&maxResults=10`);
     if (!list.ok) throw new Error(`Gmail search returned HTTP ${list.status}`);
     for (const { id } of ((await list.json()) as { messages?: { id: string }[] }).messages ?? []) {
-      const res = await authed(admin, recipient, "google", `${GMAIL}/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=X-Demail-Ref`);
+      const res = await authed(admin, recipient, "google", `${GMAIL}/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=X-Demail-Ref&metadataHeaders=Message-ID`);
       if (!res.ok) continue;
       const msg = (await res.json()) as { id: string; threadId?: string; labelIds?: string[]; payload?: { headers?: { name: string; value: string }[] } };
       if (msg.payload?.headers?.some((h) => h.name.toLowerCase() === "x-demail-ref" && h.value.trim() === ref)) {
-        return { providerMessageId: msg.id, providerThreadId: msg.threadId ?? null, placement: gmailPlacement(msg.labelIds) };
+        return {
+          providerMessageId: msg.id,
+          providerThreadId: msg.threadId ?? null,
+          rfcMessageId: msg.payload.headers.find((h) => h.name.toLowerCase() === "message-id")?.value.trim() ?? null,
+          placement: gmailPlacement(msg.labelIds),
+        };
       }
     }
     return null;
   }
   if (recipient.provider !== "microsoft") return null;
   const filter = encodeURIComponent(`receivedDateTime ge ${since.toISOString()} and from/emailAddress/address eq '${sender.replace(/'/g, "''")}'`);
-  const res = await authed(admin, recipient, "microsoft", `${GRAPH}/messages?$filter=${filter}&$select=id,conversationId,parentFolderId,internetMessageHeaders&$top=25`);
+  const res = await authed(admin, recipient, "microsoft", `${GRAPH}/messages?$filter=${filter}&$select=id,conversationId,parentFolderId,internetMessageId,internetMessageHeaders&$top=25`);
   if (!res.ok) throw new Error(`Microsoft Graph search returned HTTP ${res.status}`);
-  const found = ((await res.json()) as { value?: (GraphHit & { internetMessageHeaders?: { name: string; value: string }[] })[] }).value ?? [];
+  const found = ((await res.json()) as { value?: (GraphHit & { internetMessageId?: string; internetMessageHeaders?: { name: string; value: string }[] })[] }).value ?? [];
   const msg = found.find((m) => m.internetMessageHeaders?.some((h) => h.name.toLowerCase() === "x-demail-ref" && h.value.trim() === ref));
-  return msg ? { providerMessageId: msg.id, providerThreadId: msg.conversationId ?? null, placement: await graphPlacement(admin, recipient, msg) } : null;
+  return msg ? { providerMessageId: msg.id, providerThreadId: msg.conversationId ?? null, rfcMessageId: msg.internetMessageId ?? null, placement: await graphPlacement(admin, recipient, msg) } : null;
 }
-// Microsoft only: Gmail would need the gmail.modify scope, which Demail does not request. Returns the moved message id.
+// Microsoft and IMAP only: Gmail would need the gmail.modify scope, which Demail does not request. Returns the moved message id.
 export async function rescueFromSpam(admin: Admin, recipient: Target, providerMessageId: string): Promise<string | null> {
+  if (recipient.provider === "smtp") return rescueImap(admin, recipient, providerMessageId);
   if (recipient.provider !== "microsoft") return null;
   const res = await authed(admin, recipient, "microsoft", `${GRAPH}/messages/${encodeURIComponent(providerMessageId)}/move`, {
     method: "POST",

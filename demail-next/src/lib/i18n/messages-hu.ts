@@ -62,6 +62,7 @@ export const messagesHu: Record<string, string> = {
   "Senders saved": "A feladókat mentettük.",
   "You need campaign write access to start this campaign": "A kampány indításához szerkesztési jogosultság szükséges.",
   "Campaign is already active": "A kampány már aktív.",
+  "Fill in the blanks before starting: {}": "Indítás előtt töltse ki a hiányzó részeket: {}.",
   "Could not start the campaign": "A kampányt nem sikerült elindítani.",
   "Campaign is active": "A kampány elindult.",
   "You need campaign write access to pause this campaign": "A kampány szüneteltetéséhez szerkesztési jogosultság szükséges.",

@@ -59,8 +59,21 @@ export function rowsToCsv(columns: readonly string[], rows: Record<string, unkno
   );
 }
 
+// Excel on a Hungarian (or other Central European) Windows saves CSV as Windows-1250, not UTF-8.
+export function decodeCsvBytes(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder("windows-1250").decode(bytes);
+  }
+}
+
+export async function readCsvFile(file: Blob): Promise<string> {
+  return decodeCsvBytes(new Uint8Array(await file.arrayBuffer()));
+}
+
 export async function parseCsv(file: File): Promise<{ headers: string[]; rows: Record<string, string>[] }> {
-  const { headers, rows } = parseCsvText(await file.text());
+  const { headers, rows } = parseCsvText(await readCsvFile(file));
   return { headers, rows };
 }
 

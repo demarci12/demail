@@ -5,7 +5,7 @@ import { Download } from "lucide-react";
 import { Alert, Card } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
-import { importEmail } from "@/lib/csv";
+import { importEmail, readCsvFile } from "@/lib/csv";
 import { useT } from "@/lib/i18n/client";
 import {
   buildRows, IMPORT_BATCH, MAILBOX_FIELDS, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, readMailboxTable, sampleCsv,
@@ -64,7 +64,7 @@ export function ImportWizard({ orgId, providers }: { orgId: string; providers: {
     if (!file) return;
     if (file.size > MAX_IMPORT_BYTES) return setError(t("mi.tooBig"));
     try {
-      read(await file.text());
+      read(await readCsvFile(file));
     } catch {
       setError(t("mi.readErr"));
     }

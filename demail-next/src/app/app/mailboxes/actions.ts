@@ -47,18 +47,19 @@ export async function addMailbox(formData: FormData) {
 export async function setMailboxStatus(id: string, status: "active" | "paused") {
   const { supabase, org, canManage } = await getOrgContext();
   if (!canManage) return fail("Only owners and admins can change senders.");
-  await supabase.from("mailboxes").update({ status }).eq("id", id).eq("organization_id", org.id);
+  const { error } = await supabase.from("mailboxes").update({ status }).eq("id", id).eq("organization_id", org.id);
+  if (error) return fail("Could not change the sender.");
   revalidatePath("/app/mailboxes");
 }
 export async function deleteMailbox(id: string) {
   const { supabase, org, user, canManage } = await getOrgContext();
   if (!canManage) return fail("Only owners and admins can remove senders.");
   const { data: mailbox } = await supabase.from("mailboxes").select("provider").eq("id", id).eq("organization_id", org.id).maybeSingle();
-  if (mailbox?.provider === "google") {
-    const token = await readRefreshToken(createAdminClient(), id, org.id);
-    if (token) await revokeGoogle(token);
-  }
-  await supabase.from("mailboxes").delete().eq("id", id).eq("organization_id", org.id);
+  // Read before the row goes, used only once it is gone: a mailbox that stays must keep its access.
+  const token = mailbox?.provider === "google" ? await readRefreshToken(createAdminClient(), id, org.id) : null;
+  const { error } = await supabase.from("mailboxes").delete().eq("id", id).eq("organization_id", org.id);
+  if (error) return fail("Could not remove the sender.");
+  if (token) await revokeGoogle(token);
   await recordAudit({ orgId: org.id, actor: user.id, action: "mailbox.removed", targetType: "mailbox", targetId: id });
   revalidatePath("/app/mailboxes");
 }
@@ -118,7 +119,8 @@ export async function setWarmup(id: string, enabled: boolean) {
   if (enabled && !warms(m)) return fail(t(m.provider === "smtp" ? "mb.whyNoImap" : "mb.warmupNoProvider"));
   const now = new Date();
   if (!enabled) {
-    await supabase.from("mailboxes").update({ warmup_enabled: false, warmup_disabled_at: now.toISOString() }).eq("id", id).eq("organization_id", org.id);
+    const { error } = await supabase.from("mailboxes").update({ warmup_enabled: false, warmup_disabled_at: now.toISOString() }).eq("id", id).eq("organization_id", org.id);
+    if (error) return fail(t("mb.warmupFailed"));
     revalidatePath("/app/mailboxes");
     return;
   }

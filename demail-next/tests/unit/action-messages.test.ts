@@ -13,7 +13,7 @@ function sentences() {
       let text = "";
       if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) text = node.text;
       else if (ts.isTemplateExpression(node)) text = node.head.text + node.templateSpans.map((s) => "{}" + s.literal.text).join("");
-      if (/^(\{\}|[A-Z0-9]).*\s.*[.!?]$/.test(text)) found.add(text);
+      if (/^(\{\}|[A-Z0-9]).*[.!?]$/.test(text)) found.add(text);
       ts.forEachChild(node, visit);
     };
     visit(ts.createSourceFile(file, readFileSync(`src/app/app/${file}`, "utf8"), ts.ScriptTarget.Latest, true));

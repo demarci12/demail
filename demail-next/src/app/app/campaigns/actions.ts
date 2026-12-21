@@ -130,7 +130,8 @@ export async function updateCampaign(id: string, formData: FormData) {
   const { supabase, org } = await editableCampaign(id);
   const parsed = settings(formData);
   if (!parsed.success) back(id, "error", "Check the name, timezone and send window.");
-  await supabase.from("campaigns").update(parsed.data!).eq("id", id).eq("organization_id", org.id);
+  const { error } = await supabase.from("campaigns").update(parsed.data!).eq("id", id).eq("organization_id", org.id);
+  if (error) back(id, "error", "Could not save the settings.");
   revalidatePath(`/app/campaigns/${id}`);
   back(id, "msg", "Settings saved.");
 }
@@ -362,7 +363,8 @@ export async function applyAiDraftAsStep(id: string, draftId: string, formData: 
 export async function discardAiDraft(id: string, draftId: string) {
   const { org } = await editableCampaign(id);
   if (!uuid.safeParse(draftId).success) back(id, "error", "AI draft not found.");
-  await createAdminClient().from("ai_drafts").update({ status: "discarded" }).eq("id", draftId).eq("organization_id", org.id).eq("campaign_id", id).eq("status", "draft");
+  const { error } = await createAdminClient().from("ai_drafts").update({ status: "discarded" }).eq("id", draftId).eq("organization_id", org.id).eq("campaign_id", id).eq("status", "draft");
+  if (error) back(id, "error", "Could not discard the AI draft.");
   revalidatePath(`/app/campaigns/${id}`);
   back(id, "msg", "AI draft discarded.");
 }
@@ -568,7 +570,8 @@ export async function setRuleEnabled(id: string, ruleId: string, enabled: boolea
 export async function deleteRule(id: string, ruleId: string) {
   const { supabase, org } = await editableCampaign(id);
   if (!uuid.safeParse(ruleId).success) back(id, "error", "Rule not found.");
-  await supabase.from("campaign_rules").delete().eq("id", ruleId).eq("campaign_id", id).eq("organization_id", org.id);
+  const { error } = await supabase.from("campaign_rules").delete().eq("id", ruleId).eq("campaign_id", id).eq("organization_id", org.id);
+  if (error) back(id, "error", "Could not delete the rule.");
   revalidatePath(`/app/campaigns/${id}`);
   back(id, "msg", "Rule deleted.");
 }

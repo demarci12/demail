@@ -21,12 +21,14 @@ export async function addSuppression(formData: FormData) {
 export async function removeBlockedDomain(id: string) {
   const { supabase, org, canManage } = await getOrgContext();
   if (!canManage) redirect("/app/suppression?error=" + encodeURIComponent("Only owners and admins can remove addresses."));
-  await supabase.from("suppressed_domains").delete().eq("id", id).eq("organization_id", org.id);
+  const { error } = await supabase.from("suppressed_domains").delete().eq("id", id).eq("organization_id", org.id);
+  if (error) redirect("/app/suppression?error=" + encodeURIComponent("Could not remove the domain."));
   revalidatePath("/app/suppression");
 }
 export async function removeSuppression(id: string) {
   const { supabase, org, canManage } = await getOrgContext();
   if (!canManage) redirect("/app/suppression?error=" + encodeURIComponent("Only owners and admins can remove addresses."));
-  await supabase.from("suppressed_recipients").delete().eq("id", id).eq("organization_id", org.id);
+  const { error } = await supabase.from("suppressed_recipients").delete().eq("id", id).eq("organization_id", org.id);
+  if (error) redirect("/app/suppression?error=" + encodeURIComponent("Could not remove the address."));
   revalidatePath("/app/suppression");
 }

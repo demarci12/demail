@@ -53,7 +53,8 @@ export async function saveSegment(id: string | null, formData: FormData) {
 export async function deleteSegment(id: string) {
   const { supabase, org, canManage } = await getOrgContext();
   if (!canManage || !uuid.safeParse(id).success) redirect("/app/segments");
-  await supabase.from("segments").delete().eq("id", id).eq("organization_id", org.id);
+  const { error } = await supabase.from("segments").delete().eq("id", id).eq("organization_id", org.id);
+  if (error) go(`/app/segments/${id}`, "error", "Could not delete the segment.");
   revalidatePath("/app/segments");
   redirect("/app/segments");
 }

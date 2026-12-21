@@ -41,7 +41,7 @@ export async function replyToThread(threadId: string, formData: FormData) {
   });
   if (!outcome.ok) return fail(path, outcome.message);
   const sentAt = new Date().toISOString();
-  await admin.from("thread_messages").insert({
+  const { error: storeError } = await admin.from("thread_messages").insert({
     organization_id: org.id,
     thread_id: thread.id,
     direction: "out",
@@ -55,6 +55,7 @@ export async function replyToThread(threadId: string, formData: FormData) {
     body_text: text.data,
     sent_at: sentAt,
   });
+  if (storeError) return fail("/app/unibox", "The message was sent but could not be saved to the unibox.");
   await admin.from("threads").update({ last_message_at: sentAt, snippet: text.data.replace(/\s+/g, " ").slice(0, 200), is_unread: false }).eq("id", thread.id).eq("organization_id", org.id);
   // The member's click on Send reply is the approval of the AI draft the textarea started from.
   const draftId = formData.get("draft_id");
@@ -104,7 +105,8 @@ export async function discardReplyDraft(threadId: string, draftId: string) {
   if (!canWrite) return fail(path, "This action requires workspace write access.");
   if (!z.string().uuid().safeParse(threadId).success) return fail("/app/unibox", "Thread not found.");
   if (!z.string().uuid().safeParse(draftId).success) return fail(path, "AI draft not found.");
-  await createAdminClient().from("ai_drafts").update({ status: "discarded" }).eq("id", draftId).eq("organization_id", org.id).eq("thread_id", threadId).eq("kind", "reply").eq("status", "draft");
+  const { error } = await createAdminClient().from("ai_drafts").update({ status: "discarded" }).eq("id", draftId).eq("organization_id", org.id).eq("thread_id", threadId).eq("kind", "reply").eq("status", "draft");
+  if (error) return fail(path, "Could not discard the AI draft.");
   revalidatePath(path);
   redirect(path);
 }
@@ -144,7 +146,7 @@ export async function composeMessage(formData: FormData) {
     .select("id")
     .single();
   if (!thread) return fail("/app/unibox", "The message was sent but could not be saved to the unibox.");
-  await admin.from("thread_messages").insert({
+  const { error: storeError } = await admin.from("thread_messages").insert({
     organization_id: org.id,
     thread_id: thread.id,
     direction: "out",
@@ -158,13 +160,15 @@ export async function composeMessage(formData: FormData) {
     body_text: parsed.data.body,
     sent_at: sentAt,
   });
+  if (storeError) return fail("/app/unibox", "The message was sent but could not be saved to the unibox.");
   revalidatePath("/app/unibox");
   redirect(`/app/unibox/${thread.id}`);
 }
 export async function setThreadStatus(threadId: string, status: "open" | "archived") {
   const { supabase, org, canWrite } = await getOrgContext();
   if (!canWrite) return fail(`/app/unibox/${threadId}`, "This action requires workspace write access.");
-  await supabase.from("threads").update({ status }).eq("id", threadId).eq("organization_id", org.id);
+  const { error } = await supabase.from("threads").update({ status }).eq("id", threadId).eq("organization_id", org.id);
+  if (error) return fail(`/app/unibox/${threadId}`, "Could not change the conversation.");
   revalidatePath("/app/unibox");
   revalidatePath(`/app/unibox/${threadId}`);
 }

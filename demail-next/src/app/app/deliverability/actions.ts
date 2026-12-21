@@ -69,7 +69,8 @@ export async function checkDomainNow(id: string) {
 export async function removeDomain(id: string) {
   const { supabase, org, user, canManage } = await getOrgContext();
   if (!canManage) return fail("Only owners and admins can remove sending domains.");
-  await supabase.from("sending_domains").delete().eq("id", id).eq("organization_id", org.id);
+  const { error } = await supabase.from("sending_domains").delete().eq("id", id).eq("organization_id", org.id);
+  if (error) return fail("Could not remove the domain.");
   await recordAudit({ orgId: org.id, actor: user.id, action: "domain.removed", targetType: "domain", targetId: id });
   revalidatePath("/app/deliverability");
 }

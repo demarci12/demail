@@ -37,7 +37,8 @@ export async function bulkContacts(formData: FormData) {
       const { error } = await supabase.from("contact_labels").upsert(ids.map((contact_id) => ({ contact_id, label_id: label, organization_id: org.id })));
       if (error) done(returnTo, "error", "Could not add the label.");
     } else {
-      await supabase.from("contact_labels").delete().eq("label_id", label).eq("organization_id", org.id).in("contact_id", ids);
+      const { error } = await supabase.from("contact_labels").delete().eq("label_id", label).eq("organization_id", org.id).in("contact_id", ids);
+      if (error) done(returnTo, "error", "Could not remove the label.");
     }
     revalidatePath("/app/contacts");
     done(returnTo, "msg", op === "label_add" ? "Label added." : "Label removed.");
@@ -49,7 +50,8 @@ export async function bulkContacts(formData: FormData) {
     const { data: camp } = await supabase.from("campaigns").select("id, status").eq("id", campaign).eq("organization_id", org.id).maybeSingle();
     if (!camp || camp.status === "completed") done(returnTo, "error", "Pick a campaign that has not completed.");
     // enroll_contacts matches contacts by organization, so ids from another workspace enroll nothing.
-    const { data: own } = await supabase.from("contacts").select("id").eq("organization_id", org.id).in("id", ids);
+    const { data: own, error: readError } = await supabase.from("contacts").select("id").eq("organization_id", org.id).in("id", ids);
+    if (readError) done(returnTo, "error", "Could not read the contact list.");
     const { data, error } = await supabase.rpc("enroll_contacts", { p_campaign: camp.id, p_contact_ids: (own ?? []).map((c) => c.id) });
     if (error) done(returnTo, "error", "Could not enroll contacts.");
     revalidatePath(`/app/campaigns/${camp.id}`);

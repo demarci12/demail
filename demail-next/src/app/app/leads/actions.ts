@@ -147,7 +147,8 @@ export async function deleteSearch(formData: FormData) {
   const search = String(formData.get("search") ?? "");
   const { supabase, org } = await writer(search);
   if (!uuid.safeParse(search).success) return back(null, "error", "lf.errPick");
-  await supabase.from("lead_searches" as never).delete().eq("id", search).eq("organization_id", org.id);
+  const { error } = await supabase.from("lead_searches" as never).delete().eq("id", search).eq("organization_id", org.id);
+  if (error) return back(search, "error", "lf.errStore");
   return back(null, "msg", "lf.deleted");
 }
 

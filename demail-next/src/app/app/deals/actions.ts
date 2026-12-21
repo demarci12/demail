@@ -163,7 +163,8 @@ export async function toggleTask(taskId: string, back: string) {
   const { supabase, org } = await writer(path);
   const { data: task } = await supabase.from("deal_tasks").select("done_at").eq("id", taskId).eq("organization_id", org.id).maybeSingle();
   if (!task) go(path, "error", "That task no longer exists.");
-  await supabase.from("deal_tasks").update({ done_at: task.done_at ? null : new Date().toISOString() }).eq("id", taskId).eq("organization_id", org.id);
+  const { error } = await supabase.from("deal_tasks").update({ done_at: task.done_at ? null : new Date().toISOString() }).eq("id", taskId).eq("organization_id", org.id);
+  if (error) go(path, "error", "Could not update the task.");
   revalidatePath(path);
   redirect(path);
 }
@@ -172,7 +173,8 @@ export async function deleteTask(taskId: string, dealId: string) {
   const back = uuid.safeParse(dealId).success ? `/app/deals/${dealId}` : BOARD;
   if (!uuid.safeParse(taskId).success) redirect(back);
   const { supabase, org } = await writer(back);
-  await supabase.from("deal_tasks").delete().eq("id", taskId).eq("organization_id", org.id);
+  const { error } = await supabase.from("deal_tasks").delete().eq("id", taskId).eq("organization_id", org.id);
+  if (error) go(back, "error", "Could not delete the task.");
   revalidatePath(back);
   redirect(back);
 }

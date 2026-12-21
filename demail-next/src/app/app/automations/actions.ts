@@ -64,7 +64,8 @@ export async function saveSettings(id: string, formData: FormData) {
 export async function toggleAutomation(id: string, enabled: boolean) {
   const { db, org, user, graph } = await load(id);
   if (enabled && graph.start === null) return back(id, "error", "Add at least one step before turning it on.");
-  await db.from("automations").update({ enabled }).eq("id", id).eq("organization_id", org.id);
+  const { error } = await db.from("automations").update({ enabled }).eq("id", id).eq("organization_id", org.id);
+  if (error) return back(id, "error", "Could not change the automation.");
   await recordAudit({ orgId: org.id, actor: user.id, action: enabled ? "automation.enabled" : "automation.disabled", targetType: "automation", targetId: id });
   revalidatePath(LIST);
   return back(id, "msg", enabled ? "Automation is on." : "Automation is off.");
@@ -72,7 +73,8 @@ export async function toggleAutomation(id: string, enabled: boolean) {
 
 export async function deleteAutomation(id: string) {
   const { db, org, user } = await load(id);
-  await db.from("automations").delete().eq("id", id).eq("organization_id", org.id);
+  const { error } = await db.from("automations").delete().eq("id", id).eq("organization_id", org.id);
+  if (error) return back(id, "error", "Could not delete the automation.");
   await recordAudit({ orgId: org.id, actor: user.id, action: "automation.deleted", targetType: "automation", targetId: id });
   redirect(LIST);
 }

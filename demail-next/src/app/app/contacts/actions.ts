@@ -63,7 +63,8 @@ export async function updateContact(id: string, formData: FormData) {
 export async function deleteContact(id: string) {
   const { supabase, org, canManage } = await getOrgContext();
   if (!canManage) redirect(`/app/contacts/${id}?error=` + encodeURIComponent("Only owners and admins can delete contacts."));
-  await supabase.from("contacts").delete().eq("id", id).eq("organization_id", org.id);
+  const { error } = await supabase.from("contacts").delete().eq("id", id).eq("organization_id", org.id);
+  if (error) redirect(`/app/contacts/${id}?error=` + encodeURIComponent("Could not delete the contact."));
   revalidatePath("/app/contacts");
   redirect("/app/contacts");
 }
@@ -72,7 +73,9 @@ export async function createLabel(returnTo: string, formData: FormData) {
   const { supabase, org } = await getOrgContext();
   const name = String(formData.get("name") ?? "").trim();
   const dest = returnTo.startsWith("/app/") ? returnTo : "/app/contacts";
-  if (name) await supabase.from("labels").insert({ name: name.slice(0, 60), organization_id: org.id });
+  const { error } = name ? await supabase.from("labels").insert({ name: name.slice(0, 60), organization_id: org.id }) : { error: null };
+  // A label that already exists is what was asked for.
+  if (error && error.code !== "23505") redirect(`${dest}${dest.includes("?") ? "&" : "?"}error=${encodeURIComponent("Could not create the label.")}`);
   revalidatePath(dest);
   redirect(dest);
 }
@@ -80,8 +83,10 @@ export async function createLabel(returnTo: string, formData: FormData) {
 export async function setContactLabel(contactId: string, labelId: string, on: boolean) {
   const { supabase, org } = await getOrgContext();
   // Composite foreign keys reject a label or contact from another organization.
-  if (on) await supabase.from("contact_labels").upsert({ contact_id: contactId, label_id: labelId, organization_id: org.id });
-  else await supabase.from("contact_labels").delete().eq("contact_id", contactId).eq("label_id", labelId).eq("organization_id", org.id);
+  const { error } = on
+    ? await supabase.from("contact_labels").upsert({ contact_id: contactId, label_id: labelId, organization_id: org.id })
+    : await supabase.from("contact_labels").delete().eq("contact_id", contactId).eq("label_id", labelId).eq("organization_id", org.id);
+  if (error) redirect(`/app/contacts/${contactId}?error=${encodeURIComponent("Could not change the label.")}`);
   revalidatePath(`/app/contacts/${contactId}`);
 }
 

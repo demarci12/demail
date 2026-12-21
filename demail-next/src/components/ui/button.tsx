@@ -2,9 +2,9 @@ import type { ButtonHTMLAttributes } from "react";
 import { SubmitButton } from "./submit-button";
 type Variant = "primary" | "secondary" | "danger" | "ghost";
 const styles: Record<Variant, string> = {
-  primary: "bg-sky-600 text-white shadow-xs hover:bg-sky-700",
+  primary: "bg-accent text-on-accent shadow-xs hover:bg-accent-hover",
   secondary: "border border-slate-200 bg-white text-slate-700 shadow-xs hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900",
-  danger: "bg-red-600 text-white shadow-xs hover:bg-red-700",
+  danger: "bg-danger text-on-accent shadow-xs hover:bg-danger-hover",
   ghost: "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
 };
 export const buttonClass = (variant: Variant = "primary", className = "") =>

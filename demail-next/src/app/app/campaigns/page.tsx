@@ -12,8 +12,8 @@ const campaignStatuses = ["active", "paused", "draft", "completed"] as const;
 type CampaignStatus = (typeof campaignStatuses)[number];
 
 const statusStyle: Record<CampaignStatus, { text: string; icon: LucideIcon | null }> = {
-  active: { text: "text-emerald-600", icon: null },
-  paused: { text: "text-amber-600", icon: Pause },
+  active: { text: "text-emerald-700", icon: null },
+  paused: { text: "text-amber-700", icon: Pause },
   draft: { text: "text-slate-500", icon: FileText },
   completed: { text: "text-emerald-700", icon: CircleCheck },
 };
@@ -85,7 +85,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                 {tile.key === "active" && tile.value > 0 && <span aria-hidden="true" className="size-1.5 rounded-full bg-sky-500" />}
               </span>
               <span className="text-2xl font-normal text-slate-900 tabular-nums">{tile.value}</span>
-              <span className="font-mono text-[11px] text-slate-400">{tile.sub}</span>
+              <span className="font-mono text-[11px] text-slate-500">{tile.sub}</span>
             </Link>
           );
         })}
@@ -101,10 +101,10 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
             type="search"
             defaultValue={q}
             placeholder={t("cp.search")}
-            className="h-8 w-full rounded-md border border-slate-200 bg-white pr-2.5 pl-8 text-[13px] shadow-xs placeholder:text-slate-400 hover:border-slate-300 focus:border-sky-400 focus:ring-2 focus:ring-sky-100 focus:outline-none"
+            className="h-8 w-full rounded-md border border-slate-200 bg-white pr-2.5 pl-8 text-[13px] shadow-xs placeholder:text-slate-500 hover:border-slate-300 focus:border-sky-400 focus:ring-2 focus:ring-sky-100 focus:outline-none"
           />
         </label>
-        <span className="hidden text-[10px] font-medium tracking-[0.14em] text-slate-400 uppercase sm:inline">
+        <span className="hidden text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase sm:inline">
           {selectedStatus ? t(`st.${selectedStatus}` as MessageKey) : t("cp.all")} · {shown.length}
         </span>
       </form>
@@ -134,10 +134,10 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                   </span>
                   <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-900">{c.name}</span>
                   {c.status === "active" && <Suspense fallback={null}><AdvisorFlag kind="campaign" id={c.id} /></Suspense>}
-                  <span className="hidden font-mono text-[11px] text-slate-400 md:inline">{c.id.slice(0, 7)}</span>
+                  <span className="hidden font-mono text-[11px] text-slate-500 md:inline">{c.id.slice(0, 7)}</span>
                   <span className={`shrink-0 text-[10px] font-semibold tracking-[0.14em] uppercase ${style.text}`}>{t(`st.${c.status}` as MessageKey)}</span>
                   <time dateTime={c.created_at} title={t("cp.created", { date: date.format(new Date(c.created_at)) })}
-                    className="hidden w-14 shrink-0 text-right font-mono text-[11px] text-slate-400 sm:inline">
+                    className="hidden w-14 shrink-0 text-right font-mono text-[11px] text-slate-500 sm:inline">
                     {date.format(new Date(c.created_at))}
                   </time>
                 </Link>

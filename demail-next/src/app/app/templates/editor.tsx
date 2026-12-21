@@ -55,12 +55,12 @@ export async function TemplateEditor({ draft, categories, canWrite, msg, error }
               <p className="text-[12.5px] text-red-700">{t("cm.missingField", { fields: preview.missing.join(", "), example: "{{first_name|there}}" })}</p>
             ) : (
               <div className="text-[13px] [overflow-wrap:anywhere]">
-                <p className="text-[11px] text-slate-400">{t("cm.previewFor", { to: String(SAMPLE_CONTACT.email) })}</p>
+                <p className="text-[11px] text-slate-500">{t("cm.previewFor", { to: String(SAMPLE_CONTACT.email) })}</p>
                 <p className="mt-1 font-medium text-slate-900">{preview.subject}</p>
                 <p className="mt-2 whitespace-pre-wrap text-slate-700">{preview.body}</p>
               </div>
             )}
-            {draft.id && <p className="text-[11.5px] text-slate-400">{t("tp.previewSaved")}</p>}
+            {draft.id && <p className="text-[11.5px] text-slate-500">{t("tp.previewSaved")}</p>}
           </Card>
           <Card className="flex flex-col gap-2 text-[12.5px] text-slate-600">
             <SectionLabel>{t("tp.useTitle")}</SectionLabel>

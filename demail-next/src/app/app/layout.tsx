@@ -10,6 +10,7 @@ import { getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { LiveNotifications, NotificationBell } from "@/components/live-notifications";
+import { ThemeScope } from "@/components/theme";
 import { MfaPanel } from "@/components/mfa-panel";
 import { CurrentSection, WorkspaceNavigation } from "@/components/workspace-navigation";
 import { twoFactorGate } from "@/lib/security/two-factor";
@@ -87,10 +88,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const email = user.email ?? "";
 
   return (
+    <ThemeScope>
     <LiveNotifications userId={user.id} organizationId={org.id} unread={alerts ?? 0} toasts={gate === "ok"}>
     <div className="flex min-h-screen flex-col bg-white md:flex-row">
       <a href="#workspace-content"
-        className="sr-only z-50 rounded-md bg-sky-700 px-4 py-2 text-sm font-medium text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
+        className="sr-only z-50 rounded-md bg-accent px-4 py-2 text-sm font-medium text-on-accent focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
         {t("nav.skipToContent")}
       </a>
       <aside className="flex shrink-0 flex-col border-b border-[var(--sidebar-border)] bg-[var(--sidebar)] md:sticky md:top-0 md:h-dvh md:w-60 md:border-r md:border-b-0">
@@ -103,7 +105,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             >
               {brand.logo_url && (
                 // eslint-disable-next-line @next/next/no-img-element -- the logo is an arbitrary https host, not an optimizable local asset
-                <img src={brand.logo_url} alt="" referrerPolicy="no-referrer" className="h-6 w-auto" />
+                <img src={brand.logo_url} alt="" referrerPolicy="no-referrer" className="h-6 w-auto dark:rounded dark:bg-[#fff] dark:p-0.5" />
               )}
               <span className="truncate">{brand.brand_name}</span>
             </Link>
@@ -185,5 +187,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>
     </div>
     </LiveNotifications>
+    </ThemeScope>
   );
 }

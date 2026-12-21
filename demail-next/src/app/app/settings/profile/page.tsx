@@ -4,6 +4,7 @@ import { cleanText } from "@/lib/input";
 import { Alert, Card, SectionLabel } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
+import { ThemeChoice } from "@/components/theme";
 import { changeEmail, changePassword, saveName } from "./actions";
 
 const MSG = {
@@ -34,6 +35,11 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           <Button type="submit">{t("pf.save")}</Button>
         </form>
         <p className="text-[12px] text-slate-500">{t("pf.nameHelp")}</p>
+      </Card>
+      <Card className="flex flex-col gap-3">
+        <div id="appearance"><SectionLabel>{t("pf.theme")}</SectionLabel></div>
+        <ThemeChoice labelledBy="appearance" />
+        <p className="text-[12px] text-slate-500">{t("pf.themeHelp")}</p>
       </Card>
       <Card className="flex flex-col gap-3">
         <SectionLabel>{t("pf.email")}</SectionLabel>

@@ -99,9 +99,9 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-baseline gap-x-2">
                   <span className="text-[13px] font-medium text-slate-900">{name}</span>
-                  {!out && m.from_name && <span className="text-[12px] text-slate-400">{m.from_email}</span>}
+                  {!out && m.from_name && <span className="text-[12px] text-slate-500">{m.from_email}</span>}
                   {m.kind !== "sent" && m.kind !== "reply" && <span className="rounded bg-slate-100 px-1.5 text-[11px] text-slate-600">{tLabel(t, "ub.kind", m.kind)}</span>}
-                  <time dateTime={m.sent_at} className="ml-auto text-[11px] text-slate-400">{stamp(m.sent_at)}</time>
+                  <time dateTime={m.sent_at} className="ml-auto text-[11px] text-slate-500">{stamp(m.sent_at)}</time>
                 </div>
                 <pre className="mt-2 font-sans text-[13.5px] leading-relaxed whitespace-pre-wrap text-slate-800 [overflow-wrap:anywhere]">{m.body_text}</pre>
                 {verdict?.intent && (
@@ -133,7 +133,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
               placeholder={t("ub.reply")}
               defaultValue={draft?.body ?? ""}
               autoFocus={!!drafted && !!draft}
-              className="w-full resize-y rounded-md border border-slate-200 p-3 text-[13px] shadow-xs placeholder:text-slate-400 focus:border-sky-400 focus:ring-2 focus:ring-sky-100 focus:outline-none"
+              className="w-full resize-y rounded-md border border-slate-200 p-3 text-[13px] shadow-xs placeholder:text-slate-500 focus:border-sky-400 focus:ring-2 focus:ring-sky-100 focus:outline-none"
             />
             {draft && <input type="hidden" name="draft_id" value={draft.id} />}
             <div className="flex flex-wrap items-center gap-2">

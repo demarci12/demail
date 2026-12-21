@@ -110,12 +110,12 @@ export function WorkspaceNavigation({ sections, label, organizationId }: { secti
           <section key={section.label || index} className="mb-4 last:mb-0">
             {section.collapsible ? (
               <button type="button" aria-expanded={open} aria-controls={`nav-group-${index}`} onClick={() => setMoreOpen(!open)}
-                className="mb-1 flex w-full items-center gap-1 rounded px-2.5 text-[10px] font-medium tracking-[0.14em] text-slate-400 uppercase hover:text-slate-600">
+                className="mb-1 flex w-full items-center gap-1 rounded px-2.5 text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase hover:text-slate-600">
                 {section.label}
                 <ChevronDown aria-hidden="true" className={`size-3 transition-transform ${open ? "" : "-rotate-90"}`} />
               </button>
             ) : section.label ? (
-              <h2 className="mb-1 px-2.5 text-[10px] font-medium tracking-[0.14em] text-slate-400 uppercase">{section.label}</h2>
+              <h2 className="mb-1 px-2.5 text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{section.label}</h2>
             ) : null}
             <ul id={`nav-group-${index}`} hidden={!open} className="grid gap-px sm:grid-cols-2 md:grid-cols-1">
               {section.links.map(({ href, label: title, count }) => {

@@ -118,8 +118,8 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
           return (
             <li key={s} className="shrink-0">
               <button type="button" onClick={() => go(i)} aria-current={i === step ? "step" : undefined}
-                className={`relative inline-flex h-11 items-center gap-2 px-2.5 text-[12.5px] ${i === step ? "font-medium text-slate-900" : done ? "text-slate-700 hover:text-slate-900" : "text-slate-400 hover:text-slate-600"}`}>
-                <span className={`grid size-5 place-items-center rounded-full text-[10px] ${done ? "bg-emerald-500 text-white" : i === step ? "bg-sky-600 text-white" : "bg-slate-200 text-slate-500"}`}>
+                className={`relative inline-flex h-11 items-center gap-2 px-2.5 text-[12.5px] ${i === step ? "font-medium text-slate-900" : done ? "text-slate-700 hover:text-slate-900" : "text-slate-500 hover:text-slate-600"}`}>
+                <span className={`grid size-5 place-items-center rounded-full text-[10px] ${done ? "bg-emerald-500 text-white" : i === step ? "bg-accent text-on-accent" : "bg-slate-200 text-slate-600"}`}>
                   {done ? <Check aria-hidden="true" className="size-3" /> : i + 1}
                 </span>
                 <Icon aria-hidden="true" className="size-3.5" />
@@ -148,7 +148,7 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
                       {template === tp.id && <Check aria-hidden="true" className="size-4 text-sky-600" />}
                     </span>
                     <span className="text-[12px] text-slate-500">{t(`gd.tpl.${tp.id}.text` as MessageKey)}</span>
-                    <span className="mt-1 font-mono text-[11px] text-slate-400">{t(tp.emails.length === 1 ? "gd.emails1" : "gd.emailsN", { n: tp.emails.length })}</span>
+                    <span className="mt-1 font-mono text-[11px] text-slate-500">{t(tp.emails.length === 1 ? "gd.emails1" : "gd.emailsN", { n: tp.emails.length })}</span>
                   </button>
                 ))}
               </div>
@@ -234,7 +234,7 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
                         </select>
                       )}
                       {emails.length > 1 && (
-                        <button type="button" onClick={() => setEmails((all) => all.filter((_, j) => j !== i))} title={t("gd.remove")} className="grid size-7 place-items-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600">
+                        <button type="button" onClick={() => setEmails((all) => all.filter((_, j) => j !== i))} title={t("gd.remove")} className="grid size-7 place-items-center rounded-md text-slate-500 hover:bg-red-50 hover:text-red-600">
                           <Trash2 aria-hidden="true" className="size-3.5" />
                           <span className="sr-only">{t("gd.remove")}</span>
                         </button>

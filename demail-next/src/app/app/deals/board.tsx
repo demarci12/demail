@@ -56,7 +56,7 @@ export function Board({ stages, deals: initial, canWrite }: { stages: BoardStage
                   <span className="flex items-center gap-2 text-[12.5px] font-medium text-slate-900">
                     <span aria-hidden="true" className="size-2 rounded-full" style={{ background: s.color }} />
                     <span className="truncate">{s.name}</span>
-                    <span className="ml-auto font-mono text-[11px] text-slate-400">{col.length}</span>
+                    <span className="ml-auto font-mono text-[11px] text-slate-500">{col.length}</span>
                   </span>
                   <span className="min-h-4 truncate font-mono text-[11px] text-slate-500">{sum}</span>
                 </header>
@@ -84,7 +84,7 @@ export function Board({ stages, deals: initial, canWrite }: { stages: BoardStage
                       </Link>
                     </li>
                   ))}
-                  {col.length === 0 && <li className="px-1 py-3 text-center text-[11.5px] text-slate-400">{t("dc.emptyStage")}</li>}
+                  {col.length === 0 && <li className="px-1 py-3 text-center text-[11.5px] text-slate-500">{t("dc.emptyStage")}</li>}
                 </ul>
               </section>
             );

@@ -68,7 +68,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                           <span className={`[overflow-wrap:anywhere] ${n.read_at ? "text-slate-700" : "font-medium text-slate-900"}`}>{text.title}</span>
                           {text.body && <span className="truncate text-slate-500">{text.body}</span>}
                         </span>
-                        <time dateTime={n.created_at} className="shrink-0 font-mono text-[11px] text-slate-400">{when.format(new Date(n.created_at))}</time>
+                        <time dateTime={n.created_at} className="shrink-0 font-mono text-[11px] text-slate-500">{when.format(new Date(n.created_at))}</time>
                         {!n.read_at && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-sky-600"><span className="sr-only">{t("nt.unread")}</span></span>}
                       </button>
                     </form>

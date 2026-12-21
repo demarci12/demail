@@ -41,5 +41,5 @@ export function UnreadThreads({ organizationId, unread }: { organizationId: stri
   }, [organizationId]);
 
   if (count === 0) return null;
-  return <span className="min-w-5 rounded-full bg-sky-600 px-1.5 text-center text-[11px] leading-[18px] font-medium text-white tabular-nums">{count}</span>;
+  return <span className="min-w-5 rounded-full bg-accent px-1.5 text-center text-[11px] leading-[18px] font-medium text-on-accent tabular-nums">{count}</span>;
 }

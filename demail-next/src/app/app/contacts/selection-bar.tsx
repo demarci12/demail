@@ -24,7 +24,7 @@ export function SelectionBar({ children }: { children: ReactNode }) {
   };
   return (
     <div ref={ref} hidden={count === 0}
-      className="fixed inset-x-3 bottom-4 z-40 mx-auto flex max-w-fit flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 pl-3 shadow-lg shadow-slate-900/10 md:left-60">
+      className="fixed inset-x-3 bottom-4 z-40 mx-auto flex max-w-fit flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-raised p-2 pl-3 shadow-lg shadow-slate-900/10 md:left-60">
       <span className="text-[13px] font-medium text-slate-900 tabular-nums">{t("contacts.selected", { n: count })}</span>
       <span aria-hidden="true" className="h-5 w-px bg-slate-200" />
       {children}

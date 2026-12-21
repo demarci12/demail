@@ -55,7 +55,7 @@ async function HomeStats() {
             className={`flex flex-col gap-1 border-slate-200 px-4 py-4 transition-colors hover:bg-slate-50 sm:px-5 ${i % 2 === 0 ? "border-r" : ""} ${i < 2 ? "max-md:border-b" : ""} ${i === 1 ? "md:border-r" : ""}`}>
             <span className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{s.label}</span>
             <span className="text-2xl text-slate-900 tabular-nums">{s.value ?? "–"}</span>
-            <span className="font-mono text-[11px] text-slate-400">{s.sub}</span>
+            <span className="font-mono text-[11px] text-slate-500">{s.sub}</span>
           </Link>
         ))}
       </div>
@@ -129,7 +129,7 @@ async function HomeChecklist() {
                         ) : (
                           <Circle aria-hidden="true" className={`size-4 shrink-0 ${current ? "text-sky-500" : "text-slate-300"}`} />
                         )}
-                        <span className={`min-w-0 flex-1 truncate ${s.done ? "text-slate-400 line-through decoration-slate-300" : current ? "font-medium text-slate-900" : "text-slate-600"}`}>{s.title}</span>
+                        <span className={`min-w-0 flex-1 truncate ${s.done ? "text-slate-500 line-through decoration-slate-300" : current ? "font-medium text-slate-900" : "text-slate-600"}`}>{s.title}</span>
                         {current && <ArrowRight aria-hidden="true" className="size-3.5 shrink-0 text-sky-600" />}
                       </Link>
                     </li>

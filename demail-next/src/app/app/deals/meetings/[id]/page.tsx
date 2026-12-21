@@ -63,7 +63,7 @@ export default async function MeetingPage({ params, searchParams }: { params: Pr
         </Card>
         <div className="flex flex-col gap-4">
           {m.join_url && isOpen(m.status) && (
-            <a href={m.join_url} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-sky-600 px-3 text-[13px] font-medium text-white hover:bg-sky-700">
+            <a href={m.join_url} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-accent px-3 text-[13px] font-medium text-on-accent hover:bg-accent-hover">
               <Video aria-hidden="true" className="size-4" />{t("mt.joinCall")}
             </a>
           )}

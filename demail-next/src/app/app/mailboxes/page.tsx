@@ -149,9 +149,9 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                   <>
                     <span className={`w-fit rounded-full px-1.5 py-px text-[11px] font-medium ${BAND_STYLE[band]}`}>{tLabel(t, "hb", band)}</span>
                     {m.warmup_enabled && <span className="text-slate-500 tabular-nums">{sentToday} / {dailyTarget(m.warmup_started_at, now, m.timezone, band, h?.band_changed_at, signals.get(m.id), campaignMailboxes.has(m.id))}</span>}
-                    {!m.warmup_enabled && <span className="text-slate-400">{t("mb.warmupOff")}</span>}
+                    {!m.warmup_enabled && <span className="text-slate-500">{t("mb.warmupOff")}</span>}
                   </>
-                ) : <span className="text-slate-400">{t("mb.na")}</span>}
+                ) : <span className="text-slate-500">{t("mb.na")}</span>}
               </span>
               <span className="hidden truncate text-[12px] text-slate-500 lg:block" title={replies}>{replies}</span>
               <span className="hidden text-right text-[13px] text-slate-900 tabular-nums lg:block">{m.daily_limit}</span>

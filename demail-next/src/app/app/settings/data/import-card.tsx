@@ -119,7 +119,7 @@ export function ImportCard({ workspace }: { workspace: { id: string; name: strin
                 const off = forced || (group === "contacts" && !allowed) || counts.added + counts.existing === 0;
                 return (
                   <label key={group} className={`flex items-start gap-2.5 rounded-md border border-slate-200 px-3 py-2 ${off && !forced ? "opacity-60" : "cursor-pointer hover:bg-slate-50"}`}>
-                    <input type="checkbox" className="mt-0.5 size-4 accent-sky-600" checked={groups.includes(group)} disabled={off}
+                    <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-sky-600" checked={groups.includes(group)} disabled={off}
                       onChange={(e) => {
                         const next = new Set(picked);
                         if (e.target.checked) next.add(group);
@@ -158,11 +158,11 @@ export function ImportCard({ workspace }: { workspace: { id: string; name: strin
             {state.error ? <><Alert>{state.error}</Alert><Alert>{t("im.stopped")}</Alert></> : <Alert tone="info">{t("im.done")}</Alert>}
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-[13px] text-slate-700">
+            <table className="w-full text-left text-[12px] sm:text-[13px] text-slate-700">
               <thead>
                 <tr className="border-b border-slate-200 text-[12px] text-slate-500">
-                  <th className="py-1.5 pr-3 font-medium"><span className="sr-only">{t("im.title")}</span></th>
-                  {(["im.colAdded", "im.colExisting", "im.colSkipped"] as const).map((key) => <th key={key} className="px-3 py-1.5 text-right font-medium">{t(key)}</th>)}
+                  <th className="py-1.5 pr-1.5 font-medium"><span className="sr-only">{t("im.title")}</span></th>
+                  {(["im.colAdded", "im.colExisting", "im.colSkipped"] as const).map((key) => <th key={key} className="px-1.5 py-1.5 text-right sm:px-3 font-medium">{t(key)}</th>)}
                 </tr>
               </thead>
               <tbody>
@@ -171,10 +171,10 @@ export function ImportCard({ workspace }: { workspace: { id: string; name: strin
                   if (!c || (kind === "unsubscribed" ? !c.added : c.added + c.existing + c.skipped === 0)) return [];
                   return [
                     <tr key={kind} className="border-b border-slate-100">
-                      <th scope="row" className="py-1.5 pr-3 font-normal">{t(`im.kind.${kind}`)}</th>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{c.added}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{kind === "unsubscribed" ? "" : c.existing}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{kind === "unsubscribed" ? "" : c.skipped}</td>
+                      <th scope="row" className="py-1.5 pr-1.5 font-normal">{t(`im.kind.${kind}`)}</th>
+                      <td className="px-1.5 py-1.5 text-right sm:px-3 tabular-nums">{c.added}</td>
+                      <td className="px-1.5 py-1.5 text-right sm:px-3 tabular-nums">{kind === "unsubscribed" ? "" : c.existing}</td>
+                      <td className="px-1.5 py-1.5 text-right sm:px-3 tabular-nums">{kind === "unsubscribed" ? "" : c.skipped}</td>
                     </tr>,
                   ];
                 })}

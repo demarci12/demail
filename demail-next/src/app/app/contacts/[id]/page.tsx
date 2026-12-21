@@ -7,6 +7,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { ContactFields } from "../fields";
 import { createLabel, deleteContact, setContactLabel, stopEnrollment, updateContact, verifyContacts } from "../actions";
 import { ResearchCard } from "./research-card";
+import { bulkContacts } from "../bulk-actions";
 import { VerifyBadge } from "../verify-badge";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { money } from "@/lib/crm";
@@ -21,7 +22,7 @@ export default async function ContactPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; saved?: string; rs_error?: string; rs_msg?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; msg?: string; rs_error?: string; rs_msg?: string }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -30,7 +31,7 @@ export default async function ContactPage({
   const locale = await getLocale();
   const { data: contact } = await supabase.from("contacts").select("*").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!contact) notFound();
-  const [{ data: labels }, { data: links }, { data: sentMessages }, { data: events }, { data: threadRows }, { data: crmLink }, { data: crmConn }, { data: visitorRows }, { data: deals }, { data: enrolled }] = await Promise.all([
+  const [{ data: labels }, { data: links }, { data: sentMessages }, { data: events }, { data: threadRows }, { data: crmLink }, { data: crmConn }, { data: visitorRows }, { data: deals }, { data: openCampaigns }, { data: enrolled }] = await Promise.all([
     supabase.from("labels").select("id, name").eq("organization_id", org.id).order("name"),
     supabase.from("contact_labels").select("label_id").eq("contact_id", id).eq("organization_id", org.id),
     supabase.from("messages").select("id, subject, sent_at").eq("contact_id", id).eq("organization_id", org.id).eq("status", "sent").order("sent_at", { ascending: false }).limit(50),
@@ -40,9 +41,11 @@ export default async function ContactPage({
     supabase.from("crm_connections").select("portal_id").eq("organization_id", org.id).eq("provider", "hubspot").maybeSingle(),
     supabase.from("site_visitors").select("id").eq("contact_id", id).eq("organization_id", org.id).limit(100),
     supabase.from("deals").select("id, name, status, value, currency").eq("contact_id", id).eq("organization_id", org.id).order("created_at", { ascending: false }).limit(20),
+    supabase.from("campaigns").select("id, name").eq("organization_id", org.id).neq("status", "completed").order("created_at", { ascending: false }).limit(100),
     supabase.from("campaign_contacts").select("id, campaign_id, status, current_step, next_send_at, stopped_reason")
       .eq("contact_id", id).eq("organization_id", org.id).order("created_at", { ascending: false }).limit(20),
   ]);
+  const joinable = (openCampaigns ?? []).filter((c) => !(enrolled ?? []).some((e) => e.campaign_id === c.id));
   const campaignIds = [...new Set((enrolled ?? []).map((e) => e.campaign_id))];
   const [{ data: stepRows }, { data: campaignRows }] = campaignIds.length
     ? await Promise.all([
@@ -94,6 +97,7 @@ export default async function ContactPage({
     <PageFrame label={t("nav.contacts")} back={{ href: "/app/contacts", text: t("nav.contacts") }} meta={<span className="font-medium text-slate-900">{contact.email}</span>} className="max-w-xl">
       {sp.error && <Alert>{sp.error}</Alert>}
       {sp.saved && <Alert tone="info">{t("cd.saved")}</Alert>}
+      {sp.msg && <Alert tone="info">{sp.msg}</Alert>}
       <Card className="flex items-center justify-between gap-3">
         <VerifyBadge status={contact.verify_status} reason={contact.verify_reason} suggestion={contact.verify_suggestion} flags={contact.verify_flags} verifiedAt={contact.verified_at} />
         <form
@@ -178,7 +182,7 @@ export default async function ContactPage({
           </Button>
         </form>
       </Card>
-      {journeys.length > 0 && (
+      {(journeys.length > 0 || (canWrite && joinable.length > 0)) && (
         <Card>
           <h2 className="mb-2 font-medium">{t("cd.j.title")}</h2>
           <ul className="flex flex-col gap-2 text-sm">
@@ -202,6 +206,18 @@ export default async function ContactPage({
               </li>
             ))}
           </ul>
+          {canWrite && joinable.length > 0 && (
+            <form action={bulkContacts} className={`flex flex-wrap items-center gap-2 ${journeys.length ? "mt-3 border-t border-slate-100 pt-3" : ""}`}>
+              <input type="hidden" name="op" value="enroll" />
+              <input type="hidden" name="id" value={id} />
+              <input type="hidden" name="return" value={`/app/contacts/${id}`} />
+              <select name="campaign" required aria-label={t("cd.j.addTo")} defaultValue="" className="h-8 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 text-sm">
+                <option value="" disabled>{t("cd.j.addTo")}</option>
+                {joinable.map((c) => <option key={c.id} value={c.id}>{cleanText(c.name, 120)}</option>)}
+              </select>
+              <Button type="submit" variant="secondary">{t("cd.j.add")}</Button>
+            </form>
+          )}
         </Card>
       )}
       <Card>

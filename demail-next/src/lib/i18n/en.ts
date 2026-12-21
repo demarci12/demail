@@ -196,6 +196,8 @@ export const en = {
   "aa.enrollment.stopped": "Campaign emails stopped for a contact",
   "cd.j.stopSure": "No more emails from this campaign will go to this contact.",
   "cd.j.stopYes": "Yes, stop",
+  "cd.j.addTo": "Add to a campaign",
+  "cd.j.add": "Add",
   "cd.back": "Back to contacts",
   "cd.saved": "Saved.",
   "cd.verifyAgain": "Verify again",

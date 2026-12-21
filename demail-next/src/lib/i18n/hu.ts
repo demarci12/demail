@@ -197,6 +197,8 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "aa.enrollment.stopped": "Kampánylevelek leállítva egy névjegynél",
   "cd.j.stopSure": "Ez a névjegy nem kap több levelet ebből a kampányból.",
   "cd.j.stopYes": "Igen, leállítom",
+  "cd.j.addTo": "Hozzáadás egy kampányhoz",
+  "cd.j.add": "Hozzáadás",
   "cd.back": "Vissza a névjegyekhez",
   "cd.saved": "Mentve.",
   "cd.verifyAgain": "Ellenőrzés újra",

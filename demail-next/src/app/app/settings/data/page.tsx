@@ -4,12 +4,13 @@ import { getOrgContext } from "@/lib/org";
 import { buttonClass } from "@/components/ui/button";
 import { Alert, Card, SectionLabel } from "@/components/ui/card";
 import { getT } from "@/lib/i18n/server";
+import { ImportCard } from "./import-card";
 
 const INCLUDED = ["dt.inContacts", "dt.inCampaigns", "dt.inInbox", "dt.inSales", "dt.inForms", "dt.inSettings", "dt.inLog"] as const;
 const EXCLUDED = ["dt.exSecrets", "dt.exFiles", "dt.exInternal", "dt.exOthers"] as const;
 
 export default async function DataSettingsPage() {
-  const { canManage } = await getOrgContext();
+  const { org, canManage } = await getOrgContext();
   if (!canManage) redirect("/app/settings");
   const t = await getT();
   return (
@@ -42,6 +43,7 @@ export default async function DataSettingsPage() {
         </div>
         <p className="text-[12px] text-slate-500">{t("dt.audited")}</p>
       </Card>
+      <ImportCard workspace={{ id: org.id, name: org.name }} />
     </div>
   );
 }

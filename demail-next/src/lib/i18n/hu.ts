@@ -569,7 +569,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "home.stat.sentShort": "Elküldve",
   "home.stat.repliesShort": "Válaszok",
   "cp.create": "Kampány létrehozása",
-  "cp.tz": "Időzóna (IANA-név, például Europe/Budapest)",
+  "cp.tz": "Időzóna (például Europe/Budapest)",
   "day.sun": "Vas",
   "day.mon": "Hét",
   "day.tue": "Kedd",

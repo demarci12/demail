@@ -297,7 +297,12 @@ export default async function CampaignPage({
     moveCounts.set(m.rule_id, c);
   }
   const ruleTargets: RuleTarget[] = [
-    ...(otherCampaigns ?? []).map((c) => ({ value: `campaign:${c.id}`, label: t("cm.targetCampaign", { name: cleanText(c.name, 100) }) })),
+    ...(otherCampaigns ?? []).map((c) => {
+      // Campaigns sharing a name are told apart by their status.
+      const shared = (otherCampaigns ?? []).filter((o) => o.name === c.name).length > 1;
+      const name = cleanText(c.name, 100) + (shared ? ` (${tLabel(t, "st", c.status)})` : "");
+      return { value: `campaign:${c.id}`, label: t("cm.targetCampaign", { name }) };
+    }),
     ...(steps ?? []).filter((s) => s.type !== "branch").map((s) => ({ value: `step:${s.id}`, label: t("cm.targetStep", { step: stepLabel(s, (steps ?? []).indexOf(s) + 1, t) }) })),
   ];
   // The live state of every promotion test; a failed lookup shows no verdict instead of breaking the page.
@@ -373,6 +378,36 @@ export default async function CampaignPage({
     { label: t("cm.replied"), value: Number(stats?.replied ?? 0), count: undefined, enabled: true },
     { label: t("cm.bounced"), value: Number(stats?.bounced ?? 0), count: undefined, enabled: true },
   ];
+  // A draft that has sent nothing leads with its setup; empty results wait at the bottom.
+  const resultsLast = campaign.status === "draft" && sentCount === 0;
+  const resultsBlock = (
+    <>
+      <section aria-labelledby="campaign-results" className={SECTION}>
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <SectionLabel><span id="campaign-results" tabIndex={-1}>{t("cm.results")}</span></SectionLabel>
+          <span className="text-[11px] text-slate-500">{t("cm.resultsAllTime")}</span>
+        </div>
+        {engagementError ? <Alert>{t("cm.resultsUnavailable")}</Alert> : (
+          <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-slate-200 sm:grid-cols-3 lg:grid-cols-5">
+            {metrics.map((metric) => (
+              <div key={metric.label} className="border-slate-200 px-4 py-3 not-last:border-r max-lg:border-b">
+                <div className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{metric.label}</div>
+                <div className="mt-1 text-2xl font-semibold text-slate-900 tabular-nums">{metric.value}</div>
+                {metric.count !== undefined && sentCount > 0 && (metric.enabled || metric.count > 0) && (
+                  <div className="font-mono text-[11px] text-slate-500">{t("cm.resultsCount", { count: metric.count, sent: sentCount })}</div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {statsError && <div className="mt-3"><Alert>{t("cm.breakdownUnavailable")}</Alert></div>}
+        {stepLines.length > 0 && <StatsTable title={t("cm.byStep")} first={t("cm.step")} lines={stepLines} />}
+        {mailboxLines.length > 0 && <StatsTable title={t("cm.byMailbox")} first={t("cm.mailbox")} lines={mailboxLines} />}
+        <p className="mt-3 text-[11px] text-slate-500">{t("cm.opensNote")}</p>
+      </section>
+      <ReportsSection campaignId={id} links={reportLinks} canWrite={canWrite} t={t} className={SECTION} />
+    </>
+  );
   return (
     <div className="-mx-4 -my-6 flex flex-col pb-10 sm:-mx-6 lg:-mx-8">
       <div className="flex min-h-12 flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-2 sm:px-6 lg:px-8">
@@ -407,10 +442,11 @@ export default async function CampaignPage({
         </div>
       </div>
       <nav aria-label={t("nav.campaigns")} className="sticky top-0 z-10 flex gap-1 md:top-14 overflow-x-auto border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
-        {([
-          ["campaign-results", "cm.results"], ["campaign-reports", "rp.section"], ["campaign-steps", "cm.steps"], ["campaign-senders", "cm.senders"],
-          ["campaign-contacts", "nav.contacts"], ["campaign-settings", "cm.settings"],
-        ] as const).map(([section, label]) => (
+        {(() => {
+          const setup = [["campaign-steps", "cm.steps"], ["campaign-senders", "cm.senders"], ["campaign-contacts", "nav.contacts"], ["campaign-settings", "cm.settings"]] as const;
+          const results = [["campaign-results", "cm.results"], ["campaign-reports", "rp.section"]] as const;
+          return resultsLast ? [...setup, ...results] : [...results, ...setup];
+        })().map(([section, label]) => (
           <a key={section} href={`#${section}`} className="inline-flex h-10 shrink-0 items-center px-2.5 text-[12.5px] text-slate-600 hover:text-slate-900">{t(label)}</a>
         ))}
       </nav>
@@ -421,30 +457,7 @@ export default async function CampaignPage({
           {nothingLeft && <Alert tone="info">{t("cm.nothingLeft")}</Alert>}
         </div>
       )}
-      <section aria-labelledby="campaign-results" className={SECTION}>
-        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-          <SectionLabel><span id="campaign-results" tabIndex={-1}>{t("cm.results")}</span></SectionLabel>
-          <span className="text-[11px] text-slate-500">{t("cm.resultsAllTime")}</span>
-        </div>
-        {engagementError ? <Alert>{t("cm.resultsUnavailable")}</Alert> : (
-          <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-slate-200 sm:grid-cols-3 lg:grid-cols-5">
-            {metrics.map((metric) => (
-              <div key={metric.label} className="border-slate-200 px-4 py-3 not-last:border-r max-lg:border-b">
-                <div className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{metric.label}</div>
-                <div className="mt-1 text-2xl font-semibold text-slate-900 tabular-nums">{metric.value}</div>
-                {metric.count !== undefined && sentCount > 0 && (metric.enabled || metric.count > 0) && (
-                  <div className="font-mono text-[11px] text-slate-500">{t("cm.resultsCount", { count: metric.count, sent: sentCount })}</div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-        {statsError && <div className="mt-3"><Alert>{t("cm.breakdownUnavailable")}</Alert></div>}
-        {stepLines.length > 0 && <StatsTable title={t("cm.byStep")} first={t("cm.step")} lines={stepLines} />}
-        {mailboxLines.length > 0 && <StatsTable title={t("cm.byMailbox")} first={t("cm.mailbox")} lines={mailboxLines} />}
-        <p className="mt-3 text-[11px] text-slate-500">{t("cm.opensNote")}</p>
-      </section>
-      <ReportsSection campaignId={id} links={reportLinks} canWrite={canWrite} t={t} className={SECTION} />
+      {!resultsLast && resultsBlock}
       <section className={SECTION}>
         <SectionLabel className="mb-4"><span id="campaign-steps" tabIndex={-1}>{t("cm.steps")}</span></SectionLabel>
         {locked && <p className="mb-3 text-sm text-slate-500">{t("cm.pauseToChange")}</p>}
@@ -768,6 +781,7 @@ export default async function CampaignPage({
           </Button>
         </KeepForm>
       </section>
+      {resultsLast && resultsBlock}
     </div>
   );
 }

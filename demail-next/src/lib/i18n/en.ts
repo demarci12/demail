@@ -568,7 +568,7 @@ export const en = {
   "home.stat.sentShort": "Sent",
   "home.stat.repliesShort": "Replies",
   "cp.create": "Create campaign",
-  "cp.tz": "Timezone (IANA name, for example Europe/Budapest)",
+  "cp.tz": "Timezone (for example Europe/Budapest)",
   "day.sun": "Sun",
   "day.mon": "Mon",
   "day.tue": "Tue",

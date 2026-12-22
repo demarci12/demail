@@ -2363,7 +2363,7 @@ export const en = {
   "lf.search": "Search",
   "lf.searches": "Searches",
   "lf.sitesRead": "Websites read",
-  "lf.sourceNote": "Used today. Business data comes from OpenStreetMap contributors. If their server is busy, the search goes to public copies run by private.coffee, VK Maps and Kumi Systems.",
+  "lf.sourceNote": "Used today. Business data comes from OpenStreetMap contributors. If their server is busy, the search goes to public copies run by private.coffee and VK Maps.",
   "lf.noSearches": "No searches yet.",
   "lf.settings": "Daily limits and Google Places",
   "lf.searchesDay": "Searches per day",

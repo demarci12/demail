@@ -2364,7 +2364,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "lf.search": "Keresés",
   "lf.searches": "Keresések",
   "lf.sitesRead": "Átnézett oldalak",
-  "lf.sourceNote": "Mai felhasználás. A cégadatok az OpenStreetMap közreműködőitől származnak. Ha a kiszolgálójuk foglalt, a keresés a private.coffee, a VK Maps és a Kumi Systems nyilvános másolataihoz kerül.",
+  "lf.sourceNote": "Mai felhasználás. A cégadatok az OpenStreetMap közreműködőitől származnak. Ha a kiszolgálójuk foglalt, a keresés a private.coffee és a VK Maps nyilvános másolataihoz kerül.",
   "lf.noSearches": "Még nincs keresés.",
   "lf.settings": "Napi korlátok és Google Places",
   "lf.searchesDay": "Keresések naponta",

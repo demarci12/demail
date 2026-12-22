@@ -3,9 +3,12 @@ import { MAX_RADIUS_M, MAX_RESULTS, categoryFilters, cleanHttpUrl, type Place, t
 export const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
 // overpass-api.de answers 406 to an agent with our web address in it, to "node" and to none; the plain product name is accepted.
 const OVERPASS_USER_AGENT = "Demail-LeadFinder/1.0";
-const OVERPASS_URLS = [OVERPASS_URL, "https://overpass.private.coffee/api/interpreter", "https://maps.vk.com/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+const OVERPASS_URLS = [OVERPASS_URL, "https://overpass.private.coffee/api/interpreter", "https://maps.vk.com/osm/tools/overpass/api/interpreter"];
 // The public servers are often busy: the next one is asked after a failure, or after this long without an answer.
 const NEXT_SERVER_MS = 8000;
+// The public servers fail in bursts, so all of them get a second try, unless the first round was already slow.
+const RETRY_PAUSE_MS = 3000;
+const RETRY_BEFORE_MS = 25_000;
 export const OVERPASS_TIMEOUT_S = 25;
 
 const num = (v: number, min: number, max: number) => Number.isFinite(v) && v >= min && v <= max;
@@ -60,19 +63,23 @@ export const overpassProvider: PlaceProvider = {
     const stop = new AbortController();
     const ask = async (endpoint: string) => {
       const res = await fetcher(`${endpoint}?${data}`, { headers: { Accept: "application/json", "User-Agent": OVERPASS_USER_AGENT }, signal: stop.signal });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const body = await res.json() as { elements?: unknown; remark?: unknown } | null;
+      const host = new URL(endpoint).host;
+      if (!res.ok) throw new Error(`${host} HTTP ${res.status}`);
+      // A broken server answers 200 with an error page instead of JSON.
+      const body = await res.json().catch(() => { throw new Error(`${host} sent an error page`); }) as { elements?: unknown; remark?: unknown } | null;
       if (!Array.isArray(body?.elements) || body.remark) throw new Error("Unusable map response");
       return parseOverpass(body, q.category);
     };
     return new Promise<Place[]>((resolve, reject) => {
       const failures: string[] = [];
+      const started = Date.now();
+      let queue = OVERPASS_URLS;
       let asked = 0;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const next = () => {
         clearTimeout(timer);
-        if (asked >= OVERPASS_URLS.length) return;
-        const endpoint = OVERPASS_URLS[asked++];
+        if (asked >= queue.length) return;
+        const endpoint = queue[asked++];
         timer = setTimeout(next, NEXT_SERVER_MS);
         ask(endpoint).then(
           (places) => {
@@ -82,7 +89,11 @@ export const overpassProvider: PlaceProvider = {
           },
           (error) => {
             failures.push(error instanceof Error ? error.message : "unknown error");
-            if (failures.length === OVERPASS_URLS.length) {
+            if (failures.length === OVERPASS_URLS.length && Date.now() - started < RETRY_BEFORE_MS) {
+              clearTimeout(timer);
+              queue = [...OVERPASS_URLS, ...OVERPASS_URLS];
+              timer = setTimeout(next, RETRY_PAUSE_MS);
+            } else if (failures.length === queue.length) {
               clearTimeout(timer);
               reject(new Error(`Overpass search failed: ${failures.join("; ")}`));
             } else if (failures.length === asked) next();

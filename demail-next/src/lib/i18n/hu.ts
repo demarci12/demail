@@ -407,6 +407,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "ai.advanced": "Szolgáltató címe és modell (csak saját kulcshoz)",
   "ak.forDevs": "Fejlesztőknek, akik saját szoftvert kötnek a Demailhez. Leadkereséshez és kampányküldéshez nincs rá szükség.",
   "whk.forDevs": "Fejlesztőknek: a Demail jelez az Ön szoftverének, ha valami történik. Leadkereséshez és kampányküldéshez nincs rá szükség.",
+  "cm.pickSender": "Ehhez a kampányhoz még nincs kiválasztva feladó. Jelölje be, melyik postafiókokból küldjön, majd kattintson a Feladók mentése gombra.",
   "cd.back": "Vissza a névjegyekhez",
   "cd.saved": "Mentve.",
   "cd.verifyAgain": "Ellenőrzés újra",

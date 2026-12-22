@@ -11,7 +11,9 @@ const MAX_ROWS = 50000;
 
 // CSV of the contacts the list currently shows (same filters). Cells that start with a formula character are quoted by contactsToCsv.
 export async function GET(request: Request) {
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, confirmed } = await getOrgContext();
+  // The two-step page guards pages only, so a download checks for itself.
+  if (!confirmed) return NextResponse.json({ error: "second_step_required" }, { status: 403 });
   const sp = new URL(request.url).searchParams;
   let segmentRules: Json | null = null;
   const segment = sp.get("segment");

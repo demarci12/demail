@@ -13,7 +13,9 @@ const SIGNED_SECONDS = 60;
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string; fileId: string }> }) {
   const { id, fileId } = await params;
   if (!uuid.safeParse(id).success || !uuid.safeParse(fileId).success) return new NextResponse(null, { status: 404 });
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, confirmed } = await getOrgContext();
+  // The two-step page guards pages only, so a download checks for itself.
+  if (!confirmed) return new NextResponse(null, { status: 403 });
   const { data: file } = await supabase
     .from("form_files")
     .select("storage_path, original_name, content_type, status")

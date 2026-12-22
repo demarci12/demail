@@ -116,46 +116,48 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
       {error && <Alert>{error}</Alert>}
       {message && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800"><Message text={message} /></p>}
       <Card className="p-0">
-        <table className="w-full text-sm">
-          <thead className="border-b border-slate-200 text-left text-xs text-slate-500">
-            <tr>
-              <th className="p-3">{t("cm.mailbox")}</th>
-              <th className="p-3">{t("dl.band")}</th>
-              <th className="p-3">{t("dl.sent7")}</th>
-              <th className="p-3">{t("dl.bounce")}</th>
-              <th className="p-3">{t("dl.complaint")}</th>
-              <th className="p-3">{t("sp.reason")}</th>
-              <th className="p-3">{t("dl.lastChange")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(mailboxes ?? []).map((m) => {
-              const h = healthById.get(m.id);
-              const band = h?.band ?? "healthy";
-              const changed = lastChange.get(m.id);
-              return (
-                <tr key={m.id} className="border-b border-slate-100 last:border-0">
-                  <td className="p-3">{m.email}</td>
-                  <td className="p-3">
-                    <Badge label={tLabel(t, "hb", band)} style={BAND_STYLE[band]} />
-                  </td>
-                  <td className="p-3">{h?.sent_7d ?? 0}</td>
-                  <td className="p-3">{pct(h?.bounce_rate ?? 0)}</td>
-                  <td className="p-3">{pct(h?.complaint_rate ?? 0, 2)}</td>
-                  <td className="p-3 text-slate-600">{h?.reason ? bandReason(h.reason, t) : t("dl.none")}</td>
-                  <td className="p-3 text-slate-500">{changed ? <LocalTime iso={new Date(changed).toISOString()} /> : t("dl.none")}</td>
-                </tr>
-              );
-            })}
-            {(mailboxes ?? []).length === 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-b border-slate-200 text-left text-xs text-slate-500">
               <tr>
-                <td className="p-3 text-slate-500" colSpan={7}>
-                  {t("dl.addMailbox")}
-                </td>
+                <th className="p-3">{t("cm.mailbox")}</th>
+                <th className="p-3">{t("dl.band")}</th>
+                <th className="p-3">{t("dl.sent7")}</th>
+                <th className="p-3">{t("dl.bounce")}</th>
+                <th className="p-3">{t("dl.complaint")}</th>
+                <th className="p-3">{t("sp.reason")}</th>
+                <th className="p-3">{t("dl.lastChange")}</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {(mailboxes ?? []).map((m) => {
+                const h = healthById.get(m.id);
+                const band = h?.band ?? "healthy";
+                const changed = lastChange.get(m.id);
+                return (
+                  <tr key={m.id} className="border-b border-slate-100 last:border-0">
+                    <td className="p-3">{m.email}</td>
+                    <td className="p-3">
+                      <Badge label={tLabel(t, "hb", band)} style={BAND_STYLE[band]} />
+                    </td>
+                    <td className="p-3">{h?.sent_7d ?? 0}</td>
+                    <td className="p-3">{pct(h?.bounce_rate ?? 0)}</td>
+                    <td className="p-3">{pct(h?.complaint_rate ?? 0, 2)}</td>
+                    <td className="p-3 text-slate-600">{h?.reason ? bandReason(h.reason, t) : t("dl.none")}</td>
+                    <td className="p-3 text-slate-500">{changed ? <LocalTime iso={new Date(changed).toISOString()} /> : t("dl.none")}</td>
+                  </tr>
+                );
+              })}
+              {(mailboxes ?? []).length === 0 && (
+                <tr>
+                  <td className="p-3 text-slate-500" colSpan={7}>
+                    {t("dl.addMailbox")}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </Card>
       <Card>
         <details>
@@ -172,38 +174,40 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
             {t("dl.warmupText")}
           </p>
         </div>
-        <table className="w-full text-sm">
-          <thead className="border-y border-slate-200 text-left text-xs text-slate-500">
-            <tr>
-              <th className="p-3">{t("cm.mailbox")}</th>
-              <th className="p-3">{t("dl.target")}</th>
-              <th className="p-3">{t("dl.sentToday")}</th>
-              <th className="p-3">{t("dl.replies7")}</th>
-              <th className="p-3">{t("dl.spam7")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {warmRows.map((w) => (
-              <tr key={w.id} className="border-b border-slate-100 last:border-0">
-                <td className="p-3">{w.email}</td>
-                <td className="p-3">
-                  {w.target}
-                  {w.frozenUntil && <span className="block text-xs text-slate-500"><LocalTimeIn text={t("dl.warmupHold", { date: TIME_MARK })} iso={w.frozenUntil.toISOString()} /></span>}
-                </td>
-                <td className="p-3">{w.sent}</td>
-                <td className="p-3">{w.replies}</td>
-                <td className="p-3">{w.checked >= 10 ? t("dl.spamPct", { pct: Math.round((w.spam / w.checked) * 100), n: w.checked }) : t("dl.spamOf", { spam: w.spam, n: w.checked })}</td>
-              </tr>
-            ))}
-            {warmRows.length === 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-y border-slate-200 text-left text-xs text-slate-500">
               <tr>
-                <td className="p-3 text-slate-500" colSpan={5}>
-                  {t("dl.warmupNone")}
-                </td>
+                <th className="p-3">{t("cm.mailbox")}</th>
+                <th className="p-3">{t("dl.target")}</th>
+                <th className="p-3">{t("dl.sentToday")}</th>
+                <th className="p-3">{t("dl.replies7")}</th>
+                <th className="p-3">{t("dl.spam7")}</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {warmRows.map((w) => (
+                <tr key={w.id} className="border-b border-slate-100 last:border-0">
+                  <td className="p-3">{w.email}</td>
+                  <td className="p-3">
+                    {w.target}
+                    {w.frozenUntil && <span className="block text-xs text-slate-500"><LocalTimeIn text={t("dl.warmupHold", { date: TIME_MARK })} iso={w.frozenUntil.toISOString()} /></span>}
+                  </td>
+                  <td className="p-3">{w.sent}</td>
+                  <td className="p-3">{w.replies}</td>
+                  <td className="p-3">{w.checked >= 10 ? t("dl.spamPct", { pct: Math.round((w.spam / w.checked) * 100), n: w.checked }) : t("dl.spamOf", { spam: w.spam, n: w.checked })}</td>
+                </tr>
+              ))}
+              {warmRows.length === 0 && (
+                <tr>
+                  <td className="p-3 text-slate-500" colSpan={5}>
+                    {t("dl.warmupNone")}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </Card>
       <PlacementCard />
       <h2 className="mt-2 text-lg font-semibold">{t("dl.blocklists")}</h2>
@@ -246,37 +250,39 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
         </Card>
       ))}
       <Card className="p-0">
-        <table className="w-full text-sm">
-          <thead className="border-b border-slate-200 text-left text-xs text-slate-500">
-            <tr>
-              <th className="p-3">{t("dl.domain")}</th>
-              <th className="p-3">{t("dl.usedFor")}</th>
-              <th className="p-3">{t("dl.lists")}</th>
-              <th className="p-3">{t("dl.lastChecked")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[...byDomain].map(([domain, v]) => (
-              <tr key={domain} className="border-b border-slate-100 last:border-0">
-                <td className="p-3">{domain}</td>
-                <td className="p-3 text-slate-600">{v.kind === "sending" ? t("dl.kindSending") : t("dl.kindPortal")}</td>
-                <td className="flex flex-wrap gap-1 p-3">
-                  {v.rows.map((r) => (
-                    <Badge key={r.list} label={`${r.list}: ${tLabel(t, "ds", r.status)}`} style={r.status === "listed" ? "bg-red-100 text-red-800" : r.status === "clean" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-700"} />
-                  ))}
-                </td>
-                <td className="p-3 text-slate-500"><LocalTime iso={new Date(Math.max(...v.rows.map((r) => new Date(r.checked_at).getTime()))).toISOString()} /></td>
-              </tr>
-            ))}
-            {byDomain.size === 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-b border-slate-200 text-left text-xs text-slate-500">
               <tr>
-                <td className="p-3 text-slate-500" colSpan={4}>
-                  {t("dl.noResults")}
-                </td>
+                <th className="p-3">{t("dl.domain")}</th>
+                <th className="p-3">{t("dl.usedFor")}</th>
+                <th className="p-3">{t("dl.lists")}</th>
+                <th className="p-3">{t("dl.lastChecked")}</th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {[...byDomain].map(([domain, v]) => (
+                <tr key={domain} className="border-b border-slate-100 last:border-0">
+                  <td className="p-3">{domain}</td>
+                  <td className="p-3 text-slate-600">{v.kind === "sending" ? t("dl.kindSending") : t("dl.kindPortal")}</td>
+                  <td className="flex flex-wrap gap-1 p-3">
+                    {v.rows.map((r) => (
+                      <Badge key={r.list} label={`${r.list}: ${tLabel(t, "ds", r.status)}`} style={r.status === "listed" ? "bg-red-100 text-red-800" : r.status === "clean" ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-700"} />
+                    ))}
+                  </td>
+                  <td className="p-3 text-slate-500"><LocalTime iso={new Date(Math.max(...v.rows.map((r) => new Date(r.checked_at).getTime()))).toISOString()} /></td>
+                </tr>
+              ))}
+              {byDomain.size === 0 && (
+                <tr>
+                  <td className="p-3 text-slate-500" colSpan={4}>
+                    {t("dl.noResults")}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </Card>
       {canManage && (
         <Card>

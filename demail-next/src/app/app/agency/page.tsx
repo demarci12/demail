@@ -70,71 +70,73 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
           {rows.length === 0 ? (
             <p className="text-sm text-slate-600">{t("ag.noClients")}</p>
           ) : (
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-slate-500">
-                <tr>
-                  <th className="pb-2">{t("ag.workspace")}</th>
-                  <th className="pb-2">{t("nav.contacts")}</th>
-                  <th className="pb-2">{t("home.stat.active")}</th>
-                  <th className="pb-2">{t("ag.sent7")}</th>
-                  <th className="pb-2">{t("ag.unread")}</th>
-                  <th className="pb-2">{t("ag.sentMonth")}</th>
-                  <th className="pb-2">{t("ag.aiMonth")}</th>
-                  <th className="pb-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((c) => (
-                  <Fragment key={c.id}>
-                    <tr className="border-t border-slate-100 align-top">
-                      <td className="py-2">{displayName(c.name, t("ag.clientWs"))}</td>
-                      <td className="py-2">{c.contacts}</td>
-                      <td className="py-2">{c.active_campaigns}</td>
-                      <td className="py-2">{c.sent_7d}</td>
-                      <td className="py-2">{c.unread_threads}</td>
-                      <td className="py-2">{usageOf(Number(usageFor.get(c.id)?.sent_this_month ?? 0), capFor.get(c.id)?.monthly_send_cap, t)}</td>
-                      <td className="py-2">{usageOf(Number(usageFor.get(c.id)?.ai_calls_this_month ?? 0), capFor.get(c.id)?.monthly_ai_cap, t)}</td>
-                      <td className="py-2">
-                        <div className="flex flex-col items-end gap-1">
-                          <div className="flex gap-2">
-                            <form action={openClient.bind(null, c.id)}>
-                              <Button type="submit" variant="secondary">
-                                {t("ag.open")}
-                              </Button>
-                            </form>
-                            {role === "owner" && (
-                              <form action={releaseClient.bind(null, c.id)}>
-                                <Button type="submit" variant="secondary" disabled={Number(c.direct_owners) === 0}>
-                                  {t("ag.release")}
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-slate-500">
+                  <tr>
+                    <th className="pb-2">{t("ag.workspace")}</th>
+                    <th className="pb-2">{t("nav.contacts")}</th>
+                    <th className="pb-2">{t("home.stat.active")}</th>
+                    <th className="pb-2">{t("ag.sent7")}</th>
+                    <th className="pb-2">{t("ag.unread")}</th>
+                    <th className="pb-2">{t("ag.sentMonth")}</th>
+                    <th className="pb-2">{t("ag.aiMonth")}</th>
+                    <th className="pb-2" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((c) => (
+                    <Fragment key={c.id}>
+                      <tr className="border-t border-slate-100 align-top">
+                        <td className="py-2">{displayName(c.name, t("ag.clientWs"))}</td>
+                        <td className="py-2">{c.contacts}</td>
+                        <td className="py-2">{c.active_campaigns}</td>
+                        <td className="py-2">{c.sent_7d}</td>
+                        <td className="py-2">{c.unread_threads}</td>
+                        <td className="py-2">{usageOf(Number(usageFor.get(c.id)?.sent_this_month ?? 0), capFor.get(c.id)?.monthly_send_cap, t)}</td>
+                        <td className="py-2">{usageOf(Number(usageFor.get(c.id)?.ai_calls_this_month ?? 0), capFor.get(c.id)?.monthly_ai_cap, t)}</td>
+                        <td className="py-2">
+                          <div className="flex flex-col items-end gap-1">
+                            <div className="flex gap-2">
+                              <form action={openClient.bind(null, c.id)}>
+                                <Button type="submit" variant="secondary">
+                                  {t("ag.open")}
                                 </Button>
                               </form>
-                            )}
+                              {role === "owner" && (
+                                <form action={releaseClient.bind(null, c.id)}>
+                                  <Button type="submit" variant="secondary" disabled={Number(c.direct_owners) === 0}>
+                                    {t("ag.release")}
+                                  </Button>
+                                </form>
+                              )}
+                            </div>
+                            {role === "owner" && Number(c.direct_owners) === 0 && <span className="text-xs text-slate-500">{t("ag.needsOwner")}</span>}
                           </div>
-                          {role === "owner" && Number(c.direct_owners) === 0 && <span className="text-xs text-slate-500">{t("ag.needsOwner")}</span>}
-                        </div>
-                      </td>
-                    </tr>
-                    {canManage && (
-                      <tr>
-                        <td colSpan={8} className="pb-3">
-                          <form action={saveClientCaps.bind(null, c.id)} className="flex flex-wrap items-end gap-2">
-                            <Field label={t("ag.sendCap")}>
-                              <Input type="number" name="monthly_send_cap" min={1} max={10000000} placeholder={t("ag.nolimit")} defaultValue={capFor.get(c.id)?.monthly_send_cap ?? ""} />
-                            </Field>
-                            <Field label={t("ag.aiCap")}>
-                              <Input type="number" name="monthly_ai_cap" min={1} max={1000000} placeholder={t("ag.nolimit")} defaultValue={capFor.get(c.id)?.monthly_ai_cap ?? ""} />
-                            </Field>
-                            <Button type="submit" variant="secondary">
-                              {t("ag.saveCaps")}
-                            </Button>
-                          </form>
                         </td>
                       </tr>
-                    )}
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
+                      {canManage && (
+                        <tr>
+                          <td colSpan={8} className="pb-3">
+                            <form action={saveClientCaps.bind(null, c.id)} className="flex flex-wrap items-end gap-2">
+                              <Field label={t("ag.sendCap")}>
+                                <Input type="number" name="monthly_send_cap" min={1} max={10000000} placeholder={t("ag.nolimit")} defaultValue={capFor.get(c.id)?.monthly_send_cap ?? ""} />
+                              </Field>
+                              <Field label={t("ag.aiCap")}>
+                                <Input type="number" name="monthly_ai_cap" min={1} max={1000000} placeholder={t("ag.nolimit")} defaultValue={capFor.get(c.id)?.monthly_ai_cap ?? ""} />
+                              </Field>
+                              <Button type="submit" variant="secondary">
+                                {t("ag.saveCaps")}
+                              </Button>
+                            </form>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Card>
         <Card className="flex flex-col gap-3 text-sm">
@@ -206,30 +208,32 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
             <p className="text-slate-600">{t("ag.attachNote")}</p>
             <AttachInviteForm />
             {openInvites.length > 0 && (
-              <table className="w-full text-sm">
-                <thead className="text-left text-xs text-slate-500">
-                  <tr>
-                    <th className="pb-2">{t("ag.created")}</th>
-                    <th className="pb-2">{t("mb.expires")}</th>
-                    <th className="pb-2" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {openInvites.map((i) => (
-                    <tr key={i.id} className="border-t border-slate-100">
-                      <td className="py-2"><LocalTime iso={new Date(i.created_at).toISOString()} style="day" /></td>
-                      <td className="py-2"><LocalTime iso={new Date(i.expires_at).toISOString()} style="day" /></td>
-                      <td className="py-2 text-right">
-                        <form action={revokeAttachInvite.bind(null, i.id)}>
-                          <Button type="submit" variant="secondary">
-                            {t("mb.revoke")}
-                          </Button>
-                        </form>
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="text-left text-xs text-slate-500">
+                    <tr>
+                      <th className="pb-2">{t("ag.created")}</th>
+                      <th className="pb-2">{t("mb.expires")}</th>
+                      <th className="pb-2" />
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {openInvites.map((i) => (
+                      <tr key={i.id} className="border-t border-slate-100">
+                        <td className="py-2"><LocalTime iso={new Date(i.created_at).toISOString()} style="day" /></td>
+                        <td className="py-2"><LocalTime iso={new Date(i.expires_at).toISOString()} style="day" /></td>
+                        <td className="py-2 text-right">
+                          <form action={revokeAttachInvite.bind(null, i.id)}>
+                            <Button type="submit" variant="secondary">
+                              {t("mb.revoke")}
+                            </Button>
+                          </form>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </Card>
         )}

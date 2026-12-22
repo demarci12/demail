@@ -15,26 +15,28 @@ function pct(replied: number, sent: number) {
 async function Numbers({ rows }: { rows: PromotionState["rows"] }) {
   const t = await getT();
   return (
-    <table className="mt-2 w-full border-collapse text-xs">
-      <thead>
-        <tr className="border-b border-slate-200 text-left text-slate-500">
-          <th className="py-1 pr-3 font-normal">{t("cm.variantWord")}</th>
-          <th className="py-1 pr-3 text-right font-normal">{t("cm.sent")}</th>
-          <th className="py-1 pr-3 text-right font-normal">{t("cm.replied")}</th>
-          <th className="py-1 text-right font-normal">{t("pm.rate")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr key={r.label} className="border-b border-slate-100">
-            <td className="py-1 pr-3">{r.label}</td>
-            <td className="py-1 pr-3 text-right">{r.sent}</td>
-            <td className="py-1 pr-3 text-right">{r.replied}</td>
-            <td className="py-1 text-right">{pct(r.replied, r.sent)}</td>
+    <div className="overflow-x-auto">
+      <table className="mt-2 w-full border-collapse text-xs">
+        <thead>
+          <tr className="border-b border-slate-200 text-left text-slate-500">
+            <th className="py-1 pr-3 font-normal">{t("cm.variantWord")}</th>
+            <th className="py-1 pr-3 text-right font-normal">{t("cm.sent")}</th>
+            <th className="py-1 pr-3 text-right font-normal">{t("cm.replied")}</th>
+            <th className="py-1 text-right font-normal">{t("pm.rate")}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.label} className="border-b border-slate-100">
+              <td className="py-1 pr-3">{r.label}</td>
+              <td className="py-1 pr-3 text-right">{r.sent}</td>
+              <td className="py-1 pr-3 text-right">{r.replied}</td>
+              <td className="py-1 text-right">{pct(r.replied, r.sent)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

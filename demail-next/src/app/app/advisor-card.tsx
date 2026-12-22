@@ -84,16 +84,18 @@ async function FindingRow({ f }: { f: Finding }) {
           <details className="open:w-full">
             <summary className={buttonClass("primary", "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}>{text.cta}</summary>
             <div className="mt-2 flex max-w-md flex-col items-start gap-3 rounded-md border border-slate-200 bg-slate-50/60 p-3">
-              <table className="w-full text-left text-[12px]">
-                <thead className="text-slate-500">
-                  <tr><th className="pb-1 font-medium">{t("ad.setting")}</th><th className="pb-1 font-medium">{t("ad.before")}</th><th className="pb-1 font-medium">{t("ad.after")}</th></tr>
-                </thead>
-                <tbody className="text-slate-900 tabular-nums">
-                  {f.changes.map((c) => (
-                    <tr key={c.field}><td className="py-0.5 pr-3">{t(`ad.field.${c.field}`)}</td><td className="py-0.5 pr-3">{settingValue(c.before, t)}</td><td className="py-0.5 font-medium">{settingValue(c.after, t)}</td></tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-[12px]">
+                  <thead className="text-slate-500">
+                    <tr><th className="pb-1 font-medium">{t("ad.setting")}</th><th className="pb-1 font-medium">{t("ad.before")}</th><th className="pb-1 font-medium">{t("ad.after")}</th></tr>
+                  </thead>
+                  <tbody className="text-slate-900 tabular-nums">
+                    {f.changes.map((c) => (
+                      <tr key={c.field}><td className="py-0.5 pr-3">{t(`ad.field.${c.field}`)}</td><td className="py-0.5 pr-3">{settingValue(c.before, t)}</td><td className="py-0.5 font-medium">{settingValue(c.after, t)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
               <form action={applyFinding.bind(null, f.rule, f.subject, changeKey(f.changes))}><Button type="submit">{t("ad.apply")}</Button></form>
             </div>
           </details>

@@ -368,30 +368,32 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
           <p className="max-w-3xl text-[12px] text-slate-500">{t("mb.linksHint")}</p>
           <ConnectLinkForm />
           {openLinks.length > 0 && (
-            <table className="w-full max-w-3xl text-[13px]">
-              <thead className="border-b border-slate-200 text-left text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">
-                <tr>
-                  <th className="py-2 font-medium">{t("contacts.label")}</th>
-                  <th className="py-2 font-medium">{t("mb.used")}</th>
-                  <th className="py-2 font-medium">{t("mb.expires")}</th>
-                  <th className="py-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {openLinks.map((l) => (
-                  <tr key={l.id} className="border-b border-slate-100 last:border-0">
-                    <td className="py-2">{l.label || <span className="text-slate-500">{t("fm.noLabel")}</span>}</td>
-                    <td className="py-2 tabular-nums">{t("mb.usesOf", { uses: l.uses, max: l.max_uses })}</td>
-                    <td className="py-2 text-slate-500"><LocalTime iso={new Date(l.expires_at).toISOString()} style="day" /></td>
-                    <td className="py-2 text-right">
-                      <form action={revokeConnectLink.bind(null, l.id)}>
-                        <Button type="submit" variant="ghost" className="text-red-600 hover:text-red-700">{t("mb.revoke")}</Button>
-                      </form>
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full max-w-3xl text-[13px]">
+                <thead className="border-b border-slate-200 text-left text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">
+                  <tr>
+                    <th className="py-2 font-medium">{t("contacts.label")}</th>
+                    <th className="py-2 font-medium">{t("mb.used")}</th>
+                    <th className="py-2 font-medium">{t("mb.expires")}</th>
+                    <th className="py-2" />
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {openLinks.map((l) => (
+                    <tr key={l.id} className="border-b border-slate-100 last:border-0">
+                      <td className="py-2">{l.label || <span className="text-slate-500">{t("fm.noLabel")}</span>}</td>
+                      <td className="py-2 tabular-nums">{t("mb.usesOf", { uses: l.uses, max: l.max_uses })}</td>
+                      <td className="py-2 text-slate-500"><LocalTime iso={new Date(l.expires_at).toISOString()} style="day" /></td>
+                      <td className="py-2 text-right">
+                        <form action={revokeConnectLink.bind(null, l.id)}>
+                          <Button type="submit" variant="ghost" className="text-red-600 hover:text-red-700">{t("mb.revoke")}</Button>
+                        </form>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       )}

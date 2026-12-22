@@ -170,6 +170,9 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
                         <span className="min-w-0">
                           <span className="block truncate font-medium text-slate-900 group-hover:text-sky-700">{name || c.email}</span>
                           {name && <span className="block truncate text-[12px] text-slate-500">{c.email}</span>}
+                          {(status === "invalid" || status === "risky") && (
+                            <span className={`mt-0.5 inline-flex rounded-full border px-2 py-0.5 text-[11px] sm:hidden ${verifyTone[status] ?? ""}`}>{t(`contacts.verify.${status}` as MessageKey)}</span>
+                          )}
                         </span>
                       </Link>
                     </td>

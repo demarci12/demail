@@ -121,22 +121,24 @@ async function AnalyticsBody({ range, metric, campaignId, href }: { range: Analy
             <details className="text-[12px] text-slate-600">
               <summary className="cursor-pointer text-slate-500 hover:text-slate-700">{t("an.showTable")}</summary>
               <div className="mt-2 max-h-72 overflow-auto rounded-md border border-slate-200">
-                <table className="w-full text-left tabular-nums">
-                  <thead className="sticky top-0 bg-slate-50 text-[11px] text-slate-500">
-                    <tr>
-                      <th scope="col" className="px-3 py-1.5 font-medium">{t("an.date")}</th>
-                      {METRICS.map((m) => <th key={m} scope="col" className="px-3 py-1.5 text-right font-medium">{t(`an.m.${m}`)}</th>)}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[...a.daily].reverse().map((p) => (
-                      <tr key={p.date} className="border-t border-slate-100">
-                        <th scope="row" className="px-3 py-1 font-normal">{p.date}</th>
-                        {METRICS.map((m) => <td key={m} className="px-3 py-1 text-right">{p[m]}</td>)}
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left tabular-nums">
+                    <thead className="sticky top-0 bg-slate-50 text-[11px] text-slate-500">
+                      <tr>
+                        <th scope="col" className="px-3 py-1.5 font-medium">{t("an.date")}</th>
+                        {METRICS.map((m) => <th key={m} scope="col" className="px-3 py-1.5 text-right font-medium">{t(`an.m.${m}`)}</th>)}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {[...a.daily].reverse().map((p) => (
+                        <tr key={p.date} className="border-t border-slate-100">
+                          <th scope="row" className="px-3 py-1 font-normal">{p.date}</th>
+                          {METRICS.map((m) => <td key={m} className="px-3 py-1 text-right">{p[m]}</td>)}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </details>
           </Card>

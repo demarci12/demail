@@ -69,30 +69,32 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         {rows.length === 0 ? (
           <p className="text-sm text-slate-500">{t("au.empty")}</p>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-slate-500">
-              <tr>
-                <th className="pb-2">{t("au.when")}</th>
-                <th className="pb-2">{t("au.actor")}</th>
-                <th className="pb-2">{t("au.filter")}</th>
-                <th className="pb-2">{t("au.target")}</th>
-                <th className="pb-2">{t("au.network")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="border-t border-slate-100 align-top">
-                  <td className="py-2 whitespace-nowrap"><LocalTime iso={new Date(r.created_at).toISOString()} /></td>
-                  <td className="py-2 font-mono text-xs">{r.actor ?? t("au.system")}</td>
-                  <td className="py-2">{tLabel(t, "aa", r.action)}</td>
-                  <td className="py-2 text-xs text-slate-600">
-                    {[r.target_type, r.target_id, ...Object.entries((r.metadata ?? {}) as Record<string, unknown>).map(([k, v]) => `${k}: ${String(v)}`)].filter(Boolean).join(", ")}
-                  </td>
-                  <td className="py-2 font-mono text-xs">{r.ip_prefix ?? ""}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-slate-500">
+                <tr>
+                  <th className="pb-2">{t("au.when")}</th>
+                  <th className="pb-2">{t("au.actor")}</th>
+                  <th className="pb-2">{t("au.filter")}</th>
+                  <th className="pb-2">{t("au.target")}</th>
+                  <th className="pb-2">{t("au.network")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} className="border-t border-slate-100 align-top">
+                    <td className="py-2 whitespace-nowrap"><LocalTime iso={new Date(r.created_at).toISOString()} /></td>
+                    <td className="py-2 font-mono text-xs">{r.actor ?? t("au.system")}</td>
+                    <td className="py-2">{tLabel(t, "aa", r.action)}</td>
+                    <td className="py-2 text-xs text-slate-600">
+                      {[r.target_type, r.target_id, ...Object.entries((r.metadata ?? {}) as Record<string, unknown>).map(([k, v]) => `${k}: ${String(v)}`)].filter(Boolean).join(", ")}
+                    </td>
+                    <td className="py-2 font-mono text-xs">{r.ip_prefix ?? ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
         {next && (
           <a href={href(next)} className="mt-3 inline-block text-sm text-sky-700 hover:underline">

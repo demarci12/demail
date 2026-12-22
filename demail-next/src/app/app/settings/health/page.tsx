@@ -58,30 +58,32 @@ export default async function SetupHealthPage() {
         {error ? (
           <p className="p-3 text-sm text-slate-600">{t("hl.noTable")}</p>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-slate-500">
-              <tr>
-                <th className="px-3 py-2">{t("hl.job")}</th>
-                <th className="px-3 py-2">{t("ub.status")}</th>
-                <th className="px-3 py-2">{t("hl.lastRun")}</th>
-                <th className="px-3 py-2">{t("hl.duration")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {HEARTBEAT_JOBS.map((j) => {
-                const row = byJob.get(j.job);
-                const state = STATE_TEXT[jobState(row, j.everySeconds)];
-                return (
-                  <tr key={j.job} className="border-t border-slate-100">
-                    <td className="px-3 py-2">{j.label}</td>
-                    <td className={`px-3 py-2 ${state.tone}`}>{t(state.key)}</td>
-                    <td className="px-3 py-2 text-slate-600">{row ? ago(row.last_run_at, t) : "-"}</td>
-                    <td className="px-3 py-2 text-slate-600">{row?.last_ms != null ? `${(row.last_ms / 1000).toFixed(1)} s` : "-"}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs text-slate-500">
+                <tr>
+                  <th className="px-3 py-2">{t("hl.job")}</th>
+                  <th className="px-3 py-2">{t("ub.status")}</th>
+                  <th className="px-3 py-2">{t("hl.lastRun")}</th>
+                  <th className="px-3 py-2">{t("hl.duration")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {HEARTBEAT_JOBS.map((j) => {
+                  const row = byJob.get(j.job);
+                  const state = STATE_TEXT[jobState(row, j.everySeconds)];
+                  return (
+                    <tr key={j.job} className="border-t border-slate-100">
+                      <td className="px-3 py-2">{j.label}</td>
+                      <td className={`px-3 py-2 ${state.tone}`}>{t(state.key)}</td>
+                      <td className="px-3 py-2 text-slate-600">{row ? ago(row.last_run_at, t) : "-"}</td>
+                      <td className="px-3 py-2 text-slate-600">{row?.last_ms != null ? `${(row.last_ms / 1000).toFixed(1)} s` : "-"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
         <p className="border-t border-slate-100 p-3 text-xs text-slate-500">
           {t("hl.never.hint")}

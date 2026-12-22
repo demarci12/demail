@@ -39,66 +39,70 @@ export default async function SuppressionPage({ searchParams }: { searchParams: 
         </form>
       )}
       <Card className="p-0">
-        <table className="w-full text-sm">
-          <thead className="border-b border-slate-200 text-left text-xs text-slate-500">
-            <tr>
-              <th className="p-3">{t("contacts.col.email")}</th>
-              <th className="p-3">{t("sp.source")}</th>
-              <th className="p-3">{t("sp.reason")}</th>
-              <th className="p-3" />
-            </tr>
-          </thead>
-          <tbody>
-            {(rows ?? []).map((r) => (
-              <tr key={r.id} className="border-b border-slate-100 last:border-0">
-                <td className="p-3">{r.email}</td>
-                <td className="p-3">{tLabel(t, "sp.src", r.source)}</td>
-                <td className="p-3 text-slate-500">{r.reason}</td>
-                <td className="p-3 text-right">
-                  {canManage && (
-                    <ConfirmRemove action={removeSuppression.bind(null, r.id)} variant="secondary" className="flex flex-col items-end" label={t("fm.remove")}
-                      warning={t(`sp.sure.${r.source === "unsubscribe" || r.source === "complaint" ? "asked" : r.source === "bounce" ? "bounce" : "other"}`)} confirm={t("sp.sureYes")} />
-                  )}
-                </td>
-              </tr>
-            ))}
-            {(rows ?? []).length === 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-b border-slate-200 text-left text-xs text-slate-500">
               <tr>
-                <td colSpan={4}>
-                  <EmptyState title={t(q ? "sp.notFound" : "sp.none")}>{t(q ? "sp.notFoundText" : "sp.noneText")}</EmptyState>
-                </td>
+                <th className="p-3">{t("contacts.col.email")}</th>
+                <th className="p-3">{t("sp.source")}</th>
+                <th className="p-3">{t("sp.reason")}</th>
+                <th className="p-3" />
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {(rows ?? []).map((r) => (
+                <tr key={r.id} className="border-b border-slate-100 last:border-0">
+                  <td className="p-3">{r.email}</td>
+                  <td className="p-3">{tLabel(t, "sp.src", r.source)}</td>
+                  <td className="p-3 text-slate-500">{r.reason}</td>
+                  <td className="p-3 text-right">
+                    {canManage && (
+                      <ConfirmRemove action={removeSuppression.bind(null, r.id)} variant="secondary" className="flex flex-col items-end" label={t("fm.remove")}
+                        warning={t(`sp.sure.${r.source === "unsubscribe" || r.source === "complaint" ? "asked" : r.source === "bounce" ? "bounce" : "other"}`)} confirm={t("sp.sureYes")} />
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {(rows ?? []).length === 0 && (
+                <tr>
+                  <td colSpan={4}>
+                    <EmptyState title={t(q ? "sp.notFound" : "sp.none")}>{t(q ? "sp.notFoundText" : "sp.noneText")}</EmptyState>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </Card>
       {(domains ?? []).length > 0 && (
         <Card className="flex flex-col gap-3">
           <SectionLabel>{t("sp.domains")}</SectionLabel>
           <p className="text-[13px] text-slate-600">{t("sp.domainsText")}</p>
-          <table className="w-full text-sm">
-            <thead className="border-b border-slate-200 text-left text-xs text-slate-500">
-              <tr>
-                <th className="py-2 pr-3">{t("sp.domain")}</th>
-                <th className="py-2 pr-3">{t("sp.reason")}</th>
-                <th className="py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {(domains ?? []).map((d) => (
-                <tr key={d.id} className="border-b border-slate-100 last:border-0">
-                  <td className="py-2 pr-3 [overflow-wrap:anywhere]">{d.domain}</td>
-                  <td className="py-2 pr-3 text-slate-500">{d.reason}</td>
-                  <td className="py-2 text-right">
-                    {canManage && (
-                      <ConfirmRemove action={removeBlockedDomain.bind(null, d.id)} variant="secondary" className="flex flex-col items-end" label={t("fm.remove")}
-                        warning={t("sp.sure.domain", { domain: d.domain })} confirm={t("sp.domainYes")} />
-                    )}
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="border-b border-slate-200 text-left text-xs text-slate-500">
+                <tr>
+                  <th className="py-2 pr-3">{t("sp.domain")}</th>
+                  <th className="py-2 pr-3">{t("sp.reason")}</th>
+                  <th className="py-2" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {(domains ?? []).map((d) => (
+                  <tr key={d.id} className="border-b border-slate-100 last:border-0">
+                    <td className="py-2 pr-3 [overflow-wrap:anywhere]">{d.domain}</td>
+                    <td className="py-2 pr-3 text-slate-500">{d.reason}</td>
+                    <td className="py-2 text-right">
+                      {canManage && (
+                        <ConfirmRemove action={removeBlockedDomain.bind(null, d.id)} variant="secondary" className="flex flex-col items-end" label={t("fm.remove")}
+                          warning={t("sp.sure.domain", { domain: d.domain })} confirm={t("sp.domainYes")} />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Card>
       )}
     </PageFrame>

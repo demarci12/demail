@@ -223,7 +223,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                           <th scope="col" className="w-10 py-2 pl-4 sm:pl-6 lg:pl-8">{canWrite && <SelectAll />}</th>
                           <th scope="col" className="px-3 py-2 font-medium">{t("lf.name")}</th>
                           <th scope="col" className="px-3 py-2 font-medium">{t("lf.score")}</th>
-                          <th scope="col" className="px-3 py-2 font-medium">{t("lf.reach")}</th>
+                          <th scope="col" className="hidden px-3 py-2 font-medium sm:table-cell">{t("lf.reach")}</th>
                           <th scope="col" className="hidden px-3 py-2 font-medium md:table-cell">{t("lf.email")}</th>
                           <th scope="col" className="hidden px-3 py-2 font-medium xl:table-cell">{t("lf.phone")}</th>
                           <th scope="col" className="hidden py-2 pr-4 pl-3 font-medium sm:pr-6 lg:table-cell lg:pr-8">{t("lf.website")}</th>
@@ -261,7 +261,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                                   {l.score}
                                 </span>
                               </td>
-                              <td className="px-3 py-2 whitespace-nowrap">
+                              <td className="hidden px-3 py-2 whitespace-nowrap sm:table-cell">
                                 <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] ${reachTone[reach]}`}>{t(`lf.reach.${reach}`)}</span>
                               </td>
                               <td className="hidden max-w-60 px-3 py-2 md:table-cell">

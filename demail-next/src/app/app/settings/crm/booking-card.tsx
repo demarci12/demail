@@ -1,3 +1,5 @@
+import { LocalTime, LocalTimeIn } from "@/components/ui/local-time";
+import { TIME_MARK } from "@/lib/time-mark";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,7 +12,6 @@ import { bookingWebhookUrl } from "@/lib/booking";
 import { connectCal, connectCalendly, disconnectBooking, rotateBooking } from "./booking-actions";
 import { CopyField } from "@/components/ui/copy-field";
 
-const when = (at: string) => `${new Date(at).toISOString().replace("T", " ").slice(0, 16)} UTC`;
 
 export async function BookingCard({ orgId, canManage }: { orgId: string; canManage: boolean }) {
   const t = await getT();
@@ -27,7 +28,7 @@ export async function BookingCard({ orgId, canManage }: { orgId: string; canMana
         <div className="flex flex-wrap items-baseline gap-x-3">
           <h3 className="text-[13px] font-semibold text-slate-900">{name}</h3>
           <span className={row ? "text-emerald-700" : "text-slate-500"}>{row ? t("crm.connected") : t("crm.notConnected")}</span>
-          {row && <span className="text-slate-500">{row.last_event_at ? t("bk.lastEvent", { when: when(row.last_event_at) }) : t("bk.noEvents")}</span>}
+          {row && <span className="text-slate-500">{row.last_event_at ? <LocalTimeIn text={t("bk.lastEvent", { when: TIME_MARK })} iso={row.last_event_at} /> : t("bk.noEvents")}</span>}
         </div>
         {canManage && (
           <>

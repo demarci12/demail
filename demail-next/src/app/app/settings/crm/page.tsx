@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/ui/local-time";
 import { getOrgContext } from "@/lib/org";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Alert, Card } from "@/components/ui/card";
@@ -8,7 +9,7 @@ import { connectHubSpot, disconnectCrm, dismissSkippedReplies, retrySkippedRepli
 import { getT } from "@/lib/i18n/server";
 import { BookingCard } from "./booking-card";
 import type { Translate } from "@/lib/i18n";
-const when = (at: string | null, t: Translate) => (at ? `${new Date(at).toISOString().replace("T", " ").slice(0, 16)} UTC` : t("crm.never"));
+const when = (at: string | null, t: Translate) => (at ? <LocalTime iso={at} /> : t("crm.never"));
 export default async function CrmSettingsPage({ searchParams }: { searchParams: Promise<{ error?: string; msg?: string }> }) {
   const { error, msg } = await searchParams;
   const t = await getT();

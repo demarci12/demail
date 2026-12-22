@@ -1,3 +1,5 @@
+import { LocalTime, LocalTimeIn } from "@/components/ui/local-time";
+import { TIME_MARK } from "@/lib/time-mark";
 import Link from "next/link";
 import { getOrgContext } from "@/lib/org";
 import { Alert, Card } from "@/components/ui/card";
@@ -7,7 +9,6 @@ import { appHost } from "@/lib/portal";
 import { getT } from "@/lib/i18n/server";
 import { addPortalDomain, checkPortalDomain, removeBranding, removePortalDomain, saveBranding } from "./actions";
 const HEX_RE = /^#[0-9a-f]{6}$/;
-const utc = (at: string) => `${new Date(at).toISOString().replace("T", " ").slice(0, 16)} UTC`;
 function Code({ children }: { children: string }) {
   return <code className="block select-all break-all rounded-md bg-slate-100 p-2 text-xs">{children}</code>;
 }
@@ -128,7 +129,7 @@ export default async function BrandingPage({ searchParams }: { searchParams: Pro
               ) : (
                 <span className="rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-700">{t("br.waiting")}</span>
               )}
-              <span className="ml-2 text-xs text-slate-500">{portal.last_checked_at ? t("br.lastChecked", { at: utc(portal.last_checked_at) }) : t("dl.notChecked")}</span>
+              <span className="ml-2 text-xs text-slate-500">{portal.last_checked_at ? <LocalTimeIn text={t("br.lastChecked", { at: TIME_MARK })} iso={portal.last_checked_at} /> : t("dl.notChecked")}</span>
             </p>
             <ol className="flex list-decimal flex-col gap-2 pl-5 text-slate-700">
               <li className="flex flex-col gap-1">

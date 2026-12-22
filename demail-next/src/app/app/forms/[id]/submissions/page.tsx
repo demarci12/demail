@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/ui/local-time";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
@@ -6,7 +7,6 @@ import { parseFields } from "@/lib/input";
 import { PageStrip } from "@/components/ui/card";
 import { getT } from "@/lib/i18n/server";
 import type { Translate } from "@/lib/i18n";
-const when = (at: string) => `${new Date(at).toISOString().replace("T", " ").slice(0, 16)} UTC`;
 // Answers are untrusted visitor text, so they render as plain React text, cut to 300 characters.
 function answerText(value: unknown, t: Translate) {
   const text = typeof value === "boolean" ? (value ? t("fm.yes") : t("fm.no")) : typeof value === "string" ? value : JSON.stringify(value);
@@ -48,7 +48,7 @@ export default async function FormSubmissionsPage({ params }: { params: Promise<
             return (
               <li key={r.id} className="flex flex-col gap-1 border-b border-slate-100 px-4 py-3 text-[13px] hover:bg-slate-50/60 sm:px-6 lg:px-8">
                 <div className="flex flex-wrap items-baseline gap-x-3">
-                  <span className="font-mono text-[11px] text-slate-500">{when(r.created_at)}</span>
+                  <span className="font-mono text-[11px] text-slate-500"><LocalTime iso={r.created_at} /></span>
                   <Link href={`/app/contacts/${r.contact_id}`} className="font-medium text-slate-900 hover:text-sky-700">
                     {emailById.get(r.contact_id) ?? t("fm.contact")}
                   </Link>

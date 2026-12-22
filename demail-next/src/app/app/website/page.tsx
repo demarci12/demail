@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/ui/local-time";
 import Link from "next/link";
 import { getOrgContext } from "@/lib/org";
 import { publicEnv } from "@/lib/env";
@@ -10,9 +11,6 @@ import { createTracker, deleteTracker, saveTracker } from "./actions";
 import { getT } from "@/lib/i18n/server";
 const textarea = "w-full rounded-md border border-slate-200 bg-white p-3 text-[13px] shadow-xs focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100";
 const STUB = "<script>window.demail=window.demail||function(){(window.demail.q=window.demail.q||[]).push(arguments)};</script>";
-function utc(at: string) {
-  return `${new Date(at).toISOString().replace("T", " ").slice(0, 16)} UTC`;
-}
 export default async function WebsitePage({ searchParams }: { searchParams: Promise<{ error?: string; msg?: string }> }) {
   const { error, msg } = await searchParams;
   const t = await getT();
@@ -181,7 +179,7 @@ export default async function WebsitePage({ searchParams }: { searchParams: Prom
                   ) : (
                     <span>{t("ws.anon")}</span>
                   )}
-                  <time dateTime={v.created_at} className="hidden font-mono text-[11px] sm:inline">{utc(v.created_at)}</time>
+                  <span className="hidden font-mono text-[11px] sm:inline"><LocalTime iso={v.created_at} /></span>
                 </span>
               </li>
             );

@@ -5,11 +5,10 @@ import { KeepForm } from "@/components/ui/keep-form";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { useT } from "@/lib/i18n/client";
-import { PRESETS } from "@/lib/mail/smtp/presets";
+import { APP_PASSWORDS, PRESETS } from "@/lib/mail/smtp/presets";
 import { addInbox, type InboxFormState } from "./actions";
 
 const PROVIDERS = PRESETS.flatMap((p) => (p.imap ? [{ id: p.id, label: p.label, imap: p.imap, spamFolder: p.spamFolder }] : []));
-const APP_PASSWORDS = new Set(["gmail", "yahoo", "icloud", "zoho", "fastmail"]);
 
 export function InboxForm({ id, email }: { id: string; email: string }) {
   const t = useT();

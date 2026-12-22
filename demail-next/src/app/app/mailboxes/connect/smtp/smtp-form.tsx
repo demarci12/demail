@@ -5,7 +5,7 @@ import { KeepForm } from "@/components/ui/keep-form";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { useT } from "@/lib/i18n/client";
-import { PRESETS, presetById } from "@/lib/mail/smtp/presets";
+import { APP_PASSWORDS, PRESETS, presetById } from "@/lib/mail/smtp/presets";
 import { submitSmtp, type SmtpFormState } from "./actions";
 export function SmtpForm() {
   const t = useT();
@@ -32,6 +32,12 @@ export function SmtpForm() {
           </Select>
         </Field>
       </div>
+      {APP_PASSWORDS.has(p.id) && (
+        <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[12.5px] text-slate-700">
+          {t(p.id === "gmail" ? "mb.googleAppPassword" : "ib.appPassword")}
+          {p.id === "gmail" && <> <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer" className="font-medium underline">{t("mb.googleAppLink")}</a></>}
+        </p>
+      )}
       <fieldset key={`smtp-${preset}`} className="grid gap-3 rounded-md border border-slate-200 p-3 sm:grid-cols-4">
         <legend className="px-1 text-sm font-medium">{t("mb.smtpSending")}</legend>
         <Field label={t("mb.smtpHost")}>

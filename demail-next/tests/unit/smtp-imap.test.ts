@@ -23,7 +23,7 @@ describe("presets", () => {
     }
     expect(presetById("icloud")?.smtp).toEqual({ host: "smtp.mail.me.com", port: 587, security: "starttls" });
     expect(presetById("generic")?.smtp.host).toBe("");
-    expect(PRESETS.map((p) => p.id)).toEqual(["resend", "gmail", "zoho", "yahoo", "fastmail", "icloud", "generic"]);
+    expect(PRESETS.map((p) => p.id)).toEqual(["resend", "gmail", "zoho", "zoho-own-eu", "zoho-own", "yahoo", "fastmail", "icloud", "generic"]);
   });
 });
 

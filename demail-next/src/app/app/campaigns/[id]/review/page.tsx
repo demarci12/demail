@@ -234,7 +234,7 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
             </form>
           )}
           {canWrite && campaign.status !== "active" && blanksFound.length > 0 && <p className="text-[12px] text-amber-800">{t("rv.blanksBlock", { found: blanksFound.slice(0, 5).join(", ") })}</p>}
-          {canWrite && campaign.status !== "active" && !activeCount && emailSteps.length > 0 && <p className="text-[12px] text-slate-600">{t("rv.launchEmpty")}</p>}
+          {canWrite && campaign.status !== "active" && !activeCount && emailSteps.length > 0 && blanksFound.length === 0 && senders?.some((sender) => sender.status === "active") && <p className="text-[12px] text-slate-600">{t("rv.launchEmpty")}</p>}
           <Link href={`/app/campaigns/${id}`} className="inline-block text-sm text-sky-700">
             {t("rv.backCampaign")}
           </Link>

@@ -6,6 +6,7 @@ import { getOrgContext } from "@/lib/org";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { ERROR_KEY, STATUS_KEY, STATUS_TONE, isOpen } from "@/lib/meetings";
 import { Alert, Card, PageFrame, SectionLabel } from "@/components/ui/card";
+import { ConfirmRemove } from "@/components/ui/confirm-remove";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LocalTime } from "@/components/ui/local-time";
@@ -100,8 +101,7 @@ export default async function MeetingPage({ params, searchParams }: { params: Pr
           {canWrite && (
             <Card className="flex flex-col gap-3">
               <h2 className="text-[10px] font-medium tracking-[0.14em] text-red-600 uppercase">{t("mt.deleteTitle")}</h2>
-              <p className="text-[12px] text-slate-600">{t("mt.deleteHint")}</p>
-              <form action={deleteMeeting.bind(null, id)}><Button type="submit" variant="danger">{t("mt.delete")}</Button></form>
+              <ConfirmRemove action={deleteMeeting.bind(null, id)} label={t("mt.delete")} warning={t("mt.deleteHint")} confirm={t("mt.deleteYes")} />
             </Card>
           )}
         </div>

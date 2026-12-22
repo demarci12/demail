@@ -7,6 +7,7 @@ import { getOrgContext } from "@/lib/org";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { money } from "@/lib/crm";
 import { Alert, Card, PageFrame, SectionLabel } from "@/components/ui/card";
+import { ConfirmRemove } from "@/components/ui/confirm-remove";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { DealForm } from "../deal-form";
@@ -151,8 +152,7 @@ export default async function DealPage({ params, searchParams }: { params: Promi
           {canWrite && (
             <Card className="flex flex-col gap-3">
               <h2 className="text-[10px] font-medium tracking-[0.14em] text-red-600 uppercase">{t("dc.deleteTitle")}</h2>
-              <p className="text-[12px] text-slate-600">{t("dc.deleteHint")}</p>
-              <form action={deleteDeal.bind(null, id)}><Button type="submit" variant="danger">{t("dc.delete")}</Button></form>
+              <ConfirmRemove action={deleteDeal.bind(null, id)} label={t("dc.delete")} warning={t("dc.deleteHint")} confirm={t("dc.deleteYes")} />
             </Card>
           )}
         </aside>

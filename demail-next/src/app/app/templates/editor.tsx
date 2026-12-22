@@ -2,6 +2,7 @@ import { getT } from "@/lib/i18n/server";
 import { SAMPLE_CONTACT, renderEmailPreview } from "@/lib/merge";
 import { Alert, Card, PageFrame, SectionLabel } from "@/components/ui/card";
 import { KeepForm } from "@/components/ui/keep-form";
+import { ConfirmRemove } from "@/components/ui/confirm-remove";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { MergeInsert } from "../campaigns/merge-insert";
@@ -70,10 +71,7 @@ export async function TemplateEditor({ draft, categories, canWrite, msg, error }
           {draft.id && canWrite && (
             <Card className="flex flex-col gap-3">
               <h2 className="text-[10px] font-medium tracking-[0.14em] text-red-600 uppercase">{t("tp.deleteTitle")}</h2>
-              <p className="text-[12px] text-slate-600">{t("tp.deleteHint")}</p>
-              <form action={deleteTemplate.bind(null, draft.id)}>
-                <Button type="submit" variant="danger">{t("tp.delete")}</Button>
-              </form>
+              <ConfirmRemove action={deleteTemplate.bind(null, draft.id)} label={t("tp.delete")} warning={t("tp.deleteHint")} confirm={t("tp.deleteYes")} />
             </Card>
           )}
         </aside>

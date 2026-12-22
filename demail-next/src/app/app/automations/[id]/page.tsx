@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getOrgContext } from "@/lib/org";
 import { GitBranch, Play, Plus, Power, Trash2, Zap } from "lucide-react";
 import { Alert, PageStrip, SectionLabel } from "@/components/ui/card";
+import { ConfirmRemove } from "@/components/ui/confirm-remove";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { INTENT_VALUES, parseGraph, type Graph, type Node } from "@/lib/automations/graph";
@@ -128,12 +129,8 @@ export default async function AutomationPage({ params, searchParams }: { params:
                 {a.enabled ? tr("whk.turnOff") : tr("whk.turnOn")}
               </Button>
             </form>
-            <form action={deleteAutomation.bind(null, id)}>
-              <Button type="submit" variant="ghost" className="text-red-600 hover:bg-red-50 hover:text-red-700">
-                <Trash2 aria-hidden="true" className="size-3.5" />
-                {tr("aup.delete")}
-              </Button>
-            </form>
+            <ConfirmRemove floating variant="ghost" action={deleteAutomation.bind(null, id)} label={<><Trash2 aria-hidden="true" className="size-3.5" />{tr("aup.delete")}</>}
+              warning={tr("aup.deleteSure")} confirm={tr("aup.deleteYes")} />
           </>
         ) : undefined}
       >

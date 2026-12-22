@@ -2,7 +2,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getOrgContext } from "@/lib/org";
 import { Card } from "@/components/ui/card";
 import { ConfirmRemove } from "@/components/ui/confirm-remove";
-import { Button } from "@/components/ui/button";
 import { SCOPES } from "@/lib/api/keys";
 import { CreateKeyForm } from "./create-form";
 import { revokeApiKey } from "./actions";

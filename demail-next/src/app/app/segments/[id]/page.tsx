@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
 import { Send, Sparkles, Trash2, Users } from "lucide-react";
 import { Alert, PageStrip, SectionLabel } from "@/components/ui/card";
+import { ConfirmRemove } from "@/components/ui/confirm-remove";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { describeRules, readRules } from "@/lib/segments/rules";
@@ -42,12 +43,8 @@ export default async function SegmentPage({ params, searchParams }: { params: Pr
               {t("sg.view")}
             </Link>
             {canManage && (
-              <form action={deleteSegment.bind(null, seg.id)}>
-                <Button type="submit" variant="ghost" className="text-red-600 hover:bg-red-50 hover:text-red-700">
-                  <Trash2 aria-hidden="true" className="size-3.5" />
-                  {t("sg.delete")}
-                </Button>
-              </form>
+              <ConfirmRemove floating variant="ghost" action={deleteSegment.bind(null, seg.id)} label={<><Trash2 aria-hidden="true" className="size-3.5" />{t("sg.delete")}</>}
+                warning={t("sg.deleteSure")} confirm={t("sg.deleteYes")} />
             )}
           </>
         }

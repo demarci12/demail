@@ -18,9 +18,11 @@ test("the map server gets the plain product name, not the agent with a web addre
 
 test("a failed free source is replaced only by the other free source", () => {
   vi.stubEnv("GEOAPIFY_API_KEY", "test");
-  const ids = (id: "overpass" | "geoapify" | "google", category: string) => freeStandIn(id, category).map((p) => p.id);
+  const ids = (id: "overpass" | "geoapify" | "google" | "overture", category: string) => freeStandIn(id, category).map((p) => p.id);
   expect(ids("geoapify", "craft")).toEqual(["overpass"]);
   expect(ids("overpass", "dentists")).toEqual(["geoapify"]);
+  expect(ids("overture", "dentists")).toEqual(["geoapify", "overpass"]);
+  expect(ids("overture", "plumbers")).toEqual(["overpass"]);
   expect(ids("overpass", "plumbers")).toEqual([]);
   expect(ids("google", "dentists")).toEqual([]);
   vi.stubEnv("GEOAPIFY_API_KEY", "");

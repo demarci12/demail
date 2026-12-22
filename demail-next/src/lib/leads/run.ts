@@ -10,6 +10,8 @@ import type { MessageKey } from "@/lib/i18n";
 import { MAX_RADIUS_M, categoryFilters, googleProvider, isWithinSearchRadius, parseSearchCoordinates, type Fetcher, type Place, type PlaceProvider, type PlaceQuery } from "./places";
 import { overpassProvider } from "./overpass";
 import { geoapifyCategories, geoapifyGeocode, geoapifyProvider } from "./geoapify";
+import { overtureProvider, overtureReady } from "./overture";
+import { overtureCategories } from "./overture-categories";
 import { readSite, type SiteResult } from "./site";
 import { isForeignEmail, rankEmails } from "./pick";
 import { commonEnding, findOwnSite } from "./guess";
@@ -143,11 +145,17 @@ export async function refundSearch(admin: Db, org: string): Promise<boolean> {
   return false;
 }
 
-// The other free source, when it is set up and knows this kind of business.
+// Whether the Leads page can offer the imported Overture data.
+export const hasOverture = () => overtureReady(db());
+
+// The other free sources, when they are set up and know this kind of business.
 export function freeStandIn(id: PlaceProvider["id"], category: string): PlaceProvider[] {
-  if (id === "geoapify") return categoryFilters(category) ? [overpassProvider] : [];
+  if (id === "google") return [];
   const key = process.env.GEOAPIFY_API_KEY?.trim();
-  return id === "overpass" && key && geoapifyCategories(category) ? [geoapifyProvider(key)] : [];
+  return [
+    ...(id !== "geoapify" && key && geoapifyCategories(category) ? [geoapifyProvider(key)] : []),
+    ...(id !== "overpass" && categoryFilters(category) ? [overpassProvider] : []),
+  ];
 }
 
 // One member-clicked search: takes a call from today's cap, asks the provider (or today's cache) and stores the places as leads.
@@ -161,6 +169,11 @@ export async function runSearch(org: string, userId: string, input: SearchInput)
     if (!geoapifyKey) return { ok: false, message: "lf.errGeoapify" };
     if (!geoapifyCategories(input.category)) return { ok: false, message: "lf.errGeoapifyCategory" };
     provider = geoapifyProvider(geoapifyKey);
+  }
+  if (input.provider === "overture") {
+    if (!overtureCategories(input.category)) return { ok: false, message: "lf.errOvertureCategory" };
+    if (!(await overtureReady(admin))) return { ok: false, message: "lf.errOverture" };
+    provider = overtureProvider(admin);
   }
   if (input.provider === "google") {
     const key = await readGooglePlacesKey(admin, org);
@@ -201,7 +214,7 @@ export async function runSearch(org: string, userId: string, input: SearchInput)
     }
   }
   if (!places) {
-    const sourceName = { google: "Google Places", geoapify: "Geoapify", overpass: "OpenStreetMap" };
+    const sourceName = { google: "Google Places", geoapify: "Geoapify", overpass: "OpenStreetMap", overture: "Overture Maps" };
     // Google may bill a failed request, so its searches stay counted.
     const refunded = provider.id !== "google" && await refundSearch(admin, org);
     return { ok: false, message: refunded ? "lf.errSourceFree" : "lf.errSource", vars: { source: sources.map((s) => sourceName[s.id]).join(" + ") } };

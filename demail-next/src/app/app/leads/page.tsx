@@ -12,6 +12,7 @@ import { Field, Input, Select } from "@/components/ui/input";
 import { reachability, type Reach } from "@/lib/leads/score";
 import { isForeignEmail } from "@/lib/leads/pick";
 import { leadProviders } from "@/lib/leads/providers";
+import { hasOverture } from "@/lib/leads/run";
 import { LeadMap } from "./lead-map";
 import { SearchFilters } from "./search-filters";
 import { FindEmails } from "./find-emails";
@@ -60,6 +61,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const providers = leadProviders(cfg.google_enabled);
   const withEmail = all.filter((l) => l.email && l.email_status !== "invalid").length;
   const geoapifyEnabled = providers.geoapify.configured;
+  const overtureEnabled = await hasOverture();
 
   const rail = "flex flex-col gap-3 border-b border-slate-200 px-4 py-4 sm:px-6 lg:px-5";
   const reachTone: Record<Reach, string> = { verified_email: "border-emerald-200 bg-emerald-50 text-emerald-700", email: "border-sky-200 bg-sky-50 text-sky-700", phone: "border-amber-200 bg-amber-50 text-amber-700", none: "border-slate-200 bg-white text-slate-500" };
@@ -100,7 +102,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
               <Input name="radius_km" type="number" step="0.1" min="0.1" max="25" defaultValue={current ? current.radius_m / 1000 : 2} required />
             </Field>
             <SearchFilters key={current?.id ?? "new"} initialCategory={current?.category ?? "shops"}
-              initialProvider={current?.provider} geoapifyEnabled={geoapifyEnabled} googleEnabled={providers.google.enabled} />
+              initialProvider={current?.provider} geoapifyEnabled={geoapifyEnabled} googleEnabled={providers.google.enabled} overtureEnabled={overtureEnabled} />
             <Button type="submit" disabled={!canWrite}>
               <Search aria-hidden="true" className="size-3.5" />
               {t("lf.search")}
@@ -118,6 +120,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
             <p className="text-[11px] text-slate-500">
               {t("lf.sourceNote")}
             </p>
+            {overtureEnabled && <p className="text-[11px] text-slate-500">© <a href="https://docs.overturemaps.org/attribution/" className="underline">Overture Maps Foundation</a></p>}
             {geoapifyEnabled && <p className="text-[11px] text-slate-500">© <a href="https://www.geoapify.com/" className="underline">Geoapify</a>, OpenStreetMap contributors</p>}
           </form>
           <div className={rail}>

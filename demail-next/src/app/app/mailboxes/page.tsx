@@ -398,6 +398,15 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
           )}
         </section>
       )}
+      <section className={`py-5 ${strip}`}>
+        <details className="max-w-2xl text-[13px] text-slate-600">
+          <summary className="cursor-pointer font-medium text-slate-900">{t("mb.ownDomain")}</summary>
+          <ol className="mt-3 list-decimal space-y-2 pl-5">
+            {(["mb.own1", "mb.own2", "mb.own3", "mb.own4"] as const).map((key) => <li key={key}>{t(key)}</li>)}
+          </ol>
+          <p className="mt-3">{t("mb.ownCold")}</p>
+        </details>
+      </section>
       {canManage && (
         <section className={`flex flex-col gap-3 py-5 ${strip}`}>
           <SectionLabel>{t("mb.addResend")}</SectionLabel>

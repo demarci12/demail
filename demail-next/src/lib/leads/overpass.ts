@@ -1,6 +1,8 @@
 import { MAX_RADIUS_M, MAX_RESULTS, categoryFilters, cleanHttpUrl, type Place, type PlaceProvider, type PlaceQuery } from "./places";
 
 export const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
+// overpass-api.de refuses the default "node" agent and an empty one with 406; a plain product name is accepted.
+const OVERPASS_USER_AGENT = "Demail-LeadFinder/1.0";
 const OVERPASS_URLS = [OVERPASS_URL, "https://overpass.private.coffee/api/interpreter", "https://maps.vk.com/osm/tools/overpass/api/interpreter"];
 // The public servers are often busy: the next one is asked after a failure, or after this long without an answer.
 const NEXT_SERVER_MS = 8000;
@@ -57,7 +59,7 @@ export const overpassProvider: PlaceProvider = {
     const data = new URLSearchParams({ data: buildOverpassQuery(q) });
     const stop = new AbortController();
     const ask = async (endpoint: string) => {
-      const res = await fetcher(`${endpoint}?${data}`, { headers: { Accept: "application/json" }, signal: stop.signal });
+      const res = await fetcher(`${endpoint}?${data}`, { headers: { Accept: "application/json", "User-Agent": OVERPASS_USER_AGENT }, signal: stop.signal });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const body = await res.json() as { elements?: unknown; remark?: unknown } | null;
       if (!Array.isArray(body?.elements) || body.remark) throw new Error("Unusable map response");

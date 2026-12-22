@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", () => ({ publicEnv: () => ({ NEXT_PUBLIC_APP_URL: "https://app.test" }) }));
 import { overpassProvider } from "@/lib/leads/overpass";
-import { freeStandIn, politeFetch } from "@/lib/leads/run";
+import { freeStandIn, politeFetch, refundSearch } from "@/lib/leads/run";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -47,4 +47,40 @@ test("the search gives up after the second round and names the servers", async (
   await failed;
   expect(calls).toBe(6);
   vi.useRealTimers();
+});
+
+// A one-row stand-in for lead_usage. `race` changes the row between the read and the first write.
+function usageDb(row: { searches: number }, race = 0) {
+  const client = {
+    from: () => ({
+      select: () => { const q = { eq: () => q, maybeSingle: async () => ({ data: { ...row } }) }; return q; },
+      update: (next: { searches: number }) => {
+        let expected = -1;
+        const q = {
+          eq: (column: string, value: unknown) => { if (column === "searches") expected = value as number; return q; },
+          select: async () => {
+            row.searches += race;
+            race = 0;
+            if (row.searches !== expected) return { data: [], error: null };
+            row.searches = next.searches;
+            return { data: [{}], error: null };
+          },
+        };
+        return q;
+      },
+    }),
+  };
+  return client as unknown as Parameters<typeof refundSearch>[0];
+}
+
+test("a failed free search is given back once, also when another search was counted meanwhile", async () => {
+  const plain = { searches: 3 };
+  expect(await refundSearch(usageDb(plain), "org")).toBe(true);
+  expect(plain.searches).toBe(2);
+  const raced = { searches: 3 };
+  expect(await refundSearch(usageDb(raced, 1), "org")).toBe(true);
+  expect(raced.searches).toBe(3);
+  const empty = { searches: 0 };
+  expect(await refundSearch(usageDb(empty), "org")).toBe(false);
+  expect(empty.searches).toBe(0);
 });

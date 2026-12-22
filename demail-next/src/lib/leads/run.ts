@@ -109,6 +109,20 @@ function leadRow(org: string, searchId: string, p: Place) {
   };
 }
 
+// Gives back a search that found nothing because the source was down. The count only moves if nobody changed it in between.
+export async function refundSearch(admin: Db, org: string): Promise<boolean> {
+  const day = new Date().toISOString().slice(0, 10);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data } = await admin.from("lead_usage").select("searches").eq("organization_id", org).eq("day", day).maybeSingle();
+    const used = Number(data?.searches ?? 0);
+    if (used < 1) return false;
+    const { data: moved, error } = await admin.from("lead_usage").update({ searches: used - 1 }).eq("organization_id", org).eq("day", day).eq("searches", used).select("day");
+    if (error) return false;
+    if (moved?.length) return true;
+  }
+  return false;
+}
+
 // The other free source, when it is set up and knows this kind of business.
 export function freeStandIn(id: PlaceProvider["id"], category: string): PlaceProvider[] {
   if (id === "geoapify") return categoryFilters(category) ? [overpassProvider] : [];
@@ -168,7 +182,9 @@ export async function runSearch(org: string, userId: string, input: SearchInput)
   }
   if (!places) {
     const sourceName = { google: "Google Places", geoapify: "Geoapify", overpass: "OpenStreetMap" };
-    return { ok: false, message: "lf.errSource", vars: { source: sources.map((s) => sourceName[s.id]).join(" + ") } };
+    // Google may bill a failed request, so its searches stay counted.
+    const refunded = provider.id !== "google" && await refundSearch(admin, org);
+    return { ok: false, message: refunded ? "lf.errSourceFree" : "lf.errSource", vars: { source: sources.map((s) => sourceName[s.id]).join(" + ") } };
   }
   places = places.filter((place) => isWithinSearchRadius(q, place));
   const { data: search, error } = await admin

@@ -6,3 +6,9 @@ export function twoFactorGate(input: { required: boolean; currentLevel: string |
   // nextLevel is aal2 only when the user already has a verified factor.
   return input.nextLevel === "aal2" ? "challenge" : "enroll";
 }
+
+// What a member may do in this session: the role decides, and a workspace that requires two-step sign-in also needs a completed second step.
+export function rights(role: "owner" | "admin" | "member" | "viewer", required: boolean, level: string | null | undefined) {
+  const confirmed = !required || level === "aal2";
+  return { canManage: confirmed && (role === "owner" || role === "admin"), canWrite: confirmed && role !== "viewer" };
+}

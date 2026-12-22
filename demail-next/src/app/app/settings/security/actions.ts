@@ -5,8 +5,9 @@ import { recordAudit } from "@/lib/audit";
 
 // Owners switch the workspace requirement on or off. Factors themselves are handled by Supabase Auth in the browser.
 export async function saveRequireTwoFactor(formData: FormData) {
-  const { supabase, org, user, role } = await getOrgContext();
-  if (role !== "owner") return;
+  const { supabase, org, user, role, canManage } = await getOrgContext();
+  // canManage also needs the second step here, so a password alone cannot switch the requirement off.
+  if (!canManage || role !== "owner") return;
   const on = formData.get("require") === "on";
   const { error } = await supabase
     .from("workspace_security")

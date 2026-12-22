@@ -86,7 +86,8 @@ export async function saveCrmOptions(formData: FormData) {
   return done("HubSpot options saved.");
 }
 export async function syncCrmNow() {
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) return fail("This action requires workspace write access.");
   const { data: conn } = await supabase
     .from("crm_connections")
     .select("enabled, last_synced_at, consecutive_errors, next_sync_at")

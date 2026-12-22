@@ -17,15 +17,15 @@ const done = (message: string): never => {
 // The database messages are fixed strings, so matching on one picks the sentence shown to the member.
 const detachMessage = (message: string) => (message.includes("own owner") ? NEEDS_OWNER : "Only an owner of the client or of its agency can do this.");
 export async function turnIntoAgency() {
-  const { supabase, org, role } = await getOrgContext();
-  if (role !== "owner" || org.agency_id) return fail("Only an owner of a workspace that is not a client can turn it into an agency.");
+  const { supabase, org, role, canManage } = await getOrgContext();
+  if (!canManage || role !== "owner" || org.agency_id) return fail("Only an owner of a workspace that is not a client can turn it into an agency.");
   const { error } = await supabase.rpc("set_agency_mode", { p_org: org.id, p_on: true });
   if (error) return fail("Only an owner can change this.");
   return done(`${org.name} is now an agency.`);
 }
 export async function turnOffAgency() {
-  const { supabase, org, role } = await getOrgContext();
-  if (role !== "owner") return fail("Only an owner can change this.");
+  const { supabase, org, role, canManage } = await getOrgContext();
+  if (!canManage || role !== "owner") return fail("Only an owner can change this.");
   const { error } = await supabase.rpc("set_agency_mode", { p_org: org.id, p_on: false });
   if (error) return fail(error.code === "42501" ? "Only an owner can change this." : "Remove or release every client workspace first.");
   return done("Agency mode is off.");
@@ -46,9 +46,9 @@ export async function openClient(clientId: string) {
   redirect("/app");
 }
 export async function releaseClient(clientId: string) {
-  const { supabase, org, role } = await getOrgContext();
+  const { supabase, org, role, canManage } = await getOrgContext();
   if (!UUID_RE.test(clientId)) return fail("That workspace is not available to you.");
-  if (!org.is_agency || role !== "owner") return fail("Only an owner of the agency can release a client workspace.");
+  if (!org.is_agency || !canManage || role !== "owner") return fail("Only an owner of the agency can release a client workspace.");
   const { error } = await supabase.rpc("detach_client_workspace", { p_client: clientId });
   if (error) return fail(detachMessage(error.message));
   return done("The client workspace was released. Its own members keep it, and agency staff no longer reach it.");

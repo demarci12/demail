@@ -137,6 +137,7 @@ async function editableCampaign(id: string) {
   if (!uuid.safeParse(id).success) redirect("/app/campaigns");
   const { data } = await ctx.supabase.from("campaigns").select("id, status").eq("id", id).eq("organization_id", ctx.org.id).maybeSingle();
   if (!data) redirect("/app/campaigns");
+  if (!ctx.canWrite) back(id, "error", "This action requires workspace write access.");
   return { ...ctx, campaign: data };
 }
 export async function updateCampaign(id: string, formData: FormData) {
@@ -166,8 +167,7 @@ async function campaignBlanks(supabase: OrgSupabase, orgId: string, id: string) 
   return placeholders(...[...(steps ?? []), ...(variants ?? [])].flatMap((e) => [e.subject, e.body_plain]));
 }
 export async function launchCampaign(id: string) {
-  const { supabase, org, user, campaign, canWrite } = await editableCampaign(id);
-  if (!canWrite) back(id, "error", "You need campaign write access to start this campaign.");
+  const { supabase, org, user, campaign } = await editableCampaign(id);
   if (campaign.status === "active") back(id, "msg", "Campaign is already active.");
   const blanks = await campaignBlanks(supabase, org.id, id);
   if (blanks.length) back(id, "error", `Fill in the blanks before starting: ${blanks.slice(0, 5).join(", ")}.`);
@@ -181,8 +181,7 @@ export async function launchCampaign(id: string) {
   back(id, "msg", "Campaign is active.");
 }
 export async function pauseCampaign(id: string) {
-  const { supabase, org, user, canWrite } = await editableCampaign(id);
-  if (!canWrite) back(id, "error", "You need campaign write access to pause this campaign.");
+  const { supabase, org, user } = await editableCampaign(id);
   const { data: paused, error } = await supabase.from("campaigns").update({ status: "paused" })
     .eq("id", id).eq("organization_id", org.id).eq("status", "active").select("id").maybeSingle();
   if (error || !paused) back(id, "error", "Could not pause the active campaign.");

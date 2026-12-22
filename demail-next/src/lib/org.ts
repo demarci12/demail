@@ -2,6 +2,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cleanText, displayName } from "@/lib/input";
+import { rights } from "@/lib/security/two-factor";
 import { createClient } from "@/lib/supabase/server";
 
 export const ORG_COOKIE = "demail_org";
@@ -14,11 +15,15 @@ export type Workspace = { id: string; name: string; is_agency: boolean; agency_i
 export const getOrgContext = cache(async () => {
   const supabase = await createClient();
   // The workspace list is read under the caller's own JWT, so it can run alongside the user check instead of after it.
-  const [{ data: auth }, { data: rows, error }] = await Promise.all([supabase.auth.getClaims(), supabase.rpc("my_workspaces")]);
+  const [{ data: auth }, { data: rows, error }, { data: security, error: securityError }] = await Promise.all([
+    supabase.auth.getClaims(),
+    supabase.rpc("my_workspaces"),
+    supabase.from("workspace_security").select("organization_id").eq("require_two_factor", true),
+  ]);
   const claims = auth?.claims;
   if (!claims?.sub) redirect("/login");
   const user: SessionUser = { id: claims.sub, email: typeof claims.email === "string" ? claims.email : undefined, user_metadata: (claims.user_metadata as Record<string, unknown> | undefined) ?? {} };
-  if (error) throw new Error("Could not load workspaces.");
+  if (error || securityError) throw new Error("Could not load workspaces.");
   if (!rows || rows.length === 0) redirect("/onboarding");
   const sorted = [...rows].sort((a, b) => a.name.localeCompare(b.name));
   const wanted = (await cookies()).get(ORG_COOKIE)?.value;
@@ -33,7 +38,8 @@ export const getOrgContext = cache(async () => {
   }));
   const org = orgs.find((o) => o.id === current.id)!;
   const role: Role = current.role;
-  return { supabase, user, org, orgs, role, canManage: role === "owner" || role === "admin", canWrite: role !== "viewer" };
+  // Same rule as can_write_org: actions that use the service role skip the database rules, so a missing second step has to stop them here.
+  return { supabase, user, org, orgs, role, ...rights(role, (security ?? []).some((s) => s.organization_id === org.id), claims.aal) };
 });
 export async function setOrgCookie(id: string) {
   (await cookies()).set(ORG_COOKIE, id, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });

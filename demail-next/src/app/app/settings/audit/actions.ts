@@ -7,8 +7,8 @@ import { recordAudit } from "@/lib/audit";
 const schema = z.coerce.number().int().min(30).max(3650);
 
 export async function saveRetention(formData: FormData) {
-  const { supabase, org, user, role } = await getOrgContext();
-  if (role !== "owner") return;
+  const { supabase, org, user, role, canManage } = await getOrgContext();
+  if (!canManage || role !== "owner") return;
   const days = schema.safeParse(formData.get("days"));
   if (!days.success) return;
   const { error } = await supabase

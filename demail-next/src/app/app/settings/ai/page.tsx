@@ -35,9 +35,9 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
         <p className="text-slate-600">{t("ai.sent")}</p>
         <dl className="grid grid-cols-[10rem_1fr] gap-y-1">
           <dt className="text-slate-500">{t("ub.status")}</dt>
-          <dd>{enabled ? t("ru.on") : t("ru.off")}</dd>
+          <dd>{enabled ? t("ai.on") : t("ai.off")}</dd>
           <dt className="text-slate-500">{t("ai.classification")}</dt>
-          <dd>{enabled && settings?.classify_replies ? t("ru.on") : t("ru.off")}</dd>
+          <dd>{enabled && settings?.classify_replies ? t("ai.on") : t("ai.off")}</dd>
           <dt className="text-slate-500">{t("ai.key")}</dt>
           <dd>{keySource}</dd>
           <dt className="text-slate-500">{t("ai.calls")}</dt>
@@ -60,6 +60,10 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
                 </span>
                 <span className="pl-6 text-xs text-slate-500">{t("ai.classifyHint")}</span>
               </label>
+              {/* Provider details matter only with a workspace key, so they stay one click away. */}
+              <details className="flex flex-col gap-3">
+              <summary className="cursor-pointer text-sm text-slate-600">{t("ai.advanced")}</summary>
+              <div className="mt-3 flex flex-col gap-3">
               <Field label={t("ai.baseUrl")}>
                 <Input name="base_url" defaultValue={settings?.base_url ?? ""} placeholder={DEFAULT_AI_BASE_URL} />
               </Field>
@@ -69,6 +73,8 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
               <Field label={t("ai.model")}>
                 <Input name="model" defaultValue={settings?.model ?? ""} placeholder={DEFAULT_AI_MODEL} maxLength={100} />
               </Field>
+              </div>
+              </details>
               <Field label={t("ai.limit")}>
                 <Input type="number" name="daily_call_limit" min={1} max={5000} defaultValue={limit} required />
               </Field>

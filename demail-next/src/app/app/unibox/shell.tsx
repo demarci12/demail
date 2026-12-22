@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/ui/local-time";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -95,13 +96,6 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
   const listHref = (over: Partial<typeof filters> & { cursor?: string } = {}) => `/app/unibox${query(over)}`;
   const last = threads[threads.length - 1];
   const nextHref = rows.length > PAGE ? listHref({ cursor: encodeCursor({ t: last.last_message_at, id: last.id }) }) : null;
-  const today = new Date().toDateString();
-  const timeFmt = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" });
-  const dayFmt = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
-  const when = (iso: string) => {
-    const d = new Date(iso);
-    return d.toDateString() === today ? timeFmt.format(d) : dayFmt.format(d);
-  };
 
   const railItem = (active: boolean, href: string, icon: ReactNode, label: string, count?: number | null) => (
     <Link href={href} aria-current={active ? "page" : undefined}
@@ -198,7 +192,7 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
                         <span className="flex items-center gap-2">
                           <span className={`min-w-0 truncate text-[13px] ${t.is_unread ? "font-semibold text-slate-900" : "font-medium text-slate-800"}`}>{who}</span>
                           {t.is_unread && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-sky-500" />}
-                          <time dateTime={t.last_message_at} className="ml-auto shrink-0 text-[11px] text-slate-500">{when(t.last_message_at)}</time>
+                          <span className="ml-auto shrink-0 text-[11px] text-slate-500"><LocalTime iso={t.last_message_at} locale={locale} style="short" /></span>
                         </span>
                         <span className={`block truncate text-[12.5px] ${t.is_unread ? "text-slate-900" : "text-slate-700"}`}>{t.subject || tr("ub.nosubject")}</span>
                         {t.snippet && <span className="block truncate text-[12px] text-slate-500">{t.snippet}</span>}

@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/ui/local-time";
 import Link from "next/link";
 import { CheckCheck, Handshake, Megaphone, MessageSquare, ServerCrash, ClipboardList } from "lucide-react";
 import { getOrgContext } from "@/lib/org";
@@ -32,7 +33,6 @@ export default async function NotificationsPage({ searchParams }: { searchParams
   const list = rows ?? [];
   const unread = list.filter((n) => !n.read_at).length;
   const muted = new Set(settings?.muted ?? []);
-  const when = new Intl.DateTimeFormat(locale === "hu" ? "hu-HU" : "en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   const chip = (active: boolean) => `rounded-full border px-2.5 py-0.5 text-[12px] ${active ? "border-slate-900 text-slate-900" : "border-slate-200 text-slate-500 hover:border-slate-300"}`;
   const notice = sp.msg && sp.msg in MSG ? t(MSG[sp.msg as keyof typeof MSG]) : null;
 
@@ -68,7 +68,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
                           <span className={`[overflow-wrap:anywhere] ${n.read_at ? "text-slate-700" : "font-medium text-slate-900"}`}>{text.title}</span>
                           {text.body && <span className="truncate text-slate-500">{text.body}</span>}
                         </span>
-                        <time dateTime={n.created_at} className="shrink-0 font-mono text-[11px] text-slate-500">{when.format(new Date(n.created_at))}</time>
+                        <span className="shrink-0 font-mono text-[11px] text-slate-500"><LocalTime iso={n.created_at} locale={locale} /></span>
                         {!n.read_at && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-sky-600"><span className="sr-only">{t("nt.unread")}</span></span>}
                       </button>
                     </form>

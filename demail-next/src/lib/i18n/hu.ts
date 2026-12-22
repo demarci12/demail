@@ -418,6 +418,8 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "mb.own2Ms": "Válasszon olyan e-mail-szolgáltatót, amely saját domainnel is működik, például Google Workspace, Microsoft 365 vagy Zoho Mail. A Microsoft 365 a „Microsoft csatlakoztatása” gombbal köthető be. A többinél fizetés előtt ellenőrizze, hogy a csomag tartalmazza-e az IMAP- és SMTP-hozzáférést.",
   "mb.googleAppPassword": "A Google itt nem fogadja el a szokásos jelszavát. Kapcsolja be a kétlépcsős azonosítást a Google-fiókjában, hozzon létre egy alkalmazásjelszót, és a 16 karakterét illessze be a Jelszó mezőbe. Céges fióknál lehet, hogy ezt a rendszergazdának kell engedélyeznie.",
   "mb.googleAppLink": "Alkalmazásjelszó létrehozása a Google-nél",
+  "dns.spf.duplicate": "Ezen a domainen több SPF-rekord van, ezért a levelezőszerverek egyiket sem veszik figyelembe. Törölje a régieket, és csak ezt az egyet tegye közzé. Minden eddigi küldője megmarad benne.",
+  "dns.spf.duplicateRedirect": "Ezen a domainen több SPF-rekord van, ezért a levelezőszerverek egyiket sem veszik figyelembe. Az egyik egy másik domainre mutat, így nem vonhatók össze automatikusan. Kérdezze meg az e-mail-szolgáltatóját, melyik egyetlen rekordot tartsa meg.",
   "cd.back": "Vissza a névjegyekhez",
   "cd.saved": "Mentve.",
   "cd.verifyAgain": "Ellenőrzés újra",

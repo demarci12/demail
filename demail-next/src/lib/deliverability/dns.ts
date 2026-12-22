@@ -63,7 +63,7 @@ export async function checkDomain(domain: string, providerHint: ProviderHint, dk
   let spf: DomainCheck["spf"];
   if (!rootTxt) spf = { status: "unknown", record: null };
   else if (spfRecords.length === 0) spf = { status: "missing", record: null };
-  else if (spfRecords.length > 1) spf = { status: "fail", record: spfRecords[0] };
+  else if (spfRecords.length > 1) spf = { status: "fail", record: spfRecords.join("\n") };
   else {
     const record = spfRecords[0];
     const include = SPF_INCLUDE[providerHint];
@@ -97,12 +97,28 @@ export type PublishRecords = {
   dkim: { host: string; note: MessageKey };
 };
 
+// Two SPF records on one domain make receivers ignore both. The check stores them one per line.
+export const hasDuplicateSpf = (stored: string | null) => (stored ?? "").split("\n").filter((r) => /^v=spf1(\s|$)/i.test(r)).length > 1;
+
+// One record that allows every sender the separate ones allowed. Null when one of them hands the policy to another domain, which cannot be merged.
+export function mergeSpf(stored: string, include: string | null): string | null {
+  const terms = stored.split("\n").flatMap((r) => r.trim().split(/\s+/)).filter((term) => term && !/^v=spf1$/i.test(term) && !/^[~\-?+]?all$/i.test(term));
+  if (terms.some((term) => /^redirect=/i.test(term))) return null;
+  if (include) terms.push(`include:${include}`);
+  const seen = new Set<string>();
+  const unique = terms.filter((term) => !seen.has(term.toLowerCase()) && seen.add(term.toLowerCase()));
+  return ["v=spf1", ...unique, "~all"].join(" ");
+}
+
 // Merges the provider include into an existing SPF record instead of proposing a second one.
 export function recordsToPublish(domain: string, providerHint: ProviderHint, ownerEmail: string, existingSpf: string | null = null, dkimSelector: string | null = null): PublishRecords {
   const include = SPF_INCLUDE[providerHint];
   let spfValue: string | null = null;
   let spfNote: MessageKey = providerHint === "resend" ? "dns.spf.resend" : "dns.spf.other";
-  if (include) {
+  if (existingSpf && hasDuplicateSpf(existingSpf)) {
+    spfValue = mergeSpf(existingSpf, include);
+    spfNote = spfValue ? "dns.spf.duplicate" : "dns.spf.duplicateRedirect";
+  } else if (include) {
     if (existingSpf && /^v=spf1(\s|$)/i.test(existingSpf)) {
       spfValue = existingSpf.toLowerCase().includes(`include:${include}`)
         ? existingSpf

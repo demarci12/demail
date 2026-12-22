@@ -417,6 +417,8 @@ export const en = {
   "mb.own2Ms": "Choose an email provider that works with your own domain, such as Google Workspace, Microsoft 365 or Zoho Mail. Microsoft 365 connects with the Connect Microsoft button. For the others, check before you pay that the plan includes IMAP and SMTP.",
   "mb.googleAppPassword": "Google does not accept your normal password here. Turn on 2-Step Verification in your Google Account, create an app password, and paste its 16 characters into the Password field. In a company account the administrator may have to allow this.",
   "mb.googleAppLink": "Create an app password at Google",
+  "dns.spf.duplicate": "This domain has more than one SPF record, so mail servers ignore all of them. Delete the old ones and publish only this one. It keeps every sender you had.",
+  "dns.spf.duplicateRedirect": "This domain has more than one SPF record, so mail servers ignore all of them. One of them points to another domain, so they cannot be joined automatically. Ask your email provider which single record to keep.",
   "cd.back": "Back to contacts",
   "cd.saved": "Saved.",
   "cd.verifyAgain": "Verify again",

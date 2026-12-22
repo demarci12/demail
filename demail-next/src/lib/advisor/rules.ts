@@ -66,7 +66,7 @@ const domainOf = (email: string) => email.split("@").at(-1)!.toLowerCase();
 type DomainCheck = Snapshot["domains"][number];
 // The failed DNS records of a domain. One that was never checked is not failing, and a redirected SPF record is valid but not read by the check.
 function failingRecords(d: DomainCheck) {
-  const spf = !!d.last_checked_at && failing(d.spf_status) && !/\sredirect=/i.test(d.spf_record ?? "");
+  const spf = !!d.last_checked_at && failing(d.spf_status) && ((d.spf_record ?? "").includes("\n") || !/\sredirect=/i.test(d.spf_record ?? ""));
   // DKIM selectors cannot be looked up, so an unfound key stays "unknown" and is never reported.
   const dkim = !!d.last_checked_at && failing(d.dkim_status);
   const dmarc = !!d.last_checked_at && failing(d.dmarc_status);

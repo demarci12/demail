@@ -107,7 +107,7 @@ export default async function EnrichmentSettingsPage({ searchParams }: { searchP
         </p>
         <p className="text-slate-600">{t("en.sent")}</p>
         <p>
-          {t("en.statusLine", { status: enabled ? t("ru.on") : t("ru.off"), calls: usage?.calls ?? 0, limit })}
+          {t("en.statusLine", { status: enabled ? t("ai.on") : t("ai.off"), calls: usage?.calls ?? 0, limit })}
         </p>
         <form action={saveEnrichmentSettings} className="flex flex-col gap-3">
           <label className="flex items-center gap-2">

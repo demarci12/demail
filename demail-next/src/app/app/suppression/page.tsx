@@ -91,9 +91,8 @@ export default async function SuppressionPage({ searchParams }: { searchParams: 
                   <td className="py-2 pr-3 text-slate-500">{d.reason}</td>
                   <td className="py-2 text-right">
                     {canManage && (
-                      <form action={removeBlockedDomain.bind(null, d.id)}>
-                        <Button type="submit" variant="secondary">{t("fm.remove")}</Button>
-                      </form>
+                      <ConfirmRemove action={removeBlockedDomain.bind(null, d.id)} variant="secondary" className="flex flex-col items-end" label={t("fm.remove")}
+                        warning={t("sp.sure.domain", { domain: d.domain })} confirm={t("sp.domainYes")} />
                     )}
                   </td>
                 </tr>

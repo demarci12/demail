@@ -7,6 +7,7 @@ import { ArrowLeft, Clock, GitBranch, Inbox, Mail, Pause, Rocket, Share2 } from 
 import { Alert, SectionLabel } from "@/components/ui/card";
 import { KeepForm } from "@/components/ui/keep-form";
 import { Button, buttonClass } from "@/components/ui/button";
+import { ConfirmRemove } from "@/components/ui/confirm-remove";
 import { Field, Input, Select } from "@/components/ui/input";
 import { SAMPLE_CONTACT, contactData, renderEmailPreview, type MergeData } from "@/lib/merge";
 import { cleanText } from "@/lib/input";
@@ -486,11 +487,16 @@ export default async function CampaignPage({
                         {t("cm.down")}
                       </Button>
                     </form>
-                    <form action={deleteStep.bind(null, id, s.id)}>
-                      <Button type="submit" variant="danger" className="h-7 px-2" disabled={locked}>
-                        {t("cm.delete")}
-                      </Button>
-                    </form>
+                    {s.type === "email" && !locked ? (
+                      <ConfirmRemove small action={deleteStep.bind(null, id, s.id)} label={t("cm.delete")}
+                        warning={t(stepVariants.length ? "cm.stepSureVariants" : "cm.stepSure")} confirm={t("cm.stepYes")} />
+                    ) : (
+                      <form action={deleteStep.bind(null, id, s.id)}>
+                        <Button type="submit" variant="danger" className="h-7 px-2" disabled={locked}>
+                          {t("cm.delete")}
+                        </Button>
+                      </form>
+                    )}
                   </span>
                 </div>
                 {stepVariants.length > 0 && <p className="mb-2 text-sm font-medium">{t("cm.variantA")}</p>}
@@ -539,13 +545,13 @@ export default async function CampaignPage({
                   .filter((v) => v.active)
                   .map((v) => (
                     <div key={v.id} className="mt-4 border-t border-slate-200 pt-3">
-                      <div className="mb-2 flex items-center justify-between">
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                         <p className="text-sm font-medium">{t("cm.variant", { label: v.label })}</p>
-                        <form action={deleteVariant.bind(null, id, v.id)}>
-                          <Button type="submit" variant="danger" className="h-7 px-2" disabled={locked}>
-                            {t("cm.delete")}
-                          </Button>
-                        </form>
+                        {locked ? (
+                          <Button type="button" variant="danger" className="h-7 px-2" disabled>{t("cm.delete")}</Button>
+                        ) : (
+                          <ConfirmRemove small action={deleteVariant.bind(null, id, v.id)} label={t("cm.delete")} warning={t("cm.variantSure")} confirm={t("cm.variantYes")} />
+                        )}
                       </div>
                       {followUp && <p className="mb-2 text-xs text-slate-500">{threadHint}</p>}
                       <BlankNote texts={[v.subject, v.body_plain]} />

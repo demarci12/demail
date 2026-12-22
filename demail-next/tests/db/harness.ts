@@ -101,5 +101,6 @@ export async function expectDenied(p: Promise<unknown>) {
     return;
   }
   const r = result as { affectedRows?: number; rows?: unknown[] };
-  expect(r?.affectedRows === 0 || (Array.isArray(r?.rows) && r.rows.length === 0), "statement was allowed").toBe(true);
+  // Both counts matter: an update reports no rows, and a select reports no affected rows.
+  expect((r?.affectedRows ?? 0) + (r?.rows?.length ?? 0), "statement was allowed").toBe(0);
 }

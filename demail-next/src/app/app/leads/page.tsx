@@ -37,13 +37,17 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const reachFilter = REACHES.find((r) => r === sp.reach) ?? "";
   // The lead tables are newer than the generated database types, so reads go through an untyped view of the client.
   const db = supabase as unknown as { from(t: string): ReturnType<typeof supabase.from> };
-  const [{ data: searches }, { data: settings }, { data: labels }, { data: usage }] = await Promise.all([
+  const [{ data: recent }, { data: kept }, { data: opened }, { data: settings }, { data: labels }, { data: usage }] = await Promise.all([
     db.from("lead_searches").select("*").eq("organization_id", org.id).order("created_at", { ascending: false }).limit(30),
+    // Saved searches and the one being opened stay reachable however many newer ones there are.
+    db.from("lead_searches").select("*").eq("organization_id", org.id).eq("saved", true).order("created_at", { ascending: false }).limit(100),
+    sel ? db.from("lead_searches").select("*").eq("organization_id", org.id).eq("id", sel).limit(1) : Promise.resolve({ data: [] }),
     db.from("lead_settings").select("*").eq("organization_id", org.id).maybeSingle(),
     supabase.from("labels").select("id, name").eq("organization_id", org.id).order("name"),
     db.from("lead_usage").select("searches, google_searches, sites").eq("organization_id", org.id).eq("day", new Date().toISOString().slice(0, 10)).maybeSingle(),
   ]);
-  const list = (searches ?? []) as unknown as Search[];
+  const list = [...new Map(([...(recent ?? []), ...(kept ?? []), ...(opened ?? [])] as unknown as Search[]).map((s) => [s.id, s])).values()]
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
   const current = list.find((s) => s.id === sel) ?? null;
   const cfg = (settings ?? { daily_search_limit: 30, daily_site_limit: 200, google_enabled: false, google_daily_limit: 20 }) as { daily_search_limit: number; daily_site_limit: number; google_enabled: boolean; google_daily_limit: number };
   const used = (usage ?? { searches: 0, google_searches: 0, sites: 0 }) as { searches: number; google_searches: number; sites: number };
@@ -71,8 +75,9 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       >
         {current ? t("lf.summary", { place: current.place, km: current.radius_m / 1000, n: current.result_count, emails: withEmail }) : t("lf.tagline")}
       </PageStrip>
-      {(sp.error || sp.msg) && (
+      {(sp.error || sp.msg || (sel && !current)) && (
         <div className="flex flex-col gap-2 px-4 pt-3 sm:px-6 lg:px-8">
+          {sel && !current && !sp.error && !sp.msg && <Alert>{t("lf.notHere")}</Alert>}
           {sp.error && <Alert>{sp.error}</Alert>}
           {sp.msg && <Alert tone="info">{sp.msg}</Alert>}
           {sp.msg && sp.label && UUID.test(sp.label) && (

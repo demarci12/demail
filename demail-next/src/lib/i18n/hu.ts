@@ -439,6 +439,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "ak.revokeYes": "Igen, visszavonom ezt a kulcsot",
   "lf.deleteSure": "Ez törli a keresést és az összes megtalált vállalkozást. A már kapcsolatokhoz adott leadek ott megmaradnak.",
   "lf.deleteYes": "Igen, törlöm ezt a keresést",
+  "lf.notHere": "Ez a keresés nincs a megnyitott munkaterületen. Vagy törölték, vagy egy másik munkaterülethez tartozik: a megtekintéséhez váltson munkaterületet.",
   "cd.back": "Vissza a névjegyekhez",
   "cd.saved": "Mentve.",
   "cd.verifyAgain": "Ellenőrzés újra",

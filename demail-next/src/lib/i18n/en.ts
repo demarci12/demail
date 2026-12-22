@@ -438,6 +438,7 @@ export const en = {
   "ak.revokeYes": "Yes, revoke this key",
   "lf.deleteSure": "This deletes the search and every business it found. Leads you already added to contacts stay there.",
   "lf.deleteYes": "Yes, delete this search",
+  "lf.notHere": "This search is not in the workspace you have open. It was deleted, or it belongs to another workspace: switch workspace to see it.",
   "cd.back": "Back to contacts",
   "cd.saved": "Saved.",
   "cd.verifyAgain": "Verify again",

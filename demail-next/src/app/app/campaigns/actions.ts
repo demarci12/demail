@@ -47,6 +47,12 @@ export async function createCampaign(formData: FormData) {
   if (!parsed.success) redirect("/app/campaigns/new?error=" + encodeURIComponent("Check the name, timezone and send window."));
   const { data, error } = await supabase.from("campaigns").insert({ ...parsed.data, organization_id: org.id }).select("id").single();
   if (error || !data) redirect("/app/campaigns/new?error=" + encodeURIComponent("Could not create the campaign."));
+  // With exactly one active mailbox there is nothing to choose, so it starts as the sender.
+  const { data: active } = await supabase.from("mailboxes").select("id").eq("organization_id", org.id).eq("status", "active").limit(2);
+  if (active?.length === 1) {
+    const { error: senderError } = await supabase.rpc("replace_campaign_senders", { p_org: org.id, p_campaign: data.id, p_mailbox_ids: [active[0].id] });
+    if (senderError) console.error("default campaign sender failed", senderError.code);
+  }
   revalidatePath("/app/campaigns");
   redirect(`/app/campaigns/${data.id}`);
 }

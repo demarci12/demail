@@ -3,13 +3,14 @@ import { useState, useSyncExternalStore } from "react";
 import { useLocale } from "@/lib/i18n/client";
 import { TIME_MARK } from "@/lib/time-mark";
 
-type Style = "datetime" | "time" | "date" | "day" | "short";
+type Style = "datetime" | "time" | "date" | "day" | "short" | "md";
 const OPTS: Record<Style, Intl.DateTimeFormatOptions> = {
   datetime: { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" },
   time: { hour: "2-digit", minute: "2-digit" },
   date: { weekday: "short", month: "short", day: "numeric" },
   day: { year: "numeric", month: "short", day: "numeric" },
   short: { month: "short", day: "numeric" },
+  md: { month: "short", day: "numeric" },
 };
 const noop = () => () => {};
 // True only in the browser, so server and first client render agree and the browser's timezone is used after hydration.
@@ -22,7 +23,7 @@ export function LocalTime({ iso, locale, style = "datetime" }: { iso: string; lo
   const d = new Date(iso);
   // "short" is the time for today and the date otherwise, judged on the reader's own calendar day.
   const opts = style === "short" && d.toDateString() === new Date().toDateString() ? OPTS.time : OPTS[style];
-  const text = browser ? new Intl.DateTimeFormat((locale ?? reader) === "hu" ? "hu-HU" : "en-US", opts).format(d) : iso.slice(0, style === "day" || style === "short" ? 10 : 16).replace("T", " ");
+  const text = browser ? new Intl.DateTimeFormat((locale ?? reader) === "hu" ? "hu-HU" : "en-US", opts).format(d) : iso.slice(0, style === "day" || style === "short" || style === "md" ? 10 : 16).replace("T", " ");
   return <time dateTime={iso}>{text}</time>;
 }
 

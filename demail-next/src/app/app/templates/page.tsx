@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/ui/local-time";
 import Link from "next/link";
 import { FileText, Plus, Search } from "lucide-react";
 import { getOrgContext } from "@/lib/org";
@@ -70,7 +71,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
                         <span className="truncate text-slate-500">{x.subject}</span>
                       </span>
                       {x.category && <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600 sm:inline">{x.category}</span>}
-                      <time dateTime={x.updated_at} className="font-mono text-[11px] text-slate-500">{date.format(new Date(x.updated_at))}</time>
+                      <span className="font-mono text-[11px] text-slate-500"><LocalTime iso={x.updated_at} locale={locale} style="md" /></span>
                     </Link>
                   </li>
                 ))}

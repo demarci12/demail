@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/ui/local-time";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CircleCheck, FileText, Pause, Plus, Search, Sparkles, type LucideIcon } from "lucide-react";
@@ -171,10 +172,10 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                   {c.status !== "draft" && <Suspense fallback={null}><CampaignFigures id={c.id} /></Suspense>}
                   <span className="hidden font-mono text-[11px] text-slate-500 md:inline">{c.id.slice(0, 7)}</span>
                   <span className={`shrink-0 text-[10px] font-semibold tracking-[0.14em] uppercase ${idle ? "text-slate-600" : style.text}`}>{idle ? t("cp.nothingLeft") : t(`st.${c.status}` as MessageKey)}</span>
-                  <time dateTime={c.created_at} title={t("cp.created", { date: date.format(new Date(c.created_at)) })}
+                  <span title={t("cp.created", { date: date.format(new Date(c.created_at)) })}
                     className="hidden w-14 shrink-0 text-right font-mono text-[11px] text-slate-500 sm:inline">
-                    {date.format(new Date(c.created_at))}
-                  </time>
+                    <LocalTime iso={c.created_at} locale={locale} style="md" />
+                  </span>
                 </Link>
               </li>
             );

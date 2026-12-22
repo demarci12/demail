@@ -232,6 +232,14 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                       <tbody>
                         {leads.map((l) => {
                           const reach = reachability({ email: l.email, emailStatus: l.email_status, phone: l.phone });
+                          const emailNote = l.email && (
+                            <>
+                              <div className="text-[11px] text-slate-500">{t(`lf.es.${l.email_status ?? "none"}`)}</div>
+                              {l.email_status !== "invalid" && isForeignEmail(l.email, l.website) && (
+                                <div className="max-w-56 text-[11px] whitespace-normal text-amber-700">{t("lf.foreignEmail")}</div>
+                              )}
+                            </>
+                          );
                           return (
                             <tr key={l.id} id={`lead-${l.id}`} tabIndex={-1}
                               className="scroll-mt-28 border-b border-slate-100 align-top hover:bg-slate-50 target:bg-sky-50 has-checked:bg-sky-50/60 focus-visible:outline-2 focus-visible:outline-sky-700">
@@ -241,11 +249,15 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                               <td className="max-w-72 px-3 py-2">
                                 <div className="truncate font-medium text-slate-900">{l.name}</div>
                                 <div className="truncate text-[12px] text-slate-500">{[l.category, l.owner_name].filter(Boolean).join(", ")}</div>
+                                {/* The columns a narrow screen hides. */}
+                                {l.email && <div className="mt-1 text-[12px] md:hidden"><span className="[overflow-wrap:anywhere] text-slate-900">{l.email}</span>{emailNote}</div>}
+                                {l.phone && <a href={`tel:${l.phone.replace(/[^\d+]/g, "")}`} className="mt-0.5 block w-fit text-[12px] text-sky-700 xl:hidden">{l.phone}</a>}
+                                {l.website && <a href={l.website} target="_blank" rel="noopener noreferrer nofollow" className="mt-0.5 block truncate text-[12px] text-sky-700 lg:hidden">{l.website.replace(/^https?:\/\//, "").slice(0, 40)}</a>}
                                 {l.contact_id && <span className="text-[11px] text-emerald-700">{t("lf.inContacts")}</span>}
                               </td>
                               <td className="px-3 py-2">
                                 <span className="inline-flex items-center gap-1.5 font-mono text-[12px] text-slate-900">
-                                  <span aria-hidden="true" className="h-1.5 w-10 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-sky-500" style={{ width: `${l.score}%` }} /></span>
+                                  <span aria-hidden="true" className="hidden h-1.5 w-10 overflow-hidden rounded-full bg-slate-100 sm:block"><span className="block h-full rounded-full bg-sky-500" style={{ width: `${l.score}%` }} /></span>
                                   {l.score}
                                 </span>
                               </td>
@@ -254,10 +266,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                               </td>
                               <td className="hidden max-w-60 px-3 py-2 md:table-cell">
                                 <div className="truncate">{l.email ?? ""}</div>
-                                {l.email && <div className="text-[11px] text-slate-500">{t(`lf.es.${l.email_status ?? "none"}`)}</div>}
-                                {l.email && l.email_status !== "invalid" && isForeignEmail(l.email, l.website) && (
-                                  <div className="max-w-56 text-[11px] whitespace-normal text-amber-700">{t("lf.foreignEmail")}</div>
-                                )}
+                                {emailNote}
                               </td>
                               <td className="hidden px-3 py-2 whitespace-nowrap xl:table-cell">{l.phone ?? ""}</td>
                               <td className="hidden max-w-56 py-2 pr-4 pl-3 text-[12px] sm:pr-6 lg:table-cell lg:pr-8">

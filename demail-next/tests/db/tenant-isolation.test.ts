@@ -29,7 +29,7 @@ describe("access rules", () => {
     const rules = (await db.query<{ tablename: string; policyname: string; roles: string; cmd: string; qual: string | null; with_check: string | null }>(
       "select tablename, policyname, roles::text, cmd, qual, with_check from pg_policies where schemaname = 'public'")).rows;
     expect(rules.length).toBeGreaterThan(100);
-    const guarded = /is_org_member\(|has_org_role\(|can_write_org\(|user_id = auth\.uid\(\)/;
+    const guarded = /is_org_member\(|has_org_role\(|can_write_org\(|user_id = auth\.uid\(\)|FROM my_workspaces\(\)|SELECT readable_org_ids\(\)/;
     const loose = rules.filter((r) => r.roles !== "{authenticated}" || (r.cmd !== "INSERT" && !guarded.test(r.qual ?? "")) || (r.cmd === "INSERT" && !guarded.test(r.with_check ?? "")) || (r.with_check !== null && !guarded.test(r.with_check)));
     expect(loose).toEqual([]);
   });
@@ -69,6 +69,7 @@ const calls: Record<string, () => [string, unknown[]] | null> = {
   has_org_role: () => ["$1, array['owner']::public.member_role[]", [org]],
   is_org_member: () => ["$1", [org]],
   my_workspaces: () => ["", []],
+  readable_org_ids: () => ["", []],
   queue_contact_research: () => ["$1, $2::uuid[], 'en', true", [org, `{${contact}}`]],
   set_agency_mode: () => ["$1, true", [org]],
   undo_promotion: () => ["$1", [step]],
@@ -107,4 +108,26 @@ describe("functions with raised rights", () => {
     expect((await asRole(db, "authenticated", nobody, () => db.query("select * from public.my_workspaces()"))).rows).toEqual([]);
     expect((await asRole(db, "authenticated", nobody, () => db.query("select id from public.organizations"))).rows).toEqual([]);
   });
+});
+
+test("where two-step sign-in is required, a password alone opens nothing but the requirement itself", async () => {
+  await db.exec(`create or replace function auth.jwt() returns jsonb language sql stable as $$
+    select jsonb_build_object('sub', auth.uid(), 'aal', nullif(current_setting('request.jwt.claim.aal', true), '')) $$`);
+  await db.query("insert into public.workspace_security (organization_id, require_two_factor) values ($1, true)", [org]);
+  const tables = (await db.query<{ t: string }>(
+    "select c.relname as t from pg_class c join pg_namespace n on n.oid = c.relnamespace join pg_attribute a on a.attrelid = c.oid and a.attname = 'organization_id' where n.nspname = 'public' and c.relkind = 'r' order by 1")).rows.map((r) => r.t);
+  const readable = async () => {
+    const found: string[] = [];
+    for (const t of tables) {
+      const r = await asRole(db, "authenticated", owner, () => db.query(`select * from public.${t} where organization_id = $1`, [org])).catch(() => null);
+      if (r?.rows.length) found.push(t);
+    }
+    return found;
+  };
+  expect(await readable()).toEqual(["workspace_security"]);
+  // The workspace list still loads, so the app can show the page that asks for the second step.
+  expect((await asRole(db, "authenticated", owner, () => db.query("select id from public.my_workspaces()"))).rows).toEqual([{ id: org }]);
+  await db.query("select set_config('request.jwt.claim.aal', 'aal2', false)");
+  expect(await readable()).toEqual(expect.arrayContaining(["campaign_steps", "campaigns", "contacts", "organization_members", "workspace_security"]));
+  await db.query("select set_config('request.jwt.claim.aal', '', false)");
 });

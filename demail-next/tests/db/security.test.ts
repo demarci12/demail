@@ -62,6 +62,26 @@ describe("viewer role", () => {
     await db.query("select set_config('request.jwt.claim.aal', '', false)");
   });
 
+  test("with two-factor required, an owner without the second step cannot switch it off, invite people or create API keys", async () => {
+    const tries: [string, unknown[]][] = [
+      ["update public.workspace_security set require_two_factor = false where organization_id = $1", [orgA]],
+      ["update public.organizations set name = 'Taken' where id = $1", [orgA]],
+      ["select public.create_invitation($1, 'friend@example.com', 'admin')", [orgA]],
+      ["select public.create_api_key($1, 'k', 'dk_12345678', $2, array['contacts:read'])", [orgA, "a".repeat(64)]],
+      ["update public.organization_members set role = 'admin' where organization_id = $1 and role = 'viewer'", [orgA]],
+    ];
+    for (const [sql, args] of tries) await asRole(db, "authenticated", owner, () => expectDenied(db.query(sql, args)));
+    // The gate page still has to see that the requirement is on.
+    const seen = await asRole(db, "authenticated", owner, () => db.query("select require_two_factor from public.workspace_security where organization_id = $1", [orgA]));
+    expect(seen.rows).toEqual([{ require_two_factor: true }]);
+    // Another workspace without the requirement is not affected.
+    expect((await asRole(db, "authenticated", ownerB, () => db.query("update public.organizations set name = 'B' where id = $1", [orgB]))).affectedRows).toBe(1);
+    await db.query("select set_config('request.jwt.claim.aal', 'aal2', false)");
+    for (const on of [false, true])
+      expect((await asRole(db, "authenticated", owner, () => db.query("update public.workspace_security set require_two_factor = $2 where organization_id = $1", [orgA, on]))).affectedRows).toBe(1);
+    await db.query("select set_config('request.jwt.claim.aal', '', false)");
+  });
+
   test("only an owner can change workspace security settings", async () => {
     await asRole(db, "authenticated", member, () => expectDenied(db.query("update public.workspace_security set require_two_factor = false where organization_id = $1", [orgA])));
     const r = await db.query<{ require_two_factor: boolean }>("select require_two_factor from public.workspace_security where organization_id = $1", [orgA]);
@@ -80,10 +100,13 @@ describe("audit log", () => {
   });
 
   test("owners read their own workspace's events only; members and viewers read none", async () => {
+    // This workspace requires two-factor by now, so the owner needs the second step to read the log.
+    await db.query("select set_config('request.jwt.claim.aal', 'aal2', false)");
     await asRole(db, "authenticated", owner, async () => {
       const r = await db.query<{ organization_id: string }>("select organization_id from public.audit_events");
       expect(r.rows.map((x) => x.organization_id)).toEqual([orgA]);
     });
+    await db.query("select set_config('request.jwt.claim.aal', '', false)");
     for (const u of [member, viewer]) {
       await asRole(db, "authenticated", u, async () => {
         expect((await db.query("select id from public.audit_events")).rows).toHaveLength(0);

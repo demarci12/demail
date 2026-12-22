@@ -17,14 +17,16 @@ const noop = () => () => {};
 const useInBrowser = () => useSyncExternalStore(noop, () => true, () => false);
 
 // The server has no idea of the viewer's timezone, so the time is formatted in the browser.
-export function LocalTime({ iso, locale, style = "datetime" }: { iso: string; locale?: string; style?: Style }) {
+export function LocalTime({ iso, locale, style = "datetime", hint }: { iso: string; locale?: string; style?: Style; hint?: string }) {
   const browser = useInBrowser();
   const reader = useLocale();
   const d = new Date(iso);
   // "short" is the time for today and the date otherwise, judged on the reader's own calendar day.
   const opts = style === "short" && d.toDateString() === new Date().toDateString() ? OPTS.time : OPTS[style];
   const text = browser ? new Intl.DateTimeFormat((locale ?? reader) === "hu" ? "hu-HU" : "en-US", opts).format(d) : iso.slice(0, style === "day" || style === "short" || style === "md" ? 10 : 16).replace("T", " ");
-  return <time dateTime={iso}>{text}</time>;
+  // hint is a translated tooltip with TIME_MARK where the full date goes.
+  const title = hint && browser ? hint.replace(TIME_MARK, new Intl.DateTimeFormat((locale ?? reader) === "hu" ? "hu-HU" : "en-US", OPTS.day).format(d)) : undefined;
+  return <time dateTime={iso} title={title}>{text}</time>;
 }
 
 // Where a translated sentence holds a time: pass the sentence with TIME_MARK in the time's place.

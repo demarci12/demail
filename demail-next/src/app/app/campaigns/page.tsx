@@ -1,3 +1,4 @@
+import { TIME_MARK } from "@/lib/time-mark";
 import { LocalTime } from "@/components/ui/local-time";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -75,7 +76,6 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   const counts = Object.fromEntries(campaignStatuses.map((s) => [s, all.filter((c) => c.status === s).length])) as Record<CampaignStatus, number>;
   const needle = q.toLowerCase();
   const shown = all.filter((c) => (!selectedStatus || c.status === selectedStatus) && (!needle || c.name.toLowerCase().includes(needle)));
-  const date = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
   const tiles = [
     { key: undefined, label: t("cp.all"), value: all.length, sub: t("cp.sub.all") },
     ...campaignStatuses.map((s) => ({ key: s, label: t(`st.${s}` as MessageKey), value: counts[s], sub: t(`cp.sub.${s}` as MessageKey) })),
@@ -172,9 +172,8 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                   {c.status !== "draft" && <Suspense fallback={null}><CampaignFigures id={c.id} /></Suspense>}
                   <span className="hidden font-mono text-[11px] text-slate-500 md:inline">{c.id.slice(0, 7)}</span>
                   <span className={`shrink-0 text-[10px] font-semibold tracking-[0.14em] uppercase ${idle ? "text-slate-600" : style.text}`}>{idle ? t("cp.nothingLeft") : t(`st.${c.status}` as MessageKey)}</span>
-                  <span title={t("cp.created", { date: date.format(new Date(c.created_at)) })}
-                    className="hidden w-14 shrink-0 text-right font-mono text-[11px] text-slate-500 sm:inline">
-                    <LocalTime iso={c.created_at} locale={locale} style="md" />
+                  <span className="hidden w-14 shrink-0 text-right font-mono text-[11px] text-slate-500 sm:inline">
+                    <LocalTime iso={c.created_at} locale={locale} style="md" hint={t("cp.created", { date: TIME_MARK })} />
                   </span>
                 </Link>
               </li>

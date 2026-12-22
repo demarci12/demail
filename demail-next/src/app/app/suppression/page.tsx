@@ -1,5 +1,7 @@
 import { getOrgContext } from "@/lib/org";
 import { Alert, Card, EmptyState, PageFrame, SectionLabel } from "@/components/ui/card";
+import { ConfirmRemove } from "@/components/ui/confirm-remove";
+import { tLabel } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { addSuppression, removeBlockedDomain, removeSuppression } from "./actions";
@@ -44,15 +46,12 @@ export default async function SuppressionPage({ searchParams }: { searchParams: 
             {(rows ?? []).map((r) => (
               <tr key={r.id} className="border-b border-slate-100 last:border-0">
                 <td className="p-3">{r.email}</td>
-                <td className="p-3">{r.source}</td>
+                <td className="p-3">{tLabel(t, "sp.src", r.source)}</td>
                 <td className="p-3 text-slate-500">{r.reason}</td>
                 <td className="p-3 text-right">
                   {canManage && (
-                    <form action={removeSuppression.bind(null, r.id)}>
-                      <Button type="submit" variant="secondary">
-                        {t("fm.remove")}
-                      </Button>
-                    </form>
+                    <ConfirmRemove action={removeSuppression.bind(null, r.id)} variant="secondary" className="flex flex-col items-end" label={t("fm.remove")}
+                      warning={t(`sp.sure.${r.source === "unsubscribe" || r.source === "complaint" ? "asked" : r.source === "bounce" ? "bounce" : "other"}`)} confirm={t("sp.sureYes")} />
                   )}
                 </td>
               </tr>

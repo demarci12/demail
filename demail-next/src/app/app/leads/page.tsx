@@ -5,6 +5,7 @@ import { tLabel } from "@/lib/i18n";
 import { MAX_RESULTS } from "@/lib/leads/places";
 import { ChevronDown, Download, MapPin, Search, Star, Trash2, UserPlus } from "lucide-react";
 import { Alert, PageStrip, SectionLabel } from "@/components/ui/card";
+import { ConfirmRemove } from "@/components/ui/confirm-remove";
 import { Button, buttonClass } from "@/components/ui/button";
 import { SelectAll } from "../contacts/select-all";
 import { Field, Input, Select } from "@/components/ui/input";
@@ -278,13 +279,10 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                       {t("lf.save")}
                     </Button>
                   </form>
-                  <form action={deleteSearch} className="ml-auto">
+                  <ConfirmRemove action={deleteSearch} variant="ghost" className="ml-auto" label={<><Trash2 aria-hidden="true" className="size-3.5" />{t("lf.delete")}</>}
+                    warning={t("lf.deleteSure")} confirm={t("lf.deleteYes")}>
                     <input type="hidden" name="search" value={current.id} />
-                    <Button type="submit" variant="ghost" className="text-red-600 hover:bg-red-50 hover:text-red-700">
-                      <Trash2 aria-hidden="true" className="size-3.5" />
-                      {t("lf.delete")}
-                    </Button>
-                  </form>
+                  </ConfirmRemove>
                 </div>
               )}
             </>

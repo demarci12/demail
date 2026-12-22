@@ -8,6 +8,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { tLabel } from "@/lib/i18n";
 import { ExternalLink, Inbox } from "lucide-react";
 import { Alert, Card, PageStrip } from "@/components/ui/card";
+import { ConfirmRemove } from "@/components/ui/confirm-remove";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -300,11 +301,7 @@ export default async function FormPage({ params, searchParams }: { params: Promi
         <Card className="flex flex-col gap-3">
           <h2 className="text-[10px] font-medium tracking-[0.14em] text-red-600 uppercase">{t("fm.deleteTitle")}</h2>
           <p className="text-[12px] text-slate-600">{t("fm.deleteHint")}</p>
-          <form action={deleteForm.bind(null, form.id)}>
-            <Button type="submit" variant="danger">
-              {t("fm.deleteBtn")}
-            </Button>
-          </form>
+          <ConfirmRemove action={deleteForm.bind(null, form.id)} label={t("fm.deleteBtn")} warning={t("fm.deleteSure")} confirm={t("fm.deleteYes")} />
         </Card>
       )}
         </aside>

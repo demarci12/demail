@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getOrgContext } from "@/lib/org";
 import { Card } from "@/components/ui/card";
+import { ConfirmRemove } from "@/components/ui/confirm-remove";
 import { Button } from "@/components/ui/button";
 import { SCOPES } from "@/lib/api/keys";
 import { CreateKeyForm } from "./create-form";
@@ -40,11 +41,7 @@ export default async function ApiSettingsPage() {
                 {k.revoked_at ? (
                   <span className="ml-auto text-amber-700">{t("ak.revoked")}</span>
                 ) : (
-                  <form action={revokeApiKey.bind(null, k.id)} className="ml-auto">
-                    <Button type="submit" variant="danger">
-                      {t("ak.revoke")}
-                    </Button>
-                  </form>
+                  <ConfirmRemove action={revokeApiKey.bind(null, k.id)} className="ml-auto" label={t("ak.revoke")} warning={t("ak.revokeSure")} confirm={t("ak.revokeYes")} />
                 )}
               </li>
             ))}

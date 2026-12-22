@@ -79,7 +79,11 @@ export default async function AutomationPage({ params, searchParams }: { params:
               </span>
               <span className="min-w-0 pt-1 text-slate-900">{describeNode(n, nameOf, tr)}</span>
             </span>
-            {canWrite && (
+            {canWrite && n.kind === "condition" && (n.yes || n.no) ? (
+              <ConfirmRemove floating variant="ghost" action={deleteStep.bind(null, id, n.id)}
+                label={<><Trash2 aria-hidden="true" className="size-3.5" /><span className="sr-only">{tr("aup.remove")}</span></>}
+                warning={tr("aup.conditionSure")} confirm={tr("aup.conditionYes")} />
+            ) : canWrite && (
               <form action={deleteStep.bind(null, id, n.id)}>
                 <button className="grid size-7 place-items-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-600" type="submit" title={tr("aup.remove")}>
                   <Trash2 aria-hidden="true" className="size-3.5" />

@@ -460,6 +460,8 @@ export const en = {
   "cm.stepYes": "Yes, delete this email",
   "cm.variantSure": "The text of this version is removed from the campaign. You cannot bring it back here.",
   "cm.variantYes": "Yes, delete this version",
+  "aup.conditionSure": "All steps on the Yes and No paths below this condition are removed with it. This cannot be undone.",
+  "aup.conditionYes": "Yes, remove all of these steps",
   "cd.back": "Back to contacts",
   "cd.saved": "Saved.",
   "cd.verifyAgain": "Verify again",

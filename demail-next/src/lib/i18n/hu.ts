@@ -461,6 +461,8 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "cm.stepYes": "Igen, törlöm ezt az e-mailt",
   "cm.variantSure": "Ennek a változatnak a szövege kikerül a kampányból. Itt nem hozható vissza.",
   "cm.variantYes": "Igen, törlöm ezt a változatot",
+  "aup.conditionSure": "A feltétel alatti Igen és Nem ág összes lépése is törlődik vele. Ez nem vonható vissza.",
+  "aup.conditionYes": "Igen, törlöm ezeket a lépéseket",
   "cd.back": "Vissza a névjegyekhez",
   "cd.saved": "Mentve.",
   "cd.verifyAgain": "Ellenőrzés újra",

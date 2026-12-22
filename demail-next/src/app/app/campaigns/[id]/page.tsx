@@ -488,7 +488,7 @@ export default async function CampaignPage({
                       </Button>
                     </form>
                     {s.type === "email" && !locked ? (
-                      <ConfirmRemove small action={deleteStep.bind(null, id, s.id)} label={t("cm.delete")}
+                      <ConfirmRemove action={deleteStep.bind(null, id, s.id)} label={t("cm.delete")}
                         warning={t(stepVariants.length ? "cm.stepSureVariants" : "cm.stepSure")} confirm={t("cm.stepYes")} />
                     ) : (
                       <form action={deleteStep.bind(null, id, s.id)}>
@@ -550,7 +550,7 @@ export default async function CampaignPage({
                         {locked ? (
                           <Button type="button" variant="danger" className="h-7 px-2" disabled>{t("cm.delete")}</Button>
                         ) : (
-                          <ConfirmRemove small action={deleteVariant.bind(null, id, v.id)} label={t("cm.delete")} warning={t("cm.variantSure")} confirm={t("cm.variantYes")} />
+                          <ConfirmRemove action={deleteVariant.bind(null, id, v.id)} label={t("cm.delete")} warning={t("cm.variantSure")} confirm={t("cm.variantYes")} />
                         )}
                       </div>
                       {followUp && <p className="mb-2 text-xs text-slate-500">{threadHint}</p>}

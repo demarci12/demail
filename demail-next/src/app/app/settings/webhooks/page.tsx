@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getOrgContext } from "@/lib/org";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ConfirmRemove } from "@/components/ui/confirm-remove";
 import { WEBHOOK_EVENTS } from "@/lib/webhooks/sign";
 import { CreateEndpointForm } from "./create-form";
 import { deleteWebhookEndpoint, toggleWebhookEndpoint } from "./actions";
@@ -42,17 +43,13 @@ export default async function WebhooksSettingsPage() {
                   <span className="break-all font-medium">{e.url}</span>
                   <span className="text-slate-500">{e.events.join(", ")}</span>
                   {!e.enabled && <span className="text-amber-700">{t("whk.off")}</span>}
-                  <span className="ml-auto flex gap-1">
+                  <span className="ml-auto flex flex-wrap gap-1">
                     <form action={toggleWebhookEndpoint.bind(null, e.id, !e.enabled)}>
                       <Button type="submit" variant="secondary">
                         {e.enabled ? t("whk.turnOff") : t("whk.turnOn")}
                       </Button>
                     </form>
-                    <form action={deleteWebhookEndpoint.bind(null, e.id)}>
-                      <Button type="submit" variant="danger">
-                        {t("whk.remove")}
-                      </Button>
-                    </form>
+                    <ConfirmRemove action={deleteWebhookEndpoint.bind(null, e.id)} label={t("whk.remove")} warning={t(e.enabled ? "whk.removeSureOn" : "whk.removeSure")} confirm={t("whk.removeYes")} />
                   </span>
                 </li>
               ))}

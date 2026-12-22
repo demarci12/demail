@@ -2,6 +2,7 @@ import { getOrgContext } from "@/lib/org";
 import { redirect } from "next/navigation";
 import { Alert, Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { ConfirmRemove } from "@/components/ui/confirm-remove";
 import { Field, Input, Select } from "@/components/ui/input";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getT } from "@/lib/i18n/server";
@@ -26,7 +27,7 @@ async function ProviderList({ rows, hints, canManage }: { rows: Row[]; hints: Ma
           </span>
           {!p.enabled && <span className="text-amber-700">{t("ai.off")}</span>}
           {canManage && (
-            <span className="ml-auto flex gap-1">
+            <span className="ml-auto flex flex-wrap gap-1">
               <form action={moveProvider.bind(null, p.id, "up")}>
                 <Button type="submit" variant="secondary" disabled={i === 0}>
                   {t("cm.up")}
@@ -42,11 +43,7 @@ async function ProviderList({ rows, hints, canManage }: { rows: Row[]; hints: Ma
                   {p.enabled ? t("en.turnOff") : t("en.turnOn")}
                 </Button>
               </form>
-              <form action={removeProvider.bind(null, p.id)}>
-                <Button type="submit" variant="danger">
-                  {t("fm.remove")}
-                </Button>
-              </form>
+              <ConfirmRemove action={removeProvider.bind(null, p.id)} label={t("fm.remove")} warning={t(p.enabled ? "en.removeSureOn" : "en.removeSure")} confirm={t("en.removeYes")} />
             </span>
           )}
         </li>

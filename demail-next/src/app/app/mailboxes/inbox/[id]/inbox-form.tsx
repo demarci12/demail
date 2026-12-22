@@ -2,6 +2,7 @@
 import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/card";
 import { KeepForm } from "@/components/ui/keep-form";
+import { AppPasswordNote } from "@/components/app-password-note";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { useT } from "@/lib/i18n/client";
@@ -52,7 +53,7 @@ export function InboxForm({ id, email }: { id: string; email: string }) {
       <Field label={t("mb.smtpPassword")}>
         <Input name="imap_password" type="password" autoComplete="new-password" maxLength={500} required />
       </Field>
-      <p className="text-[12px] text-slate-600">{t(APP_PASSWORDS.has(p.id) ? "ib.appPassword" : "ib.askHost")}</p>
+      <p className="text-[12px] text-slate-600">{APP_PASSWORDS.has(p.id) ? <AppPasswordNote provider={p.id} /> : t("ib.askHost")}</p>
       {state.error && <Alert>{t(state.error)}</Alert>}
       <div><Button type="submit" disabled={pending}>{t("ib.save")}</Button></div>
     </KeepForm>

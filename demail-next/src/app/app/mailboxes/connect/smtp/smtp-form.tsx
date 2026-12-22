@@ -2,6 +2,7 @@
 import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/card";
 import { KeepForm } from "@/components/ui/keep-form";
+import { AppPasswordNote } from "@/components/app-password-note";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { useT } from "@/lib/i18n/client";
@@ -34,8 +35,7 @@ export function SmtpForm() {
       </div>
       {APP_PASSWORDS.has(p.id) && (
         <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[12.5px] text-slate-700">
-          {t(p.id === "gmail" ? "mb.googleAppPassword" : "ib.appPassword")}
-          {p.id === "gmail" && <> <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer" className="font-medium underline">{t("mb.googleAppLink")}</a></>}
+          <AppPasswordNote provider={p.id} />
         </p>
       )}
       <fieldset key={`smtp-${preset}`} className="grid gap-3 rounded-md border border-slate-200 p-3 sm:grid-cols-4">

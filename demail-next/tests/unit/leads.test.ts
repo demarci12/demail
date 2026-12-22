@@ -6,7 +6,7 @@ import { isForeignEmail, rankEmails } from "@/lib/leads/pick";
 import { commonEnding, guessDomains, pageBelongsTo } from "@/lib/leads/guess";
 import { reachability, scoreLead } from "@/lib/leads/score";
 import { parseRobots, robotsAllows } from "@/lib/leads/robots";
-import { assertPublicSite, readSite } from "@/lib/leads/site";
+import { assertPublicSite, otherAddress, readSite } from "@/lib/leads/site";
 import { leadsToCsv } from "@/lib/leads/csv";
 
 describe("overpass query", () => {
@@ -67,7 +67,9 @@ describe("extraction", () => {
   });
   test("picks same-host contact and about links", () => {
     const html = `<a href="/about-us">a</a><a href="/kapcsolat">k</a><a href="https://other.example/contact">x</a><a href="/blog">b</a><a href="/about-us">dup</a>`;
-    expect(contactLinks(html, "https://shop.example/")).toEqual(["https://shop.example/about-us", "https://shop.example/kapcsolat"]);
+    expect(contactLinks(html, "https://shop.example/")).toEqual(["https://shop.example/kapcsolat", "https://shop.example/about-us"]);
+    const many = `<a href="/rolunk/">1</a><a href="/rolunk">1</a><a href="/rolunk/csapat">2</a><a href="/about">3</a><a href="/el%C3%A9rhet%C5%91s%C3%A9g">e</a>`;
+    expect(contactLinks(many, "https://shop.example/")).toEqual(["https://shop.example/el%C3%A9rhet%C5%91s%C3%A9g", "https://shop.example/rolunk/", "https://shop.example/rolunk/csapat"]);
   });
 });
 
@@ -175,4 +177,37 @@ test("CSV export quotes formula cells", () => {
   const csv = leadsToCsv([{ name: "=HYPERLINK(1)", email: "a@b.hu", socials: { linkedin: "https://linkedin.com/company/x" }, score: 50 }]);
   expect(csv).toContain("'=HYPERLINK(1)");
   expect(csv).toContain("https://linkedin.com/company/x");
+});
+
+describe("a listed address that no longer works", () => {
+  const publicHost = async () => ["93.184.216.34"];
+  const html = (body: string) => new Response(body, { headers: { "content-type": "text/html" } });
+  const site = (pages: Record<string, () => Response>) => {
+    const asked: string[] = [];
+    return { asked, f: async (url: string) => { asked.push(url); const page = pages[url]; if (!page) throw new TypeError("fetch failed"); return page(); } };
+  };
+
+  test("falls back to the front page when the page is gone", async () => {
+    const { f } = site({ "https://a.example/robots.txt": () => new Response("", { status: 404 }), "https://a.example/old.html": () => new Response("", { status: 404 }), "https://a.example/": () => html("info@a.example") });
+    expect(await readSite("https://a.example/old.html", f, publicHost)).toEqual({ status: "ok", data: expect.objectContaining({ emails: ["info@a.example"] }), pages: 1 });
+  });
+
+  test("tries the name with or without www once, and still honours that host's robots.txt", async () => {
+    const open = site({ "https://a.example/": () => html("info@a.example") });
+    expect((await readSite("https://www.a.example/", open.f, publicHost)).data.emails).toEqual(["info@a.example"]);
+    const closed = site({ "https://a.example/robots.txt": () => new Response("User-agent: *\nDisallow: /", { headers: { "content-type": "text/plain" } }), "https://a.example/": () => html("info@a.example") });
+    expect((await readSite("https://www.a.example/", closed.f, publicHost)).status).toBe("blocked");
+    expect(closed.asked).not.toContain("https://a.example/");
+  });
+
+  test("leaves a site alone that refuses or is too slow", async () => {
+    const refused = site({ "https://a.example/x": () => new Response("", { status: 403 }), "https://a.example/": () => html("info@a.example") });
+    expect((await readSite("https://a.example/x", refused.f, publicHost)).status).toBe("unreachable");
+    expect(refused.asked).not.toContain("https://a.example/");
+    const slow: string[] = [];
+    await readSite("https://a.example/", async (url) => { slow.push(url); throw new DOMException("slow", "TimeoutError"); }, publicHost);
+    expect(slow).toEqual(["https://a.example/robots.txt", "https://a.example/"]);
+    expect(otherAddress("http://93.184.216.34/", "failed")).toBeNull();
+    expect(otherAddress("https://a.example/", "gone")).toBeNull();
+  });
 });

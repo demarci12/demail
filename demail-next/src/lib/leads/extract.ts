@@ -123,27 +123,35 @@ export function extractAll(html: string): Extracted {
   return { emails: extractEmails(html), phones: extractPhones(html), socials: extractSocials(html), owners: extractOwners(html) };
 }
 
-const CONTACT_PATH = /(contact|about|impressum|kapcsolat|rolunk|rólunk|elerhetoseg|team|kontakt|nous-contacter)/i;
-// Same-host links that look like contact or about pages, in page order, without duplicates.
+const CONTACT_PATH = /(contact|impressum|imprint|kapcsolat|elerhetoseg|elérhetőség|kontakt)/i;
+const ABOUT_PATH = /(about|rolunk|rólunk|team|csapat)/i;
+// Same-host links to contact pages, then to about pages, each in page order and without duplicates.
 export function contactLinks(html: string, base: string, max = 3): string[] {
-  const out: string[] = [];
+  const contact: string[] = [];
+  const about: string[] = [];
+  const seen = new Set<string>();
   let origin: URL;
   try {
     origin = new URL(base);
   } catch {
-    return out;
+    return [];
   }
   for (const m of html.matchAll(/<a\s[^>]*href=["']([^"'#]+)["']/gi)) {
     try {
       const u = new URL(decodeEntities(m[1]), origin);
       if ((u.protocol !== "http:" && u.protocol !== "https:") || u.hostname !== origin.hostname) continue;
       u.hash = "";
-      if (!CONTACT_PATH.test(u.pathname) || u.pathname === origin.pathname || /\.(pdf|jpe?g|png|zip)$/i.test(u.pathname)) continue;
-      if (!out.includes(u.href)) out.push(u.href);
-      if (out.length >= max) break;
+      // Accented addresses arrive percent-encoded.
+      const path = decodeURIComponent(u.pathname).normalize("NFC");
+      const list = CONTACT_PATH.test(path) ? contact : ABOUT_PATH.test(path) ? about : null;
+      if (!list || u.pathname === origin.pathname || /\.(pdf|jpe?g|png|zip)$/i.test(path)) continue;
+      const key = path.replace(/\/+$/, "") + u.search;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      list.push(u.href);
     } catch {
       // Not a URL.
     }
   }
-  return out;
+  return [...contact, ...about].slice(0, max);
 }

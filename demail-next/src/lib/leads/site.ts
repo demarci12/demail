@@ -84,7 +84,24 @@ function merge(into: Extracted, from: Extracted) {
 // With accept, a homepage it refuses ends the read as "unreachable" with one page and no data.
 // onPage receives the address and HTML of each page that was read.
 // Reads the homepage and up to three contact or about pages (MAX_PAGES in all). robots.txt is honoured; any error leaves "unreachable".
+// A listed page that is gone falls back to the front page, and a host that does not connect to the same name with or without www.
+// A site that answers with a refusal is left alone.
 export async function readSite(homepage: string, f: SiteFetch = fetch, resolve?: Resolve, accept?: (html: string) => boolean, onPage?: (url: string, html: string) => void): Promise<SiteResult> {
+  const first = await readFrom(homepage, f, resolve, accept, onPage);
+  const other = accept ? null : first.miss && otherAddress(homepage, first.miss);
+  const { status, data, pages } = other ? await readFrom(other, f, resolve, accept, onPage) : first;
+  return { status, data, pages };
+}
+
+export function otherAddress(homepage: string, miss: "gone" | "failed"): string | null {
+  const url = new URL(homepage);
+  if (miss === "gone") return url.pathname === "/" && !url.search ? null : new URL("/", url).href;
+  if (/^[0-9.]+$|:/.test(url.hostname)) return null;
+  url.hostname = url.hostname.startsWith("www.") ? url.hostname.slice(4) : `www.${url.hostname}`;
+  return url.href;
+}
+
+async function readFrom(homepage: string, f: SiteFetch, resolve?: Resolve, accept?: (html: string) => boolean, onPage?: (url: string, html: string) => void): Promise<SiteResult & { miss?: "gone" | "failed" }> {
   const data = empty();
   let pages = 0;
   let rules;
@@ -99,12 +116,14 @@ export async function readSite(homepage: string, f: SiteFetch = fetch, resolve?:
   const queue = [homepage];
   const seen = new Set<string>();
   let reachable = false;
+  let miss: "gone" | "failed" | undefined;
   while (queue.length && pages < MAX_PAGES) {
     const next = queue.shift() as string;
     if (seen.has(next) || !allowed(next)) continue;
     seen.add(next);
     try {
       const page = await getText(next, f, resolve);
+      if (next === homepage && (page.status === 404 || page.status === 410)) miss = "gone";
       if (page.status >= 200 && page.status < 300 && /html|text\/plain/i.test(page.type)) {
         pages++;
         if (pages === 1 && accept && !accept(page.text)) return { status: "unreachable", data, pages };
@@ -113,9 +132,10 @@ export async function readSite(homepage: string, f: SiteFetch = fetch, resolve?:
         merge(data, extractAll(page.text));
         if (pages === 1) queue.push(...contactLinks(page.text, page.url, MAX_PAGES - 1));
       }
-    } catch {
-      // A failed page only means no data from it.
+    } catch (error) {
+      // A failed page only means no data from it. A slow host is not tried again under its other name.
+      if (next === homepage && (error as Error).name !== "TimeoutError") miss = "failed";
     }
   }
-  return { status: reachable ? "ok" : "unreachable", data, pages };
+  return { status: reachable ? "ok" : "unreachable", data, pages, miss };
 }

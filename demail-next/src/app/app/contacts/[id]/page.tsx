@@ -3,6 +3,7 @@ import { getOrgContext } from "@/lib/org";
 import { cleanText } from "@/lib/input";
 import Link from "next/link";
 import { Alert, Card, PageFrame, SectionLabel } from "@/components/ui/card";
+import { ConfirmRemove } from "@/components/ui/confirm-remove";
 import { Button, buttonClass } from "@/components/ui/button";
 import { ContactFields } from "../fields";
 import { createLabel, deleteContact, setContactLabel, stopEnrollment, updateContact, verifyContacts } from "../actions";
@@ -266,11 +267,7 @@ export default async function ContactPage({
         </Card>
       )}
       {canManage && (
-        <form action={deleteContact.bind(null, id)}>
-          <Button type="submit" variant="danger">
-            {t("cd.delete")}
-          </Button>
-        </form>
+        <ConfirmRemove action={deleteContact.bind(null, id)} label={t("cd.delete")} warning={t("cd.deleteSure")} confirm={t("cd.deleteYes")} />
       )}
     </PageFrame>
   );

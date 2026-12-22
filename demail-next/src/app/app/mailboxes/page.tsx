@@ -17,6 +17,7 @@ import { MAX_FILTER_TAG_LENGTH } from "@/lib/warmup/tag";
 import { addMailbox, deleteMailbox, revokeConnectLink, setMailboxStatus, setSendingLimits, setWarmup, setWarmupFilterTag, setWarmupLanguage, setWarmupWindow, warmAllMailboxes } from "./actions";
 import { AdvisorFlag, AdvisorNotes } from "../advisor-card";
 import { ConnectLinkForm } from "./connect-link-form";
+import { ConfirmRemove } from "@/components/ui/confirm-remove";
 import { getT } from "@/lib/i18n/server";
 import { tLabel, type MessageKey } from "@/lib/i18n";
 import { describeReplyTransport } from "@/lib/mail/reply-transport";
@@ -274,12 +275,8 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                         </Button>
                       </form>
                     )}
-                    <form action={deleteMailbox.bind(null, m.id)}>
-                      <Button type="submit" variant="danger">
-                        <Trash2 aria-hidden="true" className="size-3.5" />
-                        {t("fm.remove")}
-                      </Button>
-                    </form>
+                    <ConfirmRemove action={deleteMailbox.bind(null, m.id)} label={<><Trash2 aria-hidden="true" className="size-3.5" />{t("fm.remove")}</>}
+                      warning={t("mb.removeSure", { email: m.email })} confirm={t("mb.removeYes")} />
                   </div>
                 )}
               </div>

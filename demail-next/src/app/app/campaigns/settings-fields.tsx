@@ -1,3 +1,4 @@
+import { TimezoneInput } from "./timezone-input";
 import { Field, Input } from "@/components/ui/input";
 import { getLocale, getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n";
@@ -14,7 +15,7 @@ export async function CampaignFields({ values = {}, fold = false }: { values?: V
         <Input name="name" required maxLength={200} defaultValue={values.name ?? ""} />
       </Field>
       <Field label={t("cp.tz")}>
-        <Input name="timezone" required defaultValue={zone} />
+        <TimezoneInput defaultValue={zone} guess={!values.timezone} />
       </Field>
       <div className="flex flex-wrap gap-3 text-sm">
         {DAYS.map((d, i) => (

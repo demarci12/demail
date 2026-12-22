@@ -1,7 +1,7 @@
 import { MAX_RADIUS_M, MAX_RESULTS, categoryFilters, cleanHttpUrl, type Place, type PlaceProvider, type PlaceQuery } from "./places";
 
 export const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
-// overpass-api.de refuses the default "node" agent and an empty one with 406; a plain product name is accepted.
+// overpass-api.de answers 406 to an agent with our web address in it, to "node" and to none; the plain product name is accepted.
 const OVERPASS_USER_AGENT = "Demail-LeadFinder/1.0";
 const OVERPASS_URLS = [OVERPASS_URL, "https://overpass.private.coffee/api/interpreter", "https://maps.vk.com/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
 // The public servers are often busy: the next one is asked after a failure, or after this long without an answer.

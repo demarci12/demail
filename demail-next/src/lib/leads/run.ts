@@ -34,12 +34,12 @@ const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 
 // Each public map service gets one request at a time, at least a second apart.
 const gates = new Map<string, Promise<unknown>>();
-const politeFetch: Fetcher = (url, init) => {
+export const politeFetch: Fetcher = (url, init) => {
   const host = new URL(url).host;
   const run = (gates.get(host) ?? Promise.resolve()).then(async () => {
     try {
       const timeout = AbortSignal.timeout(30_000);
-      return await fetch(url, { ...init, headers: { ...init?.headers, "User-Agent": userAgent() }, signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout });
+      return await fetch(url, { ...init, headers: { "User-Agent": userAgent(), ...init?.headers }, signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout });
     } finally {
       await new Promise((r) => setTimeout(r, OVERPASS_GAP_MS));
     }
@@ -71,7 +71,13 @@ export async function resolvePlace(admin: Db, place: string, geoapifyKey?: strin
     const [latitude, longitude] = [Number(m[1]), Number(m[2])];
     return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { latitude, longitude } : null;
   }
-  if (geoapifyKey) return cached(admin, "geocode", `geoapify:${place.trim().toLowerCase()}`, () => geoapifyGeocode(place, geoapifyKey, fetch));
+  if (geoapifyKey) {
+    try {
+      return await cached(admin, "geocode", `geoapify:${place.trim().toLowerCase()}`, () => geoapifyGeocode(place, geoapifyKey, fetch));
+    } catch (error) {
+      console.error("Geoapify place lookup failed, asking OpenStreetMap", error instanceof Error ? error.message : "unknown error");
+    }
+  }
   const hit = await cached(admin, "geocode", place.trim().toLowerCase(), async () => {
     const res = await politeFetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(place)}`);
     if (!res.ok) throw new Error(`Place lookup answered ${res.status}.`);
@@ -101,6 +107,13 @@ function leadRow(org: string, searchId: string, p: Place) {
     site_status: p.website ? "pending" : "none",
     score: scoreLead({ email: p.email, emailStatus: null, phone: p.phone, siteStatus: p.website ? "pending" : "none", categoryMatch: p.categoryMatch }),
   };
+}
+
+// The other free source, when it is set up and knows this kind of business.
+export function freeStandIn(id: PlaceProvider["id"], category: string): PlaceProvider[] {
+  if (id === "geoapify") return categoryFilters(category) ? [overpassProvider] : [];
+  const key = process.env.GEOAPIFY_API_KEY?.trim();
+  return id === "overpass" && key && geoapifyCategories(category) ? [geoapifyProvider(key)] : [];
 }
 
 // One member-clicked search: takes a call from today's cap, asks the provider (or today's cache) and stores the places as leads.
@@ -137,15 +150,25 @@ export async function runSearch(org: string, userId: string, input: SearchInput)
     if (g !== true) return { ok: false, message: "lf.errGoogleCap" };
   }
   const q: PlaceQuery = { ...where, radiusM: input.radiusM, category: input.category, place: input.place };
-  let places: Place[];
-  try {
-    const key = `${provider.id}:${q.latitude.toFixed(4)},${q.longitude.toFixed(4)}:${q.radiusM}:${q.category.toLowerCase()}`;
-    // Google results are not cached: their terms limit storing place data.
-    places = provider.id === "overpass" ? await cached(admin, "overpass", key, () => provider.search(q, politeFetch)) : await provider.search(q, fetch);
-  } catch (e) {
-    console.error("lead search failed", e instanceof Error ? e.message : e);
-    const sourceName = { google: "Google Places", geoapify: "Geoapify", overpass: "OpenStreetMap" }[provider.id];
-    return { ok: false, message: "lf.errSource", vars: { source: sourceName } };
+  // Google results are not cached: their terms limit storing place data.
+  const ask = (source: PlaceProvider) => source.id === "overpass"
+    ? cached(admin, "overpass", `overpass:${q.latitude.toFixed(4)},${q.longitude.toFixed(4)}:${q.radiusM}:${q.category.toLowerCase()}`, () => source.search(q, politeFetch))
+    : source.search(q, fetch);
+  let places: Place[] | null = null;
+  // When one free source is down the other one is asked. Google is never used as a stand-in: it costs money.
+  const sources = [provider, ...freeStandIn(provider.id, input.category)];
+  for (const source of sources) {
+    try {
+      places = await ask(source);
+      provider = source;
+      break;
+    } catch (e) {
+      console.error("lead search failed", source.id, e instanceof Error ? e.message : e);
+    }
+  }
+  if (!places) {
+    const sourceName = { google: "Google Places", geoapify: "Geoapify", overpass: "OpenStreetMap" };
+    return { ok: false, message: "lf.errSource", vars: { source: sources.map((s) => sourceName[s.id]).join(" + ") } };
   }
   places = places.filter((place) => isWithinSearchRadius(q, place));
   const { data: search, error } = await admin

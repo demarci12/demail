@@ -4,27 +4,33 @@ import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
 import { fileDisplayName } from "@/lib/forms/files";
 import { parseFields } from "@/lib/input";
+import { buttonClass } from "@/components/ui/button";
 import { PageStrip } from "@/components/ui/card";
 import { getT } from "@/lib/i18n/server";
 import type { Translate } from "@/lib/i18n";
+const PER_PAGE = 100;
 // Answers are untrusted visitor text, so they render as plain React text, cut to 300 characters.
 function answerText(value: unknown, t: Translate) {
   const text = typeof value === "boolean" ? (value ? t("fm.yes") : t("fm.no")) : typeof value === "string" ? value : JSON.stringify(value);
   return text.length > 300 ? `${text.slice(0, 300)}...` : text;
 }
-export default async function FormSubmissionsPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function FormSubmissionsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ page?: string }> }) {
+  const [{ id }, { page: rawPage }] = await Promise.all([params, searchParams]);
+  const page = Math.min(10_000, Math.max(1, Number.parseInt(rawPage ?? "1", 10) || 1));
   const t = await getT();
   const { supabase, org } = await getOrgContext();
   const { data: form } = await supabase.from("forms").select("id, name, fields").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!form) notFound();
+  const { count } = await supabase.from("form_submissions").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("form_id", form.id);
+  const total = count ?? 0;
   const { data: rows } = await supabase
     .from("form_submissions")
     .select("id, contact_id, answers, consented, enrolled, optin_confirmed_at, created_at")
     .eq("organization_id", org.id)
     .eq("form_id", form.id)
     .order("created_at", { ascending: false })
-    .limit(100);
+    .order("id")
+    .range((page - 1) * PER_PAGE, page * PER_PAGE - 1);
   const contactIds = [...new Set((rows ?? []).map((r) => r.contact_id))];
   const { data: contacts } = contactIds.length
     ? await supabase.from("contacts").select("id, email").eq("organization_id", org.id).in("id", contactIds)
@@ -40,7 +46,7 @@ export default async function FormSubmissionsPage({ params }: { params: Promise<
   return (
     <div className="-mx-4 -my-6 flex flex-col sm:-mx-6 lg:-mx-8">
       <PageStrip label={t("fm.subTitle", { name: form.name })} back={{ href: `/app/forms/${form.id}`, text: t("fm.backForm") }}>
-        <span className="tabular-nums">{(rows ?? []).length}</span>
+        <span className="tabular-nums">{total}</span>
       </PageStrip>
         <ul>
           {(rows ?? []).map((r) => {
@@ -75,6 +81,13 @@ export default async function FormSubmissionsPage({ params }: { params: Promise<
           })}
           {(rows ?? []).length === 0 && <li className="px-4 py-12 text-center text-[13px] text-slate-500 sm:px-6 lg:px-8">{t("fm.noSubs")}</li>}
         </ul>
+      {(page > 1 || total > page * PER_PAGE) && (
+        <nav className="flex items-center gap-2 px-4 py-4 text-[13px] text-slate-600 sm:px-6 lg:px-8">
+          {page > 1 && <Link href={`/app/forms/${form.id}/submissions?page=${page - 1}`} className={buttonClass("secondary")}>{t("contacts.prev")}</Link>}
+          <span className="tabular-nums">{t("fm.subPage", { page, pages: Math.max(page, Math.ceil(total / PER_PAGE)) })}</span>
+          {total > page * PER_PAGE && <Link href={`/app/forms/${form.id}/submissions?page=${page + 1}`} className={buttonClass("secondary")}>{t("contacts.next")}</Link>}
+        </nav>
+      )}
       {(rows ?? []).length === 100 && <p className="px-4 py-3 text-[11px] text-slate-500 sm:px-6 lg:px-8">{t("fm.newest")}</p>}
     </div>
   );

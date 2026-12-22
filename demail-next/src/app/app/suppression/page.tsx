@@ -6,16 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { addSuppression, removeBlockedDomain, removeSuppression } from "./actions";
 import { getT } from "@/lib/i18n/server";
-export default async function SuppressionPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
+const SHOWN = 500;
+export default async function SuppressionPage({ searchParams }: { searchParams: Promise<{ error?: string; q?: string }> }) {
+  const { error, q: rawQ } = await searchParams;
+  const q = (rawQ ?? "").trim().slice(0, 320);
   const t = await getT();
   const { supabase, org, canManage } = await getOrgContext();
-  const { data: rows } = await supabase
-    .from("suppressed_recipients")
-    .select("id, email, reason, source, created_at")
-    .eq("organization_id", org.id)
-    .order("created_at", { ascending: false })
-    .limit(500);
+  let query = supabase.from("suppressed_recipients").select("id, email, reason, source, created_at", { count: "exact" }).eq("organization_id", org.id);
+  if (q) query = query.ilike("email", `%${q.replace(/[\\%_]/g, "\\$&")}%`);
+  const { data: rows, count } = await query.order("created_at", { ascending: false }).limit(SHOWN);
   const { data: domains } = await supabase.from("suppressed_domains").select("id, domain, reason").eq("organization_id", org.id).order("domain").limit(500);
   return (
     <PageFrame label={t("sp.title")} className="max-w-3xl">
@@ -32,6 +31,13 @@ export default async function SuppressionPage({ searchParams }: { searchParams: 
           <Button type="submit">{t("sp.add")}</Button>
         </form>
       </Card>
+      {(q || (count ?? 0) > 10) && (
+        <form className="flex flex-wrap items-center gap-2">
+          <Input name="q" type="search" defaultValue={q} maxLength={320} placeholder={t("sp.search")} aria-label={t("sp.search")} className="max-w-xs" />
+          <Button type="submit" variant="secondary">{t("sp.find")}</Button>
+          {(count ?? 0) > SHOWN && <span className="text-[12.5px] text-slate-500">{t("sp.shown", { shown: SHOWN, total: count ?? 0 })}</span>}
+        </form>
+      )}
       <Card className="p-0">
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 text-left text-xs text-slate-500">
@@ -59,7 +65,7 @@ export default async function SuppressionPage({ searchParams }: { searchParams: 
             {(rows ?? []).length === 0 && (
               <tr>
                 <td colSpan={4}>
-                  <EmptyState title={t("sp.none")}>{t("sp.noneText")}</EmptyState>
+                  <EmptyState title={t(q ? "sp.notFound" : "sp.none")}>{t(q ? "sp.notFoundText" : "sp.noneText")}</EmptyState>
                 </td>
               </tr>
             )}

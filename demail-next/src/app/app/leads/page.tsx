@@ -10,6 +10,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { SelectAll } from "../contacts/select-all";
 import { Field, Input, Select } from "@/components/ui/input";
 import { reachability, type Reach } from "@/lib/leads/score";
+import { isForeignEmail } from "@/lib/leads/pick";
 import { leadProviders } from "@/lib/leads/providers";
 import { LeadMap } from "./lead-map";
 import { SearchFilters } from "./search-filters";
@@ -254,6 +255,9 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
                               <td className="hidden max-w-60 px-3 py-2 md:table-cell">
                                 <div className="truncate">{l.email ?? ""}</div>
                                 {l.email && <div className="text-[11px] text-slate-500">{t(`lf.es.${l.email_status ?? "none"}`)}</div>}
+                                {l.email && l.email_status !== "invalid" && isForeignEmail(l.email, l.website) && (
+                                  <div className="max-w-56 text-[11px] whitespace-normal text-amber-700">{t("lf.foreignEmail")}</div>
+                                )}
                               </td>
                               <td className="hidden px-3 py-2 whitespace-nowrap xl:table-cell">{l.phone ?? ""}</td>
                               <td className="hidden max-w-56 py-2 pr-4 pl-3 text-[12px] sm:pr-6 lg:table-cell lg:pr-8">

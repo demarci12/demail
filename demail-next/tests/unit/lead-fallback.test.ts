@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", () => ({ publicEnv: () => ({ NEXT_PUBLIC_APP_URL: "https://app.test" }) }));
 import { overpassProvider } from "@/lib/leads/overpass";
-import { freeStandIn, politeFetch, refundSearch } from "@/lib/leads/run";
+import { freeStandIn, politeFetch, refundSearch, resolvePlace } from "@/lib/leads/run";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -83,4 +83,31 @@ test("a failed free search is given back once, also when another search was coun
   const empty = { searches: 0 };
   expect(await refundSearch(usageDb(empty), "org")).toBe(false);
   expect(empty.searches).toBe(0);
+});
+
+// A cache that never has anything.
+const noCache = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }), upsert: async () => ({}) }) } as unknown as Parameters<typeof resolvePlace>[0];
+
+test("a place lookup asks the other service when the first is down, but not after a clear no from OpenStreetMap", async () => {
+  const asked: string[] = [];
+  let nominatim = () => new Response("", { status: 503 });
+  let geoapify = () => Response.json({ results: [{ lat: 46.25, lon: 20.15 }] });
+  vi.stubGlobal("fetch", async (url: string) => {
+    const host = new URL(url).host;
+    asked.push(host);
+    return host === "api.geoapify.com" ? geoapify() : nominatim();
+  });
+  const szeged = { latitude: 46.25, longitude: 20.15 };
+  expect(await resolvePlace(noCache, "Szeged", "k")).toEqual(szeged);
+  expect(asked).toEqual(["nominatim.openstreetmap.org", "api.geoapify.com"]);
+  nominatim = () => Response.json([]);
+  asked.length = 0;
+  expect(await resolvePlace(noCache, "Szegde", "k")).toBeNull();
+  expect(asked).toEqual(["nominatim.openstreetmap.org"]);
+  geoapify = () => new Response("", { status: 500 });
+  expect(await resolvePlace(noCache, "Nowhere", "k", true)).toBeNull();
+  nominatim = () => new Response("", { status: 503 });
+  await expect(resolvePlace(noCache, "Szeged", "k")).rejects.toThrow();
+  await expect(resolvePlace(noCache, "Szeged")).rejects.toThrow("503");
+  vi.unstubAllGlobals();
 });

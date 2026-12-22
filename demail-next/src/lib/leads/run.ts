@@ -64,20 +64,9 @@ async function cached<T>(admin: Db, kind: "overpass" | "geocode", key: string, l
   return body;
 }
 
-// "lat,lng" is used as typed; any other text is looked up once on OpenStreetMap Nominatim.
-export async function resolvePlace(admin: Db, place: string, geoapifyKey?: string): Promise<{ latitude: number; longitude: number } | null> {
-  const m = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(place);
-  if (m) {
-    const [latitude, longitude] = [Number(m[1]), Number(m[2])];
-    return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { latitude, longitude } : null;
-  }
-  if (geoapifyKey) {
-    try {
-      return await cached(admin, "geocode", `geoapify:${place.trim().toLowerCase()}`, () => geoapifyGeocode(place, geoapifyKey, fetch));
-    } catch (error) {
-      console.error("Geoapify place lookup failed, asking OpenStreetMap", error instanceof Error ? error.message : "unknown error");
-    }
-  }
+type Position = { latitude: number; longitude: number };
+
+async function nominatimLookup(admin: Db, place: string): Promise<Position | null> {
   const hit = await cached(admin, "geocode", place.trim().toLowerCase(), async () => {
     const res = await politeFetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(place)}`);
     if (!res.ok) throw new Error(`Place lookup answered ${res.status}.`);
@@ -86,6 +75,37 @@ export async function resolvePlace(admin: Db, place: string, geoapifyKey?: strin
   const first = hit[0];
   const [latitude, longitude] = [Number(first?.lat), Number(first?.lon)];
   return first && Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null;
+}
+
+// "lat,lng" is used as typed. Any other text is looked up on OpenStreetMap Nominatim or Geoapify, and on the other one
+// when the first is down. Geoapify guesses at misspelled names, so it is not asked after Nominatim says there is no such place.
+export async function resolvePlace(admin: Db, place: string, geoapifyKey?: string, geoapifyFirst = false): Promise<Position | null> {
+  const m = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(place);
+  if (m) {
+    const [latitude, longitude] = [Number(m[1]), Number(m[2])];
+    return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { latitude, longitude } : null;
+  }
+  const lookups = [() => nominatimLookup(admin, place)];
+  if (geoapifyKey) {
+    const geoapify = () => cached(admin, "geocode", `geoapify:${place.trim().toLowerCase()}`, () => geoapifyGeocode(place, geoapifyKey, fetch));
+    if (geoapifyFirst) lookups.unshift(geoapify);
+    else lookups.push(geoapify);
+  }
+  let answered = false;
+  let failure: unknown;
+  for (const lookup of lookups) {
+    try {
+      const found = await lookup();
+      if (found || !geoapifyFirst) return found;
+      answered = true;
+    } catch (error) {
+      failure = error;
+      console.error("place lookup failed", error instanceof Error ? error.message : "unknown error");
+    }
+  }
+  // "Not found" needs at least one service that really answered.
+  if (!answered) throw failure;
+  return null;
 }
 
 export type SearchInput = { place: string; radiusM: number; category: string; provider: PlaceProvider["id"]; acceptCost: boolean };
@@ -136,7 +156,7 @@ export async function runSearch(org: string, userId: string, input: SearchInput)
   if (!categoryFilters(input.category) && input.provider === "overpass") return { ok: false, message: "lf.errTag" };
   if (!(input.radiusM >= 100 && input.radiusM <= MAX_RADIUS_M)) return { ok: false, message: "lf.errRadius" };
   let provider: PlaceProvider = overpassProvider;
-  const geoapifyKey = input.provider === "geoapify" ? process.env.GEOAPIFY_API_KEY?.trim() : undefined;
+  const geoapifyKey = process.env.GEOAPIFY_API_KEY?.trim();
   if (input.provider === "geoapify") {
     if (!geoapifyKey) return { ok: false, message: "lf.errGeoapify" };
     if (!geoapifyCategories(input.category)) return { ok: false, message: "lf.errGeoapifyCategory" };
@@ -150,7 +170,7 @@ export async function runSearch(org: string, userId: string, input: SearchInput)
   }
   let where: Awaited<ReturnType<typeof resolvePlace>>;
   try {
-    where = await resolvePlace(admin, input.place, geoapifyKey);
+    where = await resolvePlace(admin, input.place, geoapifyKey, input.provider === "geoapify");
   } catch (error) {
     console.error("lead place lookup failed", error instanceof Error ? error.message : "unknown error");
     return { ok: false, message: "lf.errLookup" };

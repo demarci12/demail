@@ -19,7 +19,7 @@ export default async function NewCampaign({ searchParams }: { searchParams: Prom
       <Card>
         <form action={createCampaign} className="flex flex-col gap-3">
           {error && <Alert>{error}</Alert>}
-          <CampaignFields />
+          <CampaignFields fold />
           <Button type="submit">{t("cp.create")}</Button>
         </form>
       </Card>

@@ -1,10 +1,12 @@
 import { Field, Input } from "@/components/ui/input";
-import { getT } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n";
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 type Values = { name?: string; timezone?: string; send_days?: number; send_start?: string; send_end?: string; track_opens?: boolean; track_clicks?: boolean; stop_on_reply?: boolean; skip_holidays?: boolean; esp_matching?: boolean; lead_local_time?: boolean };
-export async function CampaignFields({ values = {} }: { values?: Values }) {
-  const t = await getT();
+export async function CampaignFields({ values = {}, fold = false }: { values?: Values; fold?: boolean }) {
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  // A Hungarian reader most likely sends on Budapest time.
+  const zone = values.timezone ?? (locale === "hu" ? "Europe/Budapest" : "UTC");
   const days = values.send_days ?? 62;
   return (
     <>
@@ -12,7 +14,7 @@ export async function CampaignFields({ values = {} }: { values?: Values }) {
         <Input name="name" required maxLength={200} defaultValue={values.name ?? ""} />
       </Field>
       <Field label={t("cp.tz")}>
-        <Input name="timezone" required defaultValue={values.timezone ?? "UTC"} />
+        <Input name="timezone" required defaultValue={zone} />
       </Field>
       <div className="flex flex-wrap gap-3 text-sm">
         {DAYS.map((d, i) => (
@@ -30,7 +32,10 @@ export async function CampaignFields({ values = {} }: { values?: Values }) {
           <Input name="send_end" type="time" required defaultValue={(values.send_end ?? "18:00").slice(0, 5)} />
         </Field>
       </div>
-      <div className="flex flex-col gap-1 text-sm">
+      {/* A new campaign keeps the sensible defaults below out of sight until asked for. */}
+      <details open={!fold} className="text-sm">
+      <summary className="cursor-pointer text-slate-600">{t("cp.moreOptions")}</summary>
+      <div className="mt-3 flex flex-col gap-1 text-sm">
         <label className="flex items-center gap-2">
           <input type="checkbox" name="lead_local_time" defaultChecked={values.lead_local_time ?? false} />
           {t("cp.leadTime")}
@@ -61,6 +66,7 @@ export async function CampaignFields({ values = {} }: { values?: Values }) {
         </label>
         <p className="text-xs text-slate-500">{t("cp.espHint")}</p>
       </div>
+      </details>
     </>
   );
 }

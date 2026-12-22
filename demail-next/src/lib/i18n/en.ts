@@ -407,6 +407,7 @@ export const en = {
   "ak.forDevs": "For developers connecting their own software to Demail. You do not need this to find leads or send campaigns.",
   "whk.forDevs": "For developers: Demail tells your own software when something happens. You do not need this to find leads or send campaigns.",
   "cm.pickSender": "No sender is chosen for this campaign yet. Tick the mailboxes it should send from, then click Save senders.",
+  "cp.moreOptions": "More options: tracking, stop on reply, holidays and local time (the defaults are fine to start)",
   "cd.back": "Back to contacts",
   "cd.saved": "Saved.",
   "cd.verifyAgain": "Verify again",

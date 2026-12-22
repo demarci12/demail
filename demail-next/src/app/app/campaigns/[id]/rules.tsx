@@ -42,7 +42,7 @@ export async function RulesCard({ campaignId, rules, targets, moveCounts, aiOn }
             <div key={r.id} className="rounded-md border border-slate-200 p-3 text-sm">
               <div className="flex items-center justify-between gap-2">
                 <p className="font-medium">
-                  {cleanText(r.name, 200)} <span className="text-xs font-normal text-slate-500">{r.enabled ? t("ru.on") : t("ru.off")}</span>
+                  {cleanText(r.name, 200)} <span className="text-xs font-normal text-slate-500">{r.enabled ? t("ai.on") : t("ai.off")}</span>
                 </p>
                 <span className="flex gap-1">
                   <form action={setRuleEnabled.bind(null, campaignId, r.id, !r.enabled)}>

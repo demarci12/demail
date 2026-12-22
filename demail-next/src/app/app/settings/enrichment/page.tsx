@@ -24,7 +24,7 @@ async function ProviderList({ rows, hints, canManage }: { rows: Row[]; hints: Ma
             {t("en.keyEnd", { kind: kindName(p.kind), hint: hints.get(p.id) ?? "?" })}
             {p.base_url ? `, ${p.base_url}` : ""}
           </span>
-          {!p.enabled && <span className="text-amber-700">{t("ru.off")}</span>}
+          {!p.enabled && <span className="text-amber-700">{t("ai.off")}</span>}
           {canManage && (
             <span className="ml-auto flex gap-1">
               <form action={moveProvider.bind(null, p.id, "up")}>

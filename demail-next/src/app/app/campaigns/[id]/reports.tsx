@@ -1,3 +1,5 @@
+import { LocalTimeIn } from "@/components/ui/local-time";
+import { TIME_MARK } from "@/lib/time-mark";
 import { ExternalLink, Share2 } from "lucide-react";
 import { SectionLabel } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
@@ -52,7 +54,7 @@ export function ReportsSection({ campaignId, links, canWrite, t, className }: { 
                   <span className="block text-[11px] text-slate-500">
                     {l.campaign_id ? t("rp.scopeCampaign") : t("rp.scopeWorkspace")}
                     {" · "}
-                    {s === "live" ? (l.expires_at ? t("rp.until", { date: l.expires_at.slice(0, 10) }) : t("rp.noExpiry")) : t(`rp.state.${s}`)}
+                    {s === "live" ? (l.expires_at ? <LocalTimeIn text={t("rp.until", { date: TIME_MARK })} iso={l.expires_at} style="day" /> : t("rp.noExpiry")) : t(`rp.state.${s}`)}
                   </span>
                 </span>
                 {s === "live" && (

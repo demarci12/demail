@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/ui/local-time";
 import Link from "next/link";
 import { Suspense } from "react";
 import { MailCheck, MousePointerClick, Reply, Send, TriangleAlert } from "lucide-react";
@@ -203,7 +204,7 @@ async function AnalyticsBody({ range, metric, campaignId, href }: { range: Analy
                         <span className="flex items-center gap-2">
                           <Reply aria-hidden="true" className="size-3.5 text-amber-500" />
                           <span className="min-w-0 flex-1 truncate font-medium text-slate-900">{r.from}</span>
-                          <time dateTime={r.at} className="font-mono text-[11px] text-slate-500">{r.at.slice(0, 10)}</time>
+                          <span className="font-mono text-[11px] text-slate-500"><LocalTime iso={r.at} style="day" /></span>
                         </span>
                         {r.subject && <span className="truncate pl-5.5 text-slate-500">{r.subject}</span>}
                       </Link>

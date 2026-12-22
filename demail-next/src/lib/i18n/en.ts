@@ -404,6 +404,8 @@ export const en = {
   "ai.on": "On",
   "ai.off": "Off",
   "ai.advanced": "Provider address and model (only for your own key)",
+  "ak.forDevs": "For developers connecting their own software to Demail. You do not need this to find leads or send campaigns.",
+  "whk.forDevs": "For developers: Demail tells your own software when something happens. You do not need this to find leads or send campaigns.",
   "cd.back": "Back to contacts",
   "cd.saved": "Saved.",
   "cd.verifyAgain": "Verify again",

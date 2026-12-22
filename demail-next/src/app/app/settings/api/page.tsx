@@ -20,6 +20,7 @@ export default async function ApiSettingsPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <Card className="flex flex-col gap-2 text-sm">
+        <p className="font-medium text-slate-900">{t("ak.forDevs")}</p>
         <p>
           {t("ak.intro1")} <code>Authorization: Bearer &lt;key&gt;</code> {t("ak.intro2")} <code>/api/v1</code>. {t("ak.intro3")} <code>/api/v1/openapi.json</code>. {t("ak.intro4")}
         </p>

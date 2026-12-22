@@ -25,6 +25,7 @@ export default async function WebhooksSettingsPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <Card className="flex flex-col gap-2 text-sm">
+        <p className="font-medium text-slate-900">{t("whk.forDevs")}</p>
         <p>
           {t("whk.intro1")} <code>Demail-Signature: t=&lt;unix seconds&gt;,v1=&lt;hex&gt;</code>{t("whk.intro2")} <code>&lt;t&gt;.&lt;raw body&gt;</code> {t("whk.intro3")}
         </p>

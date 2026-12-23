@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Card, PageFrame } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/input";
-import { applyMapping, guessMapping, importEmail, mergeDuplicateContacts, parseCsv, readTimezones, type ColumnTarget } from "@/lib/csv";
+import { applyMapping, decodeCsvBytes, guessMapping, importEmail, mergeDuplicateContacts, parseCsvText, readTimezones, type ColumnTarget } from "@/lib/csv";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n";
+import { looksOldOffice, looksZipped, readSheet, SheetFailure, sheetToTable, type SheetError } from "@/lib/xlsx";
 import { importContacts, importLabel, verifyPendingContacts, type ImportResult } from "../actions";
 
 const LABELS: Record<ColumnTarget, MessageKey> = {
@@ -20,6 +21,13 @@ const LABELS: Record<ColumnTarget, MessageKey> = {
   timezone: "cf.timezone",
   custom: "ci.custom",
   ignore: "ci.ignore",
+};
+
+const SHEET_ERRORS: Record<SheetError, MessageKey> = {
+  old_excel: "ci.oldExcel",
+  locked: "ci.locked",
+  damaged: "ci.damaged",
+  too_large: "ci.tooLarge",
 };
 
 export default function ImportPage() {
@@ -50,13 +58,14 @@ export default function ImportPage() {
     setMapping({});
     if (!file) return;
     try {
-      const parsed = await parseCsv(file);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const parsed = looksZipped(bytes) || looksOldOffice(bytes) ? sheetToTable(readSheet(bytes)) : parseCsvText(decodeCsvBytes(bytes));
       if (version !== fileVersion.current) return;
       setHeaders(parsed.headers);
       setRows(parsed.rows);
       setMapping(guessMapping(parsed.headers, parsed.rows));
-    } catch {
-      if (version === fileVersion.current) setError(t("ci.readerr"));
+    } catch (e) {
+      if (version === fileVersion.current) setError(t(e instanceof SheetFailure ? SHEET_ERRORS[e.code] : "ci.readerr"));
     }
   }
 
@@ -130,7 +139,7 @@ export default function ImportPage() {
       </ol>
       <Card className="flex flex-col gap-3">
         <Field label={t("ci.upload")}>
-          <input type="file" accept=".csv,text/csv" disabled={busy} onChange={(e) => onFile(e.target.files?.[0])} className="text-sm" />
+          <input type="file" accept=".csv,.xlsx,.xls,text/csv" disabled={busy} onChange={(e) => onFile(e.target.files?.[0])} className="text-sm" />
         </Field>
         <p className="text-xs text-slate-500">{t("ci.hint")}</p>
       </Card>

@@ -470,6 +470,8 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "whk.removeSureOn": "Ez a cím nem kap több értesítést, az aláíró kulcsa és a kézbesítési előzményei törlődnek. Ha újra hozzáadja, új kulcsot kap. Ha csak átmenetileg állítaná le, inkább kapcsolja ki.",
   "whk.removeYes": "Igen, eltávolítom ezt a címet",
   "lf.foreignEmail": "Nem a cég saját webcíméhez tartozik. Lehet, hogy másé, ezért írás előtt ellenőrizze.",
+  "ci.fullName": "Teljes név (keresztnév elöl)",
+  "ci.fullNameLast": "Teljes név (vezetéknév elöl)",
   "cd.back": "Vissza a névjegyekhez",
   "cd.saved": "Mentve.",
   "cd.verifyAgain": "Ellenőrzés újra",

@@ -469,6 +469,8 @@ export const en = {
   "whk.removeSureOn": "This address stops getting updates, and its signing secret and delivery history are deleted. Adding it again creates a new secret. To stop it for a while, turn it off instead.",
   "whk.removeYes": "Yes, remove this address",
   "lf.foreignEmail": "Not on this business's own website address. It may belong to someone else, so check it before writing.",
+  "ci.fullName": "Full name (first name first)",
+  "ci.fullNameLast": "Full name (last name first)",
   "cd.back": "Back to contacts",
   "cd.saved": "Saved.",
   "cd.verifyAgain": "Verify again",

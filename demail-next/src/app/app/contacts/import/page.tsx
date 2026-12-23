@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Card, PageFrame } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/input";
-import { applyMapping, CONTACT_FIELDS, guessTarget, importEmail, mergeDuplicateContacts, parseCsv, readTimezones, type ColumnTarget } from "@/lib/csv";
+import { applyMapping, guessMapping, importEmail, mergeDuplicateContacts, parseCsv, readTimezones, type ColumnTarget } from "@/lib/csv";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n";
 import { importContacts, importLabel, verifyPendingContacts, type ImportResult } from "../actions";
@@ -13,6 +13,8 @@ const LABELS: Record<ColumnTarget, MessageKey> = {
   email: "contacts.col.email",
   first_name: "cf.first",
   last_name: "cf.last",
+  full_name: "ci.fullName",
+  full_name_last: "ci.fullNameLast",
   company: "contacts.col.company",
   phone: "cf.phone",
   timezone: "cf.timezone",
@@ -52,7 +54,7 @@ export default function ImportPage() {
       if (version !== fileVersion.current) return;
       setHeaders(parsed.headers);
       setRows(parsed.rows);
-      setMapping(Object.fromEntries(parsed.headers.map((h) => [h, guessTarget(h)])));
+      setMapping(guessMapping(parsed.headers, parsed.rows));
     } catch {
       if (version === fileVersion.current) setError(t("ci.readerr"));
     }
@@ -139,7 +141,7 @@ export default function ImportPage() {
             <div key={h} className="grid gap-1 text-sm sm:grid-cols-2 sm:items-center sm:gap-3">
               <span className="min-w-0 break-words">{h}</span>
               <Select aria-label={h} value={mapping[h]} onChange={(e) => setMapping({ ...mapping, [h]: e.target.value as ColumnTarget })}>
-                {[...CONTACT_FIELDS, "custom", "ignore"].map((o) => (
+                {["email", "first_name", "last_name", "full_name", "full_name_last", "company", "phone", "timezone", "custom", "ignore"].map((o) => (
                   <option key={o} value={o}>
                     {t(LABELS[o as ColumnTarget])}
                   </option>
@@ -173,7 +175,14 @@ export default function ImportPage() {
             <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 px-3 text-sm">
               {valid.slice(0, 5).map((row) => (
                 <li key={row.email} className="flex flex-col gap-1 py-2 sm:flex-row sm:justify-between sm:gap-3">
-                  <span className="break-all">{row.email}</span>
+                  <span className="min-w-0">
+                    <span className="block break-all">{row.email}</span>
+                    {(row.first_name || row.last_name) && (
+                      <span className="block break-words text-xs text-slate-500">
+                        {[row.first_name && `${t("cf.first")}: ${row.first_name}`, row.last_name && `${t("cf.last")}: ${row.last_name}`].filter(Boolean).join(", ")}
+                      </span>
+                    )}
+                  </span>
                   {row.company && <span className="min-w-0 break-words text-slate-600">{row.company}</span>}
                 </li>
               ))}

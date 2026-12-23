@@ -3,8 +3,8 @@ import { normalizeTimezone } from "@/lib/timezone";
 
 export const CONTACT_FIELDS = ["email", "first_name", "last_name", "company", "phone", "timezone"] as const;
 export type ContactField = (typeof CONTACT_FIELDS)[number];
-// A column maps to a core field, to a custom field under its own header, or is ignored.
-export type ColumnTarget = ContactField | "custom" | "ignore";
+// A column maps to a core field, to a whole name that is split in two, to a custom field under its own header, or is ignored.
+export type ColumnTarget = ContactField | "full_name" | "full_name_last" | "custom" | "ignore";
 export type ImportRow = Partial<Record<ContactField, string>> & { custom?: Record<string, string> };
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -99,16 +99,82 @@ export function guessTarget(header: string): ColumnTarget {
   return "custom";
 }
 
+// What people and other tools call these columns, in English and Hungarian, best match first. Compared without accents, case or punctuation.
+const NAMES: [ColumnTarget, string[]][] = [
+  ["email", ["email", "e mail", "email address", "e mail address", "email cim", "e mail cim", "work email", "business email", "primary email", "ceges email", "ceges e mail", "mail", "emailcim", "kapcsolattarto email"]],
+  ["first_name", ["first name", "firstname", "given name", "keresztnev", "utonev"]],
+  ["last_name", ["last name", "lastname", "surname", "family name", "vezeteknev", "csaladnev"]],
+  ["company", ["company", "company name", "organization", "organisation", "organization name", "account name", "business name", "ceg", "cegnev", "ceg neve", "vallalkozas", "vallalkozas neve", "munkahely"]],
+  ["phone", ["phone", "phone number", "mobile", "mobile phone", "mobile number", "work phone", "tel", "telephone", "telefon", "telefonszam", "telefon szam", "mobil", "mobilszam", "mobiltelefon"]],
+  ["timezone", ["timezone", "time zone", "idozona"]],
+];
+const WHOLE_NAMES: [ColumnTarget, string[]][] = [
+  ["full_name_last", ["teljes nev", "nev", "kapcsolattarto", "kapcsolattarto neve"]],
+  ["full_name", ["full name", "fullname", "contact name", "name"]],
+];
+const BUSINESS = /(^|[\s,])(kft|bt|zrt|nyrt|kkt|llc|ltd|inc|gmbh|corp)\.?$/i;
+const plain = (header: string) => header.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+// First guess for the import screen. Each field gets at most one column, so a second e-mail or phone column is kept as a custom field.
+export function guessMapping(headers: string[], rows: Record<string, string>[] = []): Record<string, ColumnTarget> {
+  const mapping: Record<string, ColumnTarget> = Object.fromEntries(headers.map((h) => [h, "custom"]));
+  const find = (names: string[]) => {
+    for (const name of names) {
+      const header = headers.find((h) => mapping[h] === "custom" && plain(h) === name);
+      if (header !== undefined) return header;
+    }
+  };
+  for (const [target, names] of NAMES) {
+    const header = find(names);
+    if (header !== undefined) mapping[header] = target;
+  }
+  const taken = new Set(Object.values(mapping));
+  for (const [target, names] of WHOLE_NAMES) {
+    const header = find(names);
+    if (header === undefined) continue;
+    // A list of businesses often calls the company column just "name".
+    if (rows.some((row) => BUSINESS.test((row[header] ?? "").trim()))) {
+      if (!taken.has("company")) mapping[header] = "company";
+    } else if (!taken.has("first_name") && !taken.has("last_name")) {
+      mapping[header] = target;
+    }
+    break;
+  }
+  return mapping;
+}
+
+const TITLE = /^(dr|prof|ifj|id|özv|mr|mrs|ms)\.?$/i;
+// "Kovács Anna" or "Anna Kovacs" in two; "Kovács, Anna" is always last name first. A title stays with the last name.
+export function splitName(name: string, lastFirst: boolean): { first_name?: string; last_name?: string } {
+  const comma = name.indexOf(",");
+  if (comma > 0 && name.slice(comma + 1).trim()) return { first_name: name.slice(comma + 1).trim(), last_name: name.slice(0, comma).trim() };
+  const words = name.replace(/,/g, " ").trim().split(/\s+/).filter(Boolean);
+  let titles = 0;
+  while (titles < words.length - 1 && TITLE.test(words[titles])) titles++;
+  const title = words.slice(0, titles);
+  const [head, ...rest] = words.slice(titles);
+  if (!head) return {};
+  // One word after a title is a last name ("Dr. Kovács"); one word alone is what people are called.
+  if (!rest.length) return titles ? { last_name: words.join(" ") } : { first_name: head };
+  return lastFirst
+    ? { first_name: rest.join(" "), last_name: [...title, head].join(" ") }
+    : { first_name: head, last_name: [...title, ...rest].join(" ") };
+}
+
 export function applyMapping(rows: Record<string, string>[], mapping: Record<string, ColumnTarget>): ImportRow[] {
   return rows.map((row) => {
     const out: ImportRow = {};
+    let whole: ReturnType<typeof splitName> = {};
     for (const [header, target] of Object.entries(mapping)) {
       const raw = row[header] ?? "";
       if (!raw.trim() || target === "ignore") continue;
       const value = target === "first_name" || target === "last_name" ? raw : raw.trim();
-      if (target === "custom") (out.custom ??= {})[header] = value;
+      if (target === "full_name" || target === "full_name_last") whole = splitName(raw, target === "full_name_last");
+      else if (target === "custom") (out.custom ??= {})[header] = value;
       else out[target] = value;
     }
+    // Separate name columns win over a whole name.
+    if (!out.first_name && !out.last_name) Object.assign(out, whole);
     return out;
   });
 }

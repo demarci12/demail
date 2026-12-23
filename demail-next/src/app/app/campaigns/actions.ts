@@ -42,7 +42,8 @@ function settings(formData: FormData) {
   });
 }
 export async function createCampaign(formData: FormData) {
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) redirect("/app/campaigns/new?error=" + encodeURIComponent("Your role can only view this workspace."));
   const parsed = settings(formData);
   if (!parsed.success) redirect("/app/campaigns/new?error=" + encodeURIComponent("Check the name, timezone and send window."));
   const { data, error } = await supabase.from("campaigns").insert({ ...parsed.data, organization_id: org.id }).select("id").single();

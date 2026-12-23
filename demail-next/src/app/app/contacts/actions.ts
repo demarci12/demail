@@ -26,6 +26,7 @@ const contactSchema = z.object({
     return name;
   }),
 });
+const VIEW_ONLY = "Your role can only view this workspace.";
 const BAD_TIMEZONE = "Unknown timezone. Use a name like Europe/Budapest, or leave it empty.";
 const BAD_CONTACT = "Check the email address and use plain-text names of up to 50 characters.";
 function problem(error: z.ZodError) {
@@ -44,7 +45,8 @@ function fields(formData: FormData) {
 }
 
 export async function createContact(formData: FormData) {
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) redirect("/app/contacts/new?error=" + encodeURIComponent(VIEW_ONLY));
   const parsed = fields(formData);
   if (!parsed.success) redirect("/app/contacts/new?error=" + problem(parsed.error));
   const { data, error } = await supabase.from("contacts").insert({ ...parsed.data, organization_id: org.id }).select("id").single();
@@ -55,7 +57,7 @@ export async function createContact(formData: FormData) {
 
 export async function updateContact(id: string, formData: FormData) {
   const { supabase, org, canWrite } = await getOrgContext();
-  if (!canWrite) redirect(`/app/contacts/${id}?error=` + encodeURIComponent("Your role can only view this workspace."));
+  if (!canWrite) redirect(`/app/contacts/${id}?error=` + encodeURIComponent(VIEW_ONLY));
   const parsed = fields(formData);
   if (!parsed.success) redirect(`/app/contacts/${id}?error=` + problem(parsed.error));
   const { data: stored } = await supabase.from("contacts").select("custom_fields").eq("id", id).eq("organization_id", org.id).maybeSingle();
@@ -78,7 +80,8 @@ export async function deleteContact(id: string) {
 }
 
 export async function createLabel(returnTo: string, formData: FormData) {
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) redirect("/app/contacts?error=" + encodeURIComponent(VIEW_ONLY));
   const name = String(formData.get("name") ?? "").trim();
   const dest = returnTo.startsWith("/app/") ? returnTo : "/app/contacts";
   const { error } = name ? await supabase.from("labels").insert({ name: name.slice(0, 60), organization_id: org.id }) : { error: null };
@@ -89,7 +92,8 @@ export async function createLabel(returnTo: string, formData: FormData) {
 }
 
 export async function setContactLabel(contactId: string, labelId: string, on: boolean) {
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) redirect(`/app/contacts/${contactId}?error=${encodeURIComponent(VIEW_ONLY)}`);
   // Composite foreign keys reject a label or contact from another organization.
   const { error } = on
     ? await supabase.from("contact_labels").upsert({ contact_id: contactId, label_id: labelId, organization_id: org.id })
@@ -122,7 +126,8 @@ function chunks<T>(list: T[], size: number): T[][] {
 
 // Finds or creates a label for an import, so the imported contacts can be picked as a campaign audience.
 export async function importLabel(name: string): Promise<{ id?: string; error?: string }> {
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) return { error: VIEW_ONLY };
   const clean = name.trim().slice(0, 60);
   if (!clean) return {};
   const { error } = await supabase.from("labels").insert({ name: clean, organization_id: org.id });
@@ -134,7 +139,8 @@ export async function importLabel(name: string): Promise<{ id?: string; error?: 
 
 export async function importContacts(rows: unknown, labelId?: string): Promise<ImportResult> {
   const result: ImportResult = { created: 0, updated: 0, skipped: 0, invalid: 0 };
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) return { ...result, error: VIEW_ONLY };
   const parsed = importSchema.safeParse(rows);
   if (!parsed.success) return { ...result, error: "The file could not be read. Check the column mapping." };
   if (labelId !== undefined && !z.string().uuid().safeParse(labelId).success) return { ...result, error: "Could not create the label." };
@@ -175,7 +181,8 @@ export async function importContacts(rows: unknown, labelId?: string): Promise<I
 
 // Verifies the caller's own contacts: the ids are read through RLS first, so another workspace's contact is never touched.
 export async function verifyContacts(ids: string[]): Promise<{ checked: number; invalid: number; error?: string }> {
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) return { checked: 0, invalid: 0, error: VIEW_ONLY };
   const list = z.array(z.string().uuid()).max(100).safeParse(ids);
   if (!list.success) return { checked: 0, invalid: 0, error: "Could not read the contact list." };
   const { data } = await supabase.from("contacts").select("id, organization_id, email").eq("organization_id", org.id).in("id", list.data);
@@ -190,7 +197,8 @@ export async function verifyContacts(ids: string[]): Promise<{ checked: number; 
 
 // Verifies the next slice of this workspace's contacts that have no result yet; the import page calls it until none remain.
 export async function verifyPendingContacts(): Promise<{ checked: number; invalid: number; remaining: number; error?: string }> {
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) return { checked: 0, invalid: 0, remaining: 0, error: VIEW_ONLY };
   const { data } = await supabase.from("contacts").select("id, organization_id, email").eq("organization_id", org.id).is("verify_status", null).order("created_at").limit(50);
   try {
     const out = await verifyTargets(data ?? []);

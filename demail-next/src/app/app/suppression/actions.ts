@@ -9,7 +9,8 @@ const schema = z.object({
   reason: z.string().trim().max(300).optional().transform((v) => v || null),
 });
 export async function addSuppression(formData: FormData) {
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) redirect("/app/suppression?error=" + encodeURIComponent("Your role can only view this workspace."));
   const parsed = schema.safeParse({ email: formData.get("email"), reason: formData.get("reason") ?? undefined });
   if (!parsed.success) redirect("/app/suppression?error=" + encodeURIComponent("Enter a valid email address."));
   const { error } = await supabase.from("suppressed_recipients").insert({ ...parsed.data, organization_id: org.id, source: "manual" });

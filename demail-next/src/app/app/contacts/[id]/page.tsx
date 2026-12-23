@@ -118,7 +118,7 @@ export default async function ContactPage({
       {sp.msg && <Alert tone="info">{sp.msg}</Alert>}
       <Card className="flex items-center justify-between gap-3">
         <VerifyBadge status={contact.verify_status} reason={contact.verify_reason} suggestion={contact.verify_suggestion} flags={contact.verify_flags} verifiedAt={contact.verified_at} />
-        <form
+        {canWrite && <form
           action={async () => {
             "use server";
             await verifyContacts([id]);
@@ -127,7 +127,7 @@ export default async function ContactPage({
           <Button type="submit" variant="secondary">
             {contact.verify_status ? t("cd.verifyAgain") : t("cd.verifyNow")}
           </Button>
-        </form>
+        </form>}
       </Card>
       {!contact.subscribed && <Alert tone="info">{t("cd.unsub")}</Alert>}
       <ResearchCard id={id} custom={contact.custom_fields} error={sp.rs_error} message={sp.rs_msg} />

@@ -61,7 +61,8 @@ export async function deleteSegment(id: string) {
 
 // Enrolls every subscribed match now. Suppressed addresses are skipped by enroll_contacts itself.
 export async function enrollSegment(id: string, formData: FormData) {
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) go(`/app/segments/${id}`, "error", "Your role can only view this workspace.");
   const here = `/app/segments/${id}`;
   const campaignId = String(formData.get("campaign_id") ?? "");
   if (!uuid.safeParse(id).success || !uuid.safeParse(campaignId).success) go(here, "error", "Pick a campaign.");
@@ -90,7 +91,8 @@ export async function enrollSegment(id: string, formData: FormData) {
 
 // Paid provider calls for the first matches of a segment, only on this click and capped per click and per day.
 export async function enrichSegment(id: string, formData: FormData) {
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) go(`/app/segments/${id}`, "error", "Your role can only view this workspace.");
   const here = `/app/segments/${id}`;
   const op = String(formData.get("op") ?? "");
   if (!uuid.safeParse(id).success || !["phone", "email", "consensus"].includes(op)) go(here, "error", "Pick an action.");

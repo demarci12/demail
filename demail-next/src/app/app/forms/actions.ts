@@ -16,6 +16,7 @@ function back(id: string, key: "error" | "msg", message: string): never {
 async function loadForm(id: string) {
   if (!uuid.safeParse(id).success) redirect(LIST);
   const ctx = await getOrgContext();
+  if (!ctx.canWrite) return back(id, "error", "Your role can only view this workspace.");
   const { data: form } = await ctx.supabase.from("forms").select("id, fields, title").eq("id", id).eq("organization_id", ctx.org.id).maybeSingle();
   if (!form) redirect(LIST);
   return { ...ctx, form };
@@ -58,7 +59,8 @@ function fieldIndex(id: string, index: number, fields: FormField[]) {
 }
 
 export async function createForm(formData: FormData) {
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) return fail("Your role can only view this workspace.");
   const name = cleanText(formData.get("name"), 100);
   if (!name) return fail("Give the form a name of 1 to 100 characters.");
   const { data, error } = await supabase.from("forms").insert({ organization_id: org.id, name }).select("id").single();

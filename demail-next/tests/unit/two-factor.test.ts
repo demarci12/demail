@@ -41,3 +41,28 @@ test("every download and connect address in the app checks the second step", () 
   });
   expect(open).toEqual([]);
 });
+
+// Some writes run with the service role or change no rows without an error, so the database alone does not tell a view-only member no.
+test("every workspace action checks the role, except those about your own account", () => {
+  const own = ["openClient", "openNotification", "markAllRead", "clearRead", "saveNotificationSettings", "saveName", "changeEmail", "changePassword", "leaveWorkspace", "researchContact"];
+  const dir = join(process.cwd(), "src/app/app");
+  const open: string[] = [];
+  let checked = 0;
+  for (const file of readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith("actions.ts"))) {
+    const code = new Map<string, string>();
+    for (const part of readFileSync(join(dir, file), "utf8").split(/^(?=(?:export )?(?:async )?function )/m)) {
+      const name = /^(?:export )?(?:async )?function (\w+)/.exec(part)?.[1];
+      if (name) code.set(name, part);
+    }
+    const guarded = (name: string, seen: string[] = []): boolean =>
+      /\b(canWrite|canManage)\b/.test(code.get(name)!) ||
+      [...code.keys()].some((other) => other !== name && !seen.includes(other) && new RegExp(`\\b${other}\\(`).test(code.get(name)!) && guarded(other, [...seen, name]));
+    for (const [name, part] of code) {
+      if (!part.startsWith("export")) continue;
+      checked++;
+      if (!own.includes(name) && !guarded(name)) open.push(`${file} ${name}`);
+    }
+  }
+  expect(checked).toBeGreaterThan(80);
+  expect(open).toEqual([]);
+});

@@ -54,7 +54,8 @@ export async function releaseClient(clientId: string) {
   return done("The client workspace was released. Its own members keep it, and agency staff no longer reach it.");
 }
 export async function leaveAgency() {
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canManage } = await getOrgContext();
+  if (!canManage) return fail(detachMessage("owner"));
   if (!org.agency_id) return fail("This workspace is not managed by an agency.");
   const { error } = await supabase.rpc("detach_client_workspace", { p_client: org.id });
   if (error) return fail(detachMessage(error.message));

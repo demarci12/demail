@@ -25,6 +25,7 @@ export async function bulkContacts(formData: FormData) {
   const { supabase, org, canManage } = ctx;
   const returnTo = String(formData.get("return") ?? "/app/contacts");
   const ids = [...new Set(formData.getAll("id").map(String))];
+  if (!ctx.canWrite) done(returnTo, "error", "Your role can only view this workspace.");
   if (ids.length === 0) done(returnTo, "error", "Tick at least one contact.");
   if (ids.length > MAX_SELECTED || !ids.every((i) => uuid.safeParse(i).success)) done(returnTo, "error", `Select up to ${MAX_SELECTED} contacts at a time.`);
   const op = String(formData.get("op") ?? "");

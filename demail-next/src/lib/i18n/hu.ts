@@ -1946,7 +1946,6 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "cn.noProvider": "Ezen a példányon nincs levelezőszolgáltató beállítva.",
   "hm.headline": "Állítsa be kampányait AI-ügynökkel.",
   "hm.tagline": "Csatlakoztassa postafiókját, készítse elő kampányát MCP-n keresztül, és ellenőrizze a Demailben az első küldés előtt.",
-  "hm.pilotAccess": "A pilot bevezetéséhez segítséget biztosítunk. Ha kapott meghívót, jelentkezzen be a munkaterületére.",
   "hm.workflowTitle": "A beállítástól az eredményekig",
   "hm.connectTitle": "Csatlakoztassa a feladót",
   "hm.connectDetail": "Használjon Google-, Microsoft- vagy SMTP-feladót, és ellenőrizze az állapotát a munkaterületen.",

@@ -5,6 +5,14 @@ import { currentPortal } from "@/lib/portal";
 import { Landing } from "./landing";
 import { getLocale, getT } from "@/lib/i18n/server";
 
+export async function generateMetadata() {
+  if ((await getLocale()) !== "en") return {};
+  return {
+    title: "Demail | AI-powered cold email outreach",
+    description: "Warm up your mailboxes, test inbox placement and run personalized email campaigns with your AI agent. Manage replies in one inbox.",
+  };
+}
+
 export default async function Home() {
   if (await currentPortal()) redirect("/login");
   if ((await getLocale()) === "en") return <Landing />;
@@ -29,7 +37,7 @@ export default async function Home() {
         <div className="space-y-5">
           <h1 className="max-w-[13ch] text-4xl leading-[1.05] font-semibold tracking-tight sm:text-5xl lg:text-6xl">{t("hm.headline")}</h1>
           <p className="max-w-md text-base leading-relaxed text-sky-50/85 sm:text-lg">{t("hm.tagline")}</p>
-          <p className="max-w-sm text-sm leading-relaxed text-sky-100/85">{t("hm.pilotAccess")}</p>
+          <Link href="/signup" className="inline-flex rounded-lg bg-sky-300 px-5 py-3 font-semibold text-slate-950 hover:bg-sky-200">{t("auth.signup")}</Link>
         </div>
         <div className="rounded-2xl border border-white/15 bg-white/8 p-5 sm:p-7">
           <h2 className="mb-2 text-lg font-semibold tracking-tight">{t("hm.workflowTitle")}</h2>

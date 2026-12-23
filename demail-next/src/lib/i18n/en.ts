@@ -1945,7 +1945,6 @@ export const en = {
   "cn.noProvider": "No mail provider is set up on this instance.",
   "hm.headline": "Set up outreach with your AI agent.",
   "hm.tagline": "Connect your mailbox, prepare a campaign through MCP, and review it in Demail before the first send.",
-  "hm.pilotAccess": "The hosted pilot uses assisted onboarding. If you have an invitation, sign in to your workspace.",
   "hm.workflowTitle": "From setup to results",
   "hm.connectTitle": "Connect your sender",
   "hm.connectDetail": "Use a Google, Microsoft or SMTP sender and check its readiness in the workspace.",

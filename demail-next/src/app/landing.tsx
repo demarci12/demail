@@ -1,43 +1,19 @@
 "use client";
+import Link from "next/link";
 import { useRef, useState } from "react";
 import "./landing.css";
 
 const commands = [
-  "demail inboxes plan --count 2 --domain northline.example",
+  "demail inboxes check --domain northline.example",
   "demail warmup report --last 7d",
   "demail campaign preview agencies",
   "demail replies list --campaign agencies",
 ];
-function pilotMessage(provider: string) {
-  return (
-    "Hi, I’d like to try a guided Demail pilot. Our team uses " +
-    provider +
-    ". Could you confirm the pilot fee and available onboarding dates?"
-  );
-}
 export function Landing() {
   const [open, setOpen] = useState(false);
   const [terminal, setTerminal] = useState(false);
   const [stage, setStage] = useState(0);
-  const [message, setMessage] = useState(pilotMessage("Google Workspace"));
-  const [notice, setNotice] = useState("");
-  const dialog = useRef<HTMLDialogElement>(null);
-  const textarea = useRef<HTMLTextAreaElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  function requestPilot() {
-    setOpen(false);
-    setNotice("");
-    dialog.current?.showModal();
-  }
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(message);
-      setNotice("Copied. Paste it into your email reply.");
-    } catch {
-      textarea.current?.select();
-      setNotice("Use your device’s Copy command, then paste into your reply.");
-    }
-  }
   function advance() {
     setStage((stage + 1) % commands.length);
     requestAnimationFrame(() => {
@@ -121,8 +97,8 @@ export function Landing() {
                 <a href="#demo" onClick={() => setOpen(false)}>
                   Product demo
                 </a>
-                <a href="#roadmap" onClick={() => setOpen(false)}>
-                  Roadmap
+                <a href="#features" onClick={() => setOpen(false)}>
+                  Features
                 </a>
                 <a href="#pricing" onClick={() => setOpen(false)}>
                   Pricing
@@ -138,12 +114,12 @@ export function Landing() {
                 <a className="textlink" href="/login">
                   Sign in
                 </a>
-                <button className="btn request" onClick={requestPilot}>
-                  Request a pilot{" "}
+                <Link className="btn" href="/signup">
+                  Get started{" "}
                   <svg aria-hidden="true">
                     <use href="#arrow" />
                   </svg>
-                </button>
+                </Link>
                 <button
                   className="menu"
                   aria-label="Toggle navigation"
@@ -162,18 +138,18 @@ export function Landing() {
                 Cold outreach,<span>set up by AI.</span>
               </h1>
               <p>
-                Ask your agent to warm up your mailboxes, check where test emails land and prepare your
-                campaign for approval.
+                Warm up your mailboxes, check inbox placement and let your AI agent prepare personalized
+                campaigns. You approve each launch.
               </p>
               <div className="row">
-                <a className="btn" href="#demo">
-                  Try the demo{" "}
+                <Link className="btn" href="/signup">
+                  Get started{" "}
                   <svg aria-hidden="true">
                     <use href="#arrow" />
                   </svg>
-                </a>
-                <a className="btn secondary" href="#pricing">
-                  See pricing
+                </Link>
+                <a className="btn secondary" href="#demo">
+                  See how it works
                 </a>
               </div>
             </div>
@@ -181,11 +157,10 @@ export function Landing() {
         </div>
         <section id="demo" className="wrap">
           <div className="center">
-            <div className="label">Interactive product preview</div>
-            <h2>Start in Claude or the CLI</h2>
+            <div className="label">Interactive demo</div>
+            <h2>From a brief to the first reply</h2>
             <p className="intro">
-              See how an agent could take you from mailbox setup to your first reply. Both previews use sample
-              data and send nothing.
+              Walk through a sample campaign. The Claude and CLI previews use example data and send nothing.
             </p>
             <div className="switch" role="group" aria-label="Preview interface">
               <button aria-pressed={!terminal} onClick={() => setTerminal(false)}>
@@ -233,24 +208,24 @@ export function Landing() {
                     <pre>$ {commands[stage]}</pre>
                   ) : (
                     <p>
-                      “Set up two premium inboxes for Northline. Warm them up, then draft a campaign for the
-                      agencies in my CSV. Ask me before buying or sending anything.”
+                      “Check both Northline mailboxes before we contact the agencies in my CSV. Flag anything
+                      I need to fix before we send.”
                     </p>
                   )}
                   <p>
-                    I found your domain. Review the mailbox order and approve access with your provider. I’ll
-                    check the connection and email authentication next.
+                    Both mailboxes are connected. Your domain passed its authentication checks. Let’s review
+                    where your warmup messages landed before we set the daily limit.
                   </p>
                   <div className="meta">
-                    <span>Premium inboxes</span>
-                    <b>2 requested</b>
+                    <span>Mailboxes</span>
+                    <b>2 connected</b>
                   </div>
                   <div className="meta">
-                    <span>Purchase</span>
-                    <b>Awaiting approval</b>
+                    <span>SPF and DKIM</span>
+                    <b>Passed</b>
                   </div>
                   <button onClick={advance} className="btn next">
-                    Simulate setup →
+                    Check warmup →
                   </button>
                 </>
               )}
@@ -354,75 +329,72 @@ export function Landing() {
           </div>
         </section>
 
-        <section id="roadmap" className="wrap">
-          <div className="label">Product roadmap</div>
-          <h2>What you can try and what’s next</h2>
+        <section id="features" className="wrap">
+          <div className="label">Features</div>
+          <h2>Know when to send and when to stop.</h2>
           <div className="path">
             <article>
-              <div className="label">Guided pilot</div>
-              <h3>Campaigns and replies</h3>
+              <div className="label">Deliverability</div>
+              <h3>Check where emails land</h3>
               <p>
-                Bring your mailbox and a CSV. Prepare a sequence with an MCP-compatible agent, set sending
-                limits and track replies and bounces in Demail.
+                Warm up connected mailboxes gradually. Send a placement test and see which messages reached
+                the inbox and which landed in spam.
               </p>
             </article>
             <article>
-              <div className="label">Planned</div>
-              <h3>Premium inboxes</h3>
+              <div className="label">Campaigns</div>
+              <h3>Review the exact email</h3>
               <p>
-                Order managed mailboxes, start warmup and check inbox placement from Claude or the command
-                line. Approve purchases and launches in the same workflow.
+                Give your agent a brief and a contact list. Preview the message for a real recipient, set
+                daily limits and choose when each follow-up goes out.
               </p>
             </article>
             <article>
-              <div className="label">Later</div>
-              <h3>Built-in lead database</h3>
+              <div className="label">Unified inbox</div>
+              <h3>Pick up the conversation</h3>
               <p>
-                Describe the companies and roles you want to reach. Review matching leads and add them to a
-                sequence without importing a CSV.
+                Answer replies across mailboxes in Unibox. Turn on stop-on-reply so a prospect who just
+                answered won’t get another scheduled nudge.
               </p>
             </article>
           </div>
         </section>
-        <section id="pricing" className="pilot">
+        <section id="pricing" className="pricing">
           <div className="wrap split">
             <div>
-              <div className="label">Pricing · Guided pilot</div>
-              <h2>One mailbox, one campaign.</h2>
+              <div className="label">Pricing</div>
+              <h2>Demail Outreach</h2>
               <div className="price">
                 $99 <span>for 30 days</span>
               </div>
-              <div className="terms">Proposed one-time fee in USD. No automatic renewal.</div>
               <p>
-                We’ll help your team test one campaign in your own inboxes before you reach out to prospects.
+                Connect your mailboxes and bring your contact list. Run personalized sequences and manage
+                replies in one workspace.
               </p>
-              <button className="btn request" onClick={requestPilot}>
-                Request a pilot{" "}
+              <Link className="btn" href="/signup">
+                Create your account{" "}
                 <svg aria-hidden="true">
                   <use href="#arrow" />
                 </svg>
-              </button>
+              </Link>
             </div>
             <ul className="offer">
-              <li>Connect your mailbox and check delivery</li>
-              <li>Preview an email and one follow-up</li>
-              <li>Test what happens after a reply or unsubscribe</li>
-              <li>Review sends, replies and bounces together</li>
+              <li>AI campaign setup through MCP</li>
+              <li>Mailbox warmup and inbox placement tests</li>
+              <li>Personalized follow-ups and daily sending limits</li>
+              <li>Unified inbox, reply tracking and bounce reports</li>
             </ul>
           </div>
           <p className="terms wrap">
-            Bring your own mailbox and contact list. You pay your provider for email hosting and your domain.
-            Premium inboxes and lead data are outside the pilot.
+            USD. Your mailbox provider and domain registrar bill you separately. Warmup requires at least two
+            connected mailboxes. Lead data is not included.
           </p>
         </section>
         <section className="wrap comparison" id="compare">
           <div className="label">Compare plans</div>
-          <h2>What does each plan include?</h2>
-          <p>
-            Choose a guided first campaign or compare the monthly sending limits of three outreach
-            subscriptions.
-          </p>
-          <table aria-label="Guided pilot and monthly outreach subscriptions">
+          <h2>How Demail compares</h2>
+          <p>Compare sending limits, mailbox warmup and AI tools across four outreach plans.</p>
+          <table aria-label="Email outreach plans">
             <thead>
               <tr>
                 <th>Plan</th>
@@ -433,12 +405,10 @@ export function Landing() {
             </thead>
             <tbody>
               <tr>
-                <th scope="row">Demail · Pilot</th>
-                <td data-label="Price">$99 once (proposed)</td>
-                <td data-label="Sending scope">One 30-day campaign with an agreed daily cap</td>
-                <td data-label="Includes">
-                  Guided setup with your mailbox, a test send and a results review
-                </td>
+                <th scope="row">Demail · Outreach</th>
+                <td data-label="Price">$99 / 30 days</td>
+                <td data-label="Sending scope">Daily limits per mailbox and workspace</td>
+                <td data-label="Includes">MCP campaign setup, warmup, placement tests and unified replies</td>
               </tr>
               <tr>
                 <th scope="row">
@@ -480,16 +450,16 @@ export function Landing() {
             <details>
               <summary>Can I use Claude or the CLI today?</summary>
               <p>
-                The Claude app and Demail CLI examples are previews. The guided pilot uses an MCP-compatible
-                client for setup and the Demail dashboard for launch approval.
+                Connect an MCP-compatible AI client that supports custom authorization headers. Review and
+                approve the campaign in Demail. The dedicated Claude app and CLI workflows shown above are
+                previews.
               </p>
             </details>
             <details>
               <summary>How does warmup work?</summary>
               <p>
                 At least two connected mailboxes in your workspace exchange messages at a gradually increasing
-                pace. Demail tracks where they land and can hold the pace after spam placements. The
-                single-mailbox pilot starts with an established sender.
+                pace. Demail tracks where they land and can hold the pace after spam placements.
               </p>
             </details>
             <details>
@@ -502,8 +472,8 @@ export function Landing() {
             <details>
               <summary>Which mailboxes can I use?</summary>
               <p>
-                Demail supports Google, Microsoft and SMTP with IMAP. We’ll confirm your provider and sending
-                limits before the pilot.
+                Connect Google or Microsoft accounts, or use SMTP with IMAP for sending and receiving. Set a
+                daily limit for each sender.
               </p>
             </details>
             <details>
@@ -524,15 +494,15 @@ export function Landing() {
             <details>
               <summary>Do I need my own contact list?</summary>
               <p>
-                Yes. Bring a small CSV with email addresses and any fields you want to use, such as first
-                name. You can export your contacts from Demail.
+                Yes. Import a CSV with email addresses and any fields you want to use, such as first name. You
+                can export your contacts from Demail.
               </p>
             </details>
             <details>
-              <summary>How much does the pilot cost?</summary>
+              <summary>Can I buy mailboxes or find leads in Demail?</summary>
               <p>
-                The proposed fee is $99 for 30 days. We confirm the final price and sending limits with you
-                before signup. The pilot includes guided onboarding and a review of your campaign results.
+                Bring your existing mailboxes and contacts. Managed premium inboxes are planned, with a
+                built-in lead database to follow.
               </p>
             </details>
           </div>
@@ -545,43 +515,8 @@ export function Landing() {
           </svg>
           Demail
         </a>
-        <a href="/login">Sign in →</a>
+        <Link href="/signup">Get started →</Link>
       </footer>
-      <dialog ref={dialog} aria-labelledby="dialogtitle">
-        <button className="close" onClick={() => dialog.current?.close()} aria-label="Close">
-          ×
-        </button>
-        <h2 id="dialogtitle">Request a pilot</h2>
-        <p>
-          Choose your provider, then copy this message into a reply to the person who shared Demail with you.
-        </p>
-        <label htmlFor="provider">Mailbox provider</label>
-        <select
-          id="provider"
-          onChange={(event) => {
-            setMessage(pilotMessage(event.target.value));
-            setNotice("");
-          }}
-        >
-          <option>Google Workspace</option>
-          <option>Microsoft 365</option>
-          <option>SMTP and IMAP</option>
-          <option>another provider</option>
-        </select>
-        <textarea
-          ref={textarea}
-          value={message}
-          onChange={(event) => {
-            setMessage(event.target.value);
-            setNotice("");
-          }}
-          aria-label="Pilot request message"
-        ></textarea>
-        <button className="btn copy" onClick={copy} disabled={!message.trim()}>
-          Copy request
-        </button>
-        <p role="status">{notice}</p>
-      </dialog>
     </div>
   );
 }

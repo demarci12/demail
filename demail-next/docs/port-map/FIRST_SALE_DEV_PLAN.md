@@ -89,6 +89,6 @@ Use the [first-sale release run](FIRST_SALE_RELEASE_RUN.md) to collect the deplo
 
 ## When the first-sale milestone is met
 
-The public pilot overview at `src/app/page.tsx` draws on the workflow emphasis in Warmbly's `site/src/pages/index.astro`. It explains sender setup, campaign preparation and approval, and links invited users to sign-in. Pilot price, sending limits and support terms belong to the agreed offer.
+The public pilot overview at `src/app/page.tsx` draws on the workflow emphasis in Warmbly's `site/src/pages/index.astro`. It explains sender setup, campaign preparation and approval, and links invited users to sign-in. The English homepage uses `src/app/landing.tsx` to compare a proposed $99 single-campaign pilot with monthly provider plans. Confirm pricing, sending limits and support in the pilot agreement. The Claude and CLI previews use local examples without calling MCP, purchasing mailboxes or sending mail. The request dialog prepares a reply for the visitor to copy. It does not submit a lead. The Hungarian overview and portal sign-in redirect remain in place.
 
 A customer can pay and be onboarded, and the release has production evidence for packages 0–7. Keep the broader takeover active until the source inventory is accounted for, all agreed components meet their acceptance criteria, and a workspace migration and cutover rehearsal succeeds. Warmbly remains the behavior reference throughout.

@@ -2,10 +2,12 @@ import Link from "next/link";
 import { Send } from "lucide-react";
 import { redirect } from "next/navigation";
 import { currentPortal } from "@/lib/portal";
-import { getT } from "@/lib/i18n/server";
+import { Landing } from "./landing";
+import { getLocale, getT } from "@/lib/i18n/server";
 
 export default async function Home() {
   if (await currentPortal()) redirect("/login");
+  if ((await getLocale()) === "en") return <Landing />;
   const t = await getT();
   const steps = [
     { title: t("hm.connectTitle"), detail: t("hm.connectDetail") },

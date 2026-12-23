@@ -9,3 +9,6 @@ export function filtersToRules(f: { label?: string; subscribed?: string; company
   if (f.verify && ["valid", "risky", "invalid", "unknown", "unverified"].includes(f.verify)) conditions.push({ field: "verify_status", op: "is", value: f.verify });
   return { match: "all", conditions };
 }
+
+// No filter at all is sent as null: the database checks a rule document again for every contact, even an empty one.
+export const rulesOrNull = (rules: Rules): Rules | null => (rules.conditions.length ? rules : null);

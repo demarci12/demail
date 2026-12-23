@@ -5,7 +5,7 @@ import { Alert } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import type { Json } from "@/lib/database.types";
-import { filtersToRules } from "@/lib/segments/filters";
+import { filtersToRules, rulesOrNull } from "@/lib/segments/filters";
 import { readRules } from "@/lib/segments/rules";
 import { bulkContacts } from "./bulk-actions";
 import { createLabel } from "./actions";
@@ -39,17 +39,19 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
   const subscribed = sp.subscribed === "yes" || sp.subscribed === "no" ? sp.subscribed : "";
   const company = (sp.company ?? "").trim().slice(0, 200);
   const verify = ["valid", "risky", "invalid", "unknown", "unverified"].includes(sp.verify ?? "") ? (sp.verify as string) : "";
-  const filters = filtersToRules({ label: label?.id, subscribed, company, verify });
+  const filters = rulesOrNull(filtersToRules({ label: label?.id, subscribed, company, verify })) as unknown as Json | null;
   const segmentRules = segment ? (readRules(segment.rules) as unknown as Json) : null;
 
-  const { data: contacts, count } = await supabase
-    .rpc(
-      "contacts_search",
-      { p_org: org.id, p_rules: segmentRules ?? (filters as unknown as Json), p_extra: segmentRules ? (filters as unknown as Json) : null, p_q: q || null },
-      { count: "exact" },
-    )
-    .select("id, email, first_name, last_name, company, subscribed, verify_status")
-    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  const columns = "id, email, first_name, last_name, company, subscribed, verify_status";
+  const [first, last] = [(page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1];
+  // The unfiltered list skips the search function, which reads every contact before it can sort them.
+  const { data: contacts, count } = segmentRules || filters || q
+    ? await supabase
+        .rpc("contacts_search", { p_org: org.id, p_rules: segmentRules ?? filters, p_extra: segmentRules ? filters : null, p_q: q || null }, { count: "exact" })
+        .select(columns)
+        .range(first, last)
+    : await supabase.from("contacts").select(columns, { count: "exact" }).eq("organization_id", org.id)
+        .order("created_at", { ascending: false }).order("id").range(first, last);
   const total = count ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 

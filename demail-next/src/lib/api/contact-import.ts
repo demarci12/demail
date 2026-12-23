@@ -1,4 +1,4 @@
-import { applyMapping, guessTarget, importEmail, mergeDuplicateContacts, parseCsvText, readTimezones, type ImportRow } from "@/lib/csv";
+import { applyMapping, guessMapping, guessTarget, importEmail, leaveOutUnsubscribed, mergeDuplicateContacts, parseCsvText, readTimezones, type ImportRow } from "@/lib/csv";
 import { validateDisplayName } from "@/lib/input";
 import { ApiError } from "./errors";
 import { dbFail } from "./handler";
@@ -15,7 +15,12 @@ export function prepareContactCsv(csv: string) {
 
   const malformed = new Set(errors.filter((error) => error.type === "FieldMismatch").map((error) => error.row));
   const mapping = Object.fromEntries(headers.map((header, i) => [header, targets[i]]));
-  const zones = readTimezones(applyMapping(rows.filter((_, i) => !malformed.has(i)), mapping));
+  // Only the unsubscribed marks come from the wider guess, so every other column keeps its documented meaning.
+  for (const [header, target] of Object.entries(guessMapping(headers))) {
+    if (mapping[header] === "custom" && (target === "subscribed" || target === "unsubscribed")) mapping[header] = target;
+  }
+  const mailable = leaveOutUnsubscribed(rows.filter((_, i) => !malformed.has(i)), mapping);
+  const zones = readTimezones(applyMapping(mailable.rows, mapping));
   const merged = mergeDuplicateContacts(zones.rows);
   let invalid = malformed.size;
   const accepted: ImportRow[] = [];
@@ -33,14 +38,14 @@ export function prepareContactCsv(csv: string) {
       last_name: validateDisplayName(row.last_name, "person", true) || undefined,
     });
   }
-  return { rows: accepted, invalid, duplicates: merged.skipped, unreadable_timezones: zones.unreadable };
+  return { rows: accepted, unsubscribed: mailable.left, invalid, duplicates: merged.skipped, unreadable_timezones: zones.unreadable };
 }
 
 export async function importContactCsv(db: ScopedDb, prepared: ReturnType<typeof prepareContactCsv>) {
-  const { rows, invalid, duplicates, unreadable_timezones } = prepared;
-  if (!rows.length) return { created: 0, updated: 0, suppressed: 0, invalid, duplicates, unreadable_timezones };
+  const { rows, unsubscribed, invalid, duplicates, unreadable_timezones } = prepared;
+  if (!rows.length) return { created: 0, updated: 0, suppressed: unsubscribed, invalid, duplicates, unreadable_timezones };
   const { data, error } = await db.importContactBatch(rows);
   if (error || !data?.[0]) dbFail(error ?? {});
   const { created, updated, skipped } = data[0];
-  return { created, updated, suppressed: skipped, invalid, duplicates, unreadable_timezones };
+  return { created, updated, suppressed: skipped + unsubscribed, invalid, duplicates, unreadable_timezones };
 }

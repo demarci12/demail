@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Card, PageFrame } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/input";
-import { applyMapping, decodeCsvBytes, guessMapping, importEmail, mergeDuplicateContacts, parseCsvText, readTimezones, type ColumnTarget } from "@/lib/csv";
+import { applyMapping, decodeCsvBytes, guessMapping, importEmail, leaveOutUnsubscribed, mergeDuplicateContacts, parseCsvText, readTimezones, type ColumnTarget } from "@/lib/csv";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n";
 import { looksOldOffice, looksZipped, readSheet, SheetFailure, sheetToTable, type SheetError } from "@/lib/xlsx";
@@ -19,6 +19,8 @@ const LABELS: Record<ColumnTarget, MessageKey> = {
   company: "contacts.col.company",
   phone: "cf.phone",
   timezone: "cf.timezone",
+  subscribed: "ci.subscribed",
+  unsubscribed: "ci.unsubscribed",
   custom: "ci.custom",
   ignore: "ci.ignore",
 };
@@ -40,6 +42,7 @@ export default function ImportPage() {
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<ReturnType<typeof mergeDuplicateContacts> | null>(null);
   const [unreadable, setUnreadable] = useState(0);
+  const [left, setLeft] = useState(0);
   const [labelName, setLabelName] = useState("");
   const [labelId, setLabelId] = useState<string | null>(null);
   const [verify, setVerify] = useState<{ checked: number; invalid: number; remaining: number } | null>(null);
@@ -72,7 +75,9 @@ export default function ImportPage() {
   const hasEmail = Object.values(mapping).includes("email");
 
   function review() {
-    const zones = readTimezones(applyMapping(rows, mapping));
+    const mailable = leaveOutUnsubscribed(rows, mapping);
+    setLeft(mailable.left);
+    const zones = readTimezones(applyMapping(mailable.rows, mapping));
     setUnreadable(zones.unreadable);
     setPreview(mergeDuplicateContacts(zones.rows));
   }
@@ -150,7 +155,7 @@ export default function ImportPage() {
             <div key={h} className="grid gap-1 text-sm sm:grid-cols-2 sm:items-center sm:gap-3">
               <span className="min-w-0 break-words">{h}</span>
               <Select aria-label={h} value={mapping[h]} onChange={(e) => setMapping({ ...mapping, [h]: e.target.value as ColumnTarget })}>
-                {["email", "first_name", "last_name", "full_name", "full_name_last", "company", "phone", "timezone", "custom", "ignore"].map((o) => (
+                {["email", "first_name", "last_name", "full_name", "full_name_last", "company", "phone", "timezone", "subscribed", "unsubscribed", "custom", "ignore"].map((o) => (
                   <option key={o} value={o}>
                     {t(LABELS[o as ColumnTarget])}
                   </option>
@@ -168,6 +173,7 @@ export default function ImportPage() {
         <Card className="flex flex-col gap-4">
           <h2 ref={stageHeading} tabIndex={-1} className="font-semibold outline-none">{t("ci.review")}</h2>
           <p className="text-sm text-slate-600">{t("ci.previewCounts", { valid: valid.length, duplicates: preview.skipped, invalid: preview.rows.length - valid.length })}</p>
+          {left > 0 && <Alert tone="info">{t("ci.leftOut", { n: left })}</Alert>}
           {unreadable > 0 && <Alert tone="info">{t("ci.badZones", { n: unreadable })}</Alert>}
           {rejected.length > 0 && (
             <div className="text-sm">

@@ -4,7 +4,7 @@ import { normalizeTimezone } from "@/lib/timezone";
 export const CONTACT_FIELDS = ["email", "first_name", "last_name", "company", "phone", "timezone"] as const;
 export type ContactField = (typeof CONTACT_FIELDS)[number];
 // A column maps to a core field, to a whole name that is split in two, to a custom field under its own header, or is ignored.
-export type ColumnTarget = ContactField | "full_name" | "full_name_last" | "custom" | "ignore";
+export type ColumnTarget = ContactField | "full_name" | "full_name_last" | "subscribed" | "unsubscribed" | "custom" | "ignore";
 export type ImportRow = Partial<Record<ContactField, string>> & { custom?: Record<string, string> };
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -111,6 +111,8 @@ const NAMES: [ColumnTarget, string[]][] = [
   ["company", ["company", "company name", "organization", "organisation", "organization name", "account name", "business name", "ceg", "cegnev", "ceg neve", "vallalkozas", "vallalkozas neve", "munkahely"]],
   ["phone", ["phone", "phone number", "mobile", "mobile phone", "mobile number", "work phone", "tel", "telephone", "telefon", "telefonszam", "telefon szam", "mobil", "mobilszam", "mobiltelefon"]],
   ["timezone", ["timezone", "time zone", "idozona"]],
+  ["unsubscribed", ["unsubscribed", "unsubscribed at", "unsubscribe date", "unsubscribe time", "opted out", "opt out", "optout", "opted out of email", "leiratkozott", "leiratkozas", "leiratkozas datuma"]],
+  ["subscribed", ["subscribed", "subscription status", "subscription", "email marketing status", "email subscription status", "feliratkozott", "feliratkozva"]],
 ];
 const WHOLE_NAMES: [ColumnTarget, string[]][] = [
   ["full_name_last", ["teljes nev", "nev", "kapcsolattarto", "kapcsolattarto neve"]],
@@ -167,6 +169,22 @@ export function splitName(name: string, lastFirst: boolean): { first_name?: stri
     : { first_name: head, last_name: [...title, ...rest].join(" ") };
 }
 
+const NO = /^(0|n|no|nem|false|hamis|-)$/i;
+const LEFT = /unsubscribed|opted[ _-]?out|non[ _-]?subscribed|cleaned|bounced|complained|leiratkozott/i;
+const optedOut = (target: ColumnTarget, value: string) =>
+  target === "unsubscribed" ? value !== "" && !NO.test(value) : target === "subscribed" && value !== "" && (NO.test(value) || LEFT.test(value));
+
+// Takes out everyone the file marks as unsubscribed, on any of their rows, so an import never makes them mailable again.
+export function leaveOutUnsubscribed(rows: Record<string, string>[], mapping: Record<string, ColumnTarget>): { rows: Record<string, string>[]; left: number } {
+  const marks = Object.entries(mapping).filter(([, target]) => target === "subscribed" || target === "unsubscribed");
+  if (marks.length === 0) return { rows, left: 0 };
+  const emails = Object.keys(mapping).filter((header) => mapping[header] === "email");
+  const emailOf = (row: Record<string, string>) => importEmail(emails.map((header) => row[header] ?? "").filter((v) => v.trim()).at(-1));
+  const out = new Set(rows.filter((row) => marks.some(([header, target]) => optedOut(target, (row[header] ?? "").trim()))).map(emailOf));
+  out.delete("");
+  return { rows: rows.filter((row) => !out.has(emailOf(row))), left: out.size };
+}
+
 export function applyMapping(rows: Record<string, string>[], mapping: Record<string, ColumnTarget>): ImportRow[] {
   return rows.map((row) => {
     const out: ImportRow = {};
@@ -174,7 +192,7 @@ export function applyMapping(rows: Record<string, string>[], mapping: Record<str
     for (const [header, target] of Object.entries(mapping)) {
       // Our exports put an apostrophe before cells a spreadsheet could run as a formula, such as "+36 1 234".
       const raw = (row[header] ?? "").replace(/^'(?=[=+\-@\t\r])/, "");
-      if (!raw.trim() || target === "ignore") continue;
+      if (!raw.trim() || target === "ignore" || target === "subscribed" || target === "unsubscribed") continue;
       const value = target === "first_name" || target === "last_name" ? raw : raw.trim();
       if (target === "full_name" || target === "full_name_last") whole = splitName(raw, target === "full_name_last");
       else if (target === "custom") (out.custom ??= {})[header] = value;

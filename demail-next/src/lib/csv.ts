@@ -59,6 +59,10 @@ export function rowsToCsv(columns: readonly string[], rows: Record<string, unkno
   );
 }
 
+// For files people open in Excel: the mark makes it read accents as UTF-8, and a Hungarian Excel splits columns at semicolons.
+export const excelDelimiter = (locale: string) => (locale === "hu" ? ";" : ",");
+export const forExcel = (csv: string) => `\uFEFF${csv}`;
+
 // Excel on a Hungarian (or other Central European) Windows saves CSV as Windows-1250, not UTF-8.
 export function decodeCsvBytes(bytes: Uint8Array): string {
   try {
@@ -128,6 +132,8 @@ export function guessMapping(headers: string[], rows: Record<string, string>[] =
     const header = find(names);
     if (header !== undefined) mapping[header] = target;
   }
+  // Written by our own export; they say nothing new about the contact.
+  for (const h of headers) if (mapping[h] === "custom" && (h === "verify_status" || h === "created_at")) mapping[h] = "ignore";
   const taken = new Set(Object.values(mapping));
   for (const [target, names] of WHOLE_NAMES) {
     const header = find(names);
@@ -166,7 +172,8 @@ export function applyMapping(rows: Record<string, string>[], mapping: Record<str
     const out: ImportRow = {};
     let whole: ReturnType<typeof splitName> = {};
     for (const [header, target] of Object.entries(mapping)) {
-      const raw = row[header] ?? "";
+      // Our exports put an apostrophe before cells a spreadsheet could run as a formula, such as "+36 1 234".
+      const raw = (row[header] ?? "").replace(/^'(?=[=+\-@\t\r])/, "");
       if (!raw.trim() || target === "ignore") continue;
       const value = target === "first_name" || target === "last_name" ? raw : raw.trim();
       if (target === "full_name" || target === "full_name_last") whole = splitName(raw, target === "full_name_last");

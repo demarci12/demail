@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getOrgContext } from "@/lib/org";
+import { excelDelimiter, forExcel } from "@/lib/csv";
+import { getLocale } from "@/lib/i18n/server";
 import { contactsToCsv } from "@/lib/segments/csv";
 import { filtersToRules, rulesOrNull } from "@/lib/segments/filters";
 import { readRules } from "@/lib/segments/rules";
@@ -30,7 +32,7 @@ export async function GET(request: Request) {
     rows.push(...(data ?? []));
     if (!data || data.length < 1000) break;
   }
-  return new NextResponse(contactsToCsv(rows), {
+  return new NextResponse(forExcel(contactsToCsv(rows, { custom: true, delimiter: excelDelimiter(await getLocale()) })), {
     headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="contacts.csv"', "Cache-Control": "no-store" },
   });
 }

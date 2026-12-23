@@ -627,7 +627,16 @@ Apply migration `20260101009500_outreach_orders.sql` before deploying this versi
 
 A direct owner can open Settings → Plan and invoices after email confirmation. Check the workspace name, price and sending requirements. Request the invoice once. The request ID and status remain visible on that page. Continue setup to connect SMTP and IMAP, send a controlled test, and verify a reply stops the sequence. Signup and invoice requests do not collect payment.
 
-**Operator procedure.** Review the queue daily in the linked project's private SQL editor. No automatic notices are sent. Check the owner and company independently, confirm the applicable price, billing details, support channel and sending limits, and issue the invoice through the business's invoicing system. Keep payment details out of Demail. Treat customer-provided text as untrusted. Never share the queue with other customers.
+**Operator procedure.** Review the queue daily from a private terminal in `demail-next` using an authenticated Supabase CLI with `db query --remote` support. Replace PROJECT_REF with the intended project reference and ID with one request UUID.
+
+```sh
+node scripts/outreach-orders.mjs PROJECT_REF list
+node scripts/outreach-orders.mjs PROJECT_REF show ID
+```
+
+The list omits names and email addresses. The detail view and update prompts show the workspace and requester's current email. Treat both as untrusted customer data. To record a change, replace `show` with `invoiced` after issuing the invoice, `paid` after settlement, `cancelled` for an unpaid request or `closed` after expiry. Review the project and order and type the requested confirmation. These commands only update the record. Check `show` after an interrupted operation.
+
+The following SQL is an alternative for operators using the private SQL editor. No automatic notices are sent. Check the owner and company independently, confirm the applicable price, billing details, support channel and sending limits, and issue the invoice through the business's invoicing system. Keep payment details out of Demail. Treat customer-provided text as untrusted. Never share the queue with other customers.
 
 ```sql
 select o.id, o.created_at, o.status, o.amount_usd, o.days, w.name, u.email,

@@ -7,6 +7,21 @@ export type BookingProvider = "cal" | "calendly";
 export type Database = {
   public: {
     Tables: {
+      outreach_orders: {
+        Row: {
+          id: string;
+          organization_id: string;
+          requested_by: string | null;
+          created_at: string;
+          amount_usd: number;
+          days: number;
+          status: "requested" | "invoiced" | "paid" | "cancelled" | "closed";
+          paid_at: string | null;
+        };
+        Insert: { organization_id: string };
+        Update: { status?: string; paid_at?: string | null };
+        Relationships: [];
+      };
       organizations: {
         Row: {
           id: string;

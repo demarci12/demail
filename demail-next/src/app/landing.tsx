@@ -1,4 +1,7 @@
 "use client";
+import { useLocale, useT } from "@/lib/i18n/client";
+import { setLocale } from "@/lib/i18n/actions";
+import { offer, planPrice } from "@/lib/outreach-plan";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import "./landing.css";
@@ -9,7 +12,10 @@ const commands = [
   "demail campaign preview agencies",
   "demail replies list --campaign agencies",
 ];
-export function Landing() {
+export function Landing({ contact }: { contact: string | null }) {
+  const locale = useLocale();
+  const t = useT();
+  const other = locale === "hu" ? "en" : "hu";
   const [open, setOpen] = useState(false);
   const [terminal, setTerminal] = useState(false);
   const [stage, setStage] = useState(0);
@@ -86,7 +92,7 @@ export function Landing() {
             </g>
           </svg>
           <div className="wrap">
-            <nav aria-label="Main">
+            <nav aria-label={t("lp.main")}>
               <a className="brand" href="#top">
                 <svg aria-hidden="true">
                   <use href="#logo" />
@@ -94,35 +100,50 @@ export function Landing() {
                 Demail
               </a>
               <div className={open ? "links open" : "links"} id="links">
+                <Link className="mobile-login" href="/login">
+                  {t("lp.login")}
+                </Link>
                 <a href="#demo" onClick={() => setOpen(false)}>
-                  Product demo
+                  {t("lp.demo")}
                 </a>
                 <a href="#features" onClick={() => setOpen(false)}>
-                  Features
+                  {t("lp.features")}
                 </a>
                 <a href="#pricing" onClick={() => setOpen(false)}>
-                  Pricing
+                  {t("lp.pricing")}
                 </a>
                 <a href="#compare" onClick={() => setOpen(false)}>
-                  Compare
+                  {t("lp.compare")}
                 </a>
                 <a href="#faq" onClick={() => setOpen(false)}>
-                  FAQ
+                  {t("lp.faq")}
                 </a>
               </div>
               <div className="actions">
+                <form action={setLocale}>
+                  <button
+                    type="submit"
+                    className="language"
+                    name="locale"
+                    value={other}
+                    lang={other}
+                    aria-label={other === "hu" ? "Magyar" : "English"}
+                  >
+                    {other.toUpperCase()}
+                  </button>
+                </form>
                 <a className="textlink" href="/login">
-                  Sign in
+                  {t("lp.login")}
                 </a>
                 <Link className="btn" href="/signup">
-                  Get started{" "}
+                  {t("lp.start")}{" "}
                   <svg aria-hidden="true">
                     <use href="#arrow" />
                   </svg>
                 </Link>
                 <button
                   className="menu"
-                  aria-label="Toggle navigation"
+                  aria-label={t("lp.menu")}
                   onClick={() => setOpen(!open)}
                   aria-expanded={open}
                   aria-controls="links"
@@ -135,21 +156,19 @@ export function Landing() {
             </nav>
             <div className="lead">
               <h1>
-                Cold outreach,<span>set up by AI.</span>
+                {t("lp.title")}
+                <span>{t("lp.accent")}</span>
               </h1>
-              <p>
-                Warm up your mailboxes, check inbox placement and let your AI agent prepare personalized
-                campaigns. You approve each launch.
-              </p>
+              <p>{t("lp.intro")}</p>
               <div className="row">
                 <Link className="btn" href="/signup">
-                  Get started{" "}
+                  {t("lp.start")}{" "}
                   <svg aria-hidden="true">
                     <use href="#arrow" />
                   </svg>
                 </Link>
                 <a className="btn secondary" href="#demo">
-                  See how it works
+                  {t("lp.how")}
                 </a>
               </div>
             </div>
@@ -157,171 +176,129 @@ export function Landing() {
         </div>
         <section id="demo" className="wrap">
           <div className="center">
-            <div className="label">Interactive demo</div>
-            <h2>From a brief to the first reply</h2>
-            <p className="intro">
-              Walk through a sample campaign. The Claude and CLI previews use example data and send nothing.
-            </p>
-            <div className="switch" role="group" aria-label="Preview interface">
+            <div className="label">{t("lp.interactive")}</div>
+            <h2>{t("lp.workflow")}</h2>
+            <p className="intro">{t("lp.sample")}</p>
+            <div className="switch" role="group" aria-label={t("lp.view")}>
               <button aria-pressed={!terminal} onClick={() => setTerminal(false)}>
-                Claude app
+                {t("lp.claude")}
               </button>
               <button aria-pressed={terminal} onClick={() => setTerminal(true)}>
-                Terminal / CLI
+                {t("lp.cli")}
               </button>
             </div>
           </div>
           <div className="demo">
             <div>
               <button className="step" aria-pressed={stage === 0} onClick={() => setStage(0)}>
-                <strong>01 &nbsp; Set up your inboxes</strong>
-                <span>
-                  Describe your audience and goal. Your agent checks your sending domain and flags any missing
-                  permissions.
-                </span>
+                <strong>{t("lp.setup")}</strong>
+                <span>{t("lp.setupText")}</span>
               </button>
               <button className="step" aria-pressed={stage === 1} onClick={() => setStage(1)}>
-                <strong>02 &nbsp; Warm up and test</strong>
-                <span>
-                  Build up volume gradually. Check the inbox and spam folders of test accounts before
-                  increasing your daily limit.
-                </span>
+                <strong>{t("lp.warm")}</strong>
+                <span>{t("lp.warmText")}</span>
               </button>
               <button className="step" aria-pressed={stage === 2} onClick={() => setStage(2)}>
-                <strong>03 &nbsp; Approve your campaign</strong>
-                <span>
-                  Review the audience, sending pace and personalized follow-up. You decide when to launch.
-                </span>
+                <strong>{t("lp.approve")}</strong>
+                <span>{t("lp.approveText")}</span>
               </button>
               <button className="step" aria-pressed={stage === 3} onClick={() => setStage(3)}>
-                <strong>04 &nbsp; Handle replies</strong>
-                <span>Read replies in one inbox and stop the sequence when a prospect answers.</span>
+                <strong>{t("lp.answer")}</strong>
+                <span>{t("lp.answerText")}</span>
               </button>
             </div>
             <div ref={panel} tabIndex={-1} className="panel" aria-live="polite">
               {stage === 0 && (
                 <>
                   <header>
-                    Mailbox setup <span className="tag">{terminal ? "Illustrative CLI" : "Preview"}</span>
+                    {t("lp.mailbox")}
+                    <span className="tag">{terminal ? t("lp.example") : t("lp.sampleTag")}</span>
                   </header>
-                  {terminal ? (
-                    <pre>$ {commands[stage]}</pre>
-                  ) : (
-                    <p>
-                      “Check both Northline mailboxes before we contact the agencies in my CSV. Flag anything
-                      I need to fix before we send.”
-                    </p>
-                  )}
-                  <p>
-                    Both mailboxes are connected. Your domain passed its authentication checks. Let’s review
-                    where your warmup messages landed before we set the daily limit.
-                  </p>
+                  {terminal ? <pre>$ {commands[stage]}</pre> : <p>{t("lp.brief")}</p>}
+                  <p>{t("lp.result")}</p>
                   <div className="meta">
-                    <span>Mailboxes</span>
-                    <b>2 connected</b>
+                    <span>{t("lp.senders")}</span>
+                    <b>{t("lp.connected")}</b>
                   </div>
                   <div className="meta">
-                    <span>SPF and DKIM</span>
-                    <b>Passed</b>
+                    <span>{t("lp.dns")}</span>
+                    <b>{t("lp.passed")}</b>
                   </div>
                   <button onClick={advance} className="btn next">
-                    Check warmup →
+                    {t("lp.check")}
                   </button>
                 </>
               )}
               {stage === 1 && (
                 <>
                   <header>
-                    Warmup report <span className="tag">{terminal ? "Illustrative CLI" : "Sample week"}</span>
+                    {t("lp.report")}
+                    <span className="tag">{terminal ? t("lp.example") : t("lp.week")}</span>
                   </header>
-                  {terminal ? (
-                    <pre>$ {commands[stage]}</pre>
-                  ) : (
-                    <p>“How did our warmup emails do this week? Can we increase volume?”</p>
-                  )}
+                  {terminal ? <pre>$ {commands[stage]}</pre> : <p>{t("lp.question")}</p>}
                   <div className="meta">
-                    <span>Inbox</span>
-                    <b>18 messages</b>
+                    <span>{t("lp.inbox")}</span>
+                    <b>{t("lp.received")}</b>
                   </div>
                   <div className="meta">
-                    <span>Spam</span>
-                    <b>2 messages</b>
+                    <span>{t("lp.spam")}</span>
+                    <b>{t("lp.spamCount")}</b>
                   </div>
                   <div className="meta">
-                    <span>Daily warmup target</span>
-                    <b>Hold steady</b>
+                    <span>{t("lp.goal")}</span>
+                    <b>{t("lp.steady")}</b>
                   </div>
-                  <p>
-                    Two messages landed in spam. Keep the current pace and test again before increasing
-                    volume. You can prepare a draft in the meantime.
-                  </p>
+                  <p>{t("lp.warning")}</p>
                   <button onClick={advance} className="btn next">
-                    Review draft →
+                    {t("lp.draft")}
                   </button>
                 </>
               )}
               {stage === 2 && (
                 <>
                   <header>
-                    Campaign review{" "}
-                    <span className="tag">{terminal ? "Illustrative CLI" : "Sample draft"}</span>
+                    {t("lp.review")}{" "}
+                    <span className="tag">{terminal ? t("lp.example") : t("lp.draftTag")}</span>
                   </header>
-                  {terminal ? (
-                    <pre>$ {commands[stage]}</pre>
-                  ) : (
-                    <p>“Offer each agency a homepage review. Follow up once after three days.”</p>
-                  )}
+                  {terminal ? <pre>$ {commands[stage]}</pre> : <p>{t("lp.task")}</p>}
                   <p>
-                    <b>Subject · A homepage review for Fieldwork</b>
+                    <b>{t("lp.subject")}</b>
                   </p>
-                  <p>
-                    Hi Maya, would a short video showing where visitors might get stuck on Fieldwork’s
-                    homepage be useful? I can send it over this week.
-                  </p>
+                  <p>{t("lp.email")}</p>
                   <div className="meta">
-                    <span>From your CSV</span>
-                    <b>23 eligible</b>
+                    <span>{t("lp.csv")}</span>
+                    <b>{t("lp.eligible")}</b>
                   </div>
                   <div className="meta">
-                    <span>Unsubscribed</span>
-                    <b>1 excluded</b>
+                    <span>{t("lp.unsub")}</span>
+                    <b>{t("lp.excluded")}</b>
                   </div>
                   <div className="meta">
-                    <span>Stop on reply</span>
-                    <b>On</b>
+                    <span>{t("lp.stop")}</span>
+                    <b>{t("lp.on")}</b>
                   </div>
                   <button onClick={advance} className="btn next">
-                    Simulate launch →
+                    {t("lp.simulate")}
                   </button>
                 </>
               )}
               {stage === 3 && (
                 <>
                   <header>
-                    Unibox <span className="tag">{terminal ? "Illustrative CLI" : "Sample reply"}</span>
+                    Unibox <span className="tag">{terminal ? t("lp.example") : t("lp.replyTag")}</span>
                   </header>
-                  {terminal ? (
-                    <pre>$ {commands[stage]}</pre>
-                  ) : (
-                    <p>“Show me who replied and which follow-ups stopped.”</p>
-                  )}
+                  {terminal ? <pre>$ {commands[stage]}</pre> : <p>{t("lp.replies")}</p>}
                   <p>
                     <b>Maya Chen · Fieldwork</b>
                   </p>
-                  <p>
-                    Yes, please send the video. We’re redesigning the homepage next month, so the timing is
-                    good.
-                  </p>
+                  <p>{t("lp.reply")}</p>
                   <div className="meta">
-                    <span>Follow-up for Maya</span>
-                    <b>Canceled</b>
+                    <span>{t("lp.follow")}</span>
+                    <b>{t("lp.canceled")}</b>
                   </div>
-                  <p>
-                    Maya replied, so the scheduled follow-up won’t go out. You can pick up the conversation in
-                    Unibox.
-                  </p>
+                  <p>{t("lp.stopped")}</p>
                   <button onClick={advance} className="btn next secondary">
-                    Restart preview
+                    {t("lp.restart")}
                   </button>
                 </>
               )}
@@ -330,180 +307,138 @@ export function Landing() {
         </section>
 
         <section id="features" className="wrap">
-          <div className="label">Features</div>
-          <h2>Know when to send and when to stop.</h2>
+          <div className="label">{t("lp.features")}</div>
+          <h2>{t("lp.control")}</h2>
           <div className="path">
             <article>
-              <div className="label">Deliverability</div>
-              <h3>Check where emails land</h3>
-              <p>
-                Warm up connected mailboxes gradually. Send a placement test and see which messages reached
-                the inbox and which landed in spam.
-              </p>
+              <div className="label">{t("lp.delivery")}</div>
+              <h3>{t("lp.placement")}</h3>
+              <p>{t("lp.placementText")}</p>
             </article>
             <article>
-              <div className="label">Campaigns</div>
-              <h3>Review the exact email</h3>
-              <p>
-                Give your agent a brief and a contact list. Preview the message for a real recipient, set
-                daily limits and choose when each follow-up goes out.
-              </p>
+              <div className="label">{t("lp.campaigns")}</div>
+              <h3>{t("lp.preview")}</h3>
+              <p>{t("lp.previewText")}</p>
             </article>
             <article>
-              <div className="label">Unified inbox</div>
-              <h3>Pick up the conversation</h3>
-              <p>
-                Answer replies across mailboxes in Unibox. Turn on stop-on-reply so a prospect who just
-                answered won’t get another scheduled nudge.
-              </p>
+              <div className="label">{t("lp.unified")}</div>
+              <h3>{t("lp.converse")}</h3>
+              <p>{t("lp.converseText")}</p>
             </article>
           </div>
         </section>
         <section id="pricing" className="pricing">
           <div className="wrap split">
             <div>
-              <div className="label">Pricing</div>
+              <div className="label">{t("lp.pricing")}</div>
               <h2>Demail Outreach</h2>
               <div className="price">
-                $99 <span>for 30 days</span>
+                {locale === "hu" ? offer.usd + " USD" : "$" + offer.usd}{" "}
+                <span>{locale === "hu" ? offer.days + " napra" : "for " + offer.days + " days"}</span>
               </div>
-              <p>
-                Connect your mailboxes and bring your contact list. Run personalized sequences and manage
-                replies in one workspace.
-              </p>
+              <p>{t("lp.plan")}</p>
+              <div className="terms">{t("lp.invoice")}</div>
               <Link className="btn" href="/signup">
-                Create your account{" "}
+                {t("lp.account")}{" "}
                 <svg aria-hidden="true">
                   <use href="#arrow" />
                 </svg>
               </Link>
             </div>
             <ul className="offer">
-              <li>AI campaign setup through MCP</li>
-              <li>Mailbox warmup and inbox placement tests</li>
-              <li>Personalized follow-ups and daily sending limits</li>
-              <li>Unified inbox, reply tracking and bounce reports</li>
+              <li>{t("lp.ai")}</li>
+              <li>{t("lp.tests")}</li>
+              <li>{t("lp.limits")}</li>
+              <li>{t("lp.reports")}</li>
             </ul>
           </div>
-          <p className="terms wrap">
-            USD. Your mailbox provider and domain registrar bill you separately. Warmup requires at least two
-            connected mailboxes. Lead data is not included.
-          </p>
+          <p className="terms wrap">{t("lp.extra")}</p>
         </section>
         <section className="wrap comparison" id="compare">
-          <div className="label">Compare plans</div>
-          <h2>How Demail compares</h2>
-          <p>Compare sending limits, mailbox warmup and AI tools across four outreach plans.</p>
-          <table aria-label="Email outreach plans">
+          <div className="label">{t("lp.plans")}</div>
+          <h2>{t("lp.compareTitle")}</h2>
+          <p>{t("lp.compareBody")}</p>
+          <table aria-label={t("lp.table")}>
             <thead>
               <tr>
-                <th>Plan</th>
-                <th>Price</th>
-                <th>Sending scope</th>
-                <th>Included features</th>
+                <th>{t("lp.planLabel")}</th>
+                <th>{t("lp.price")}</th>
+                <th>{t("lp.scope")}</th>
+                <th>{t("lp.included")}</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <th scope="row">Demail · Outreach</th>
-                <td data-label="Price">$99 / 30 days</td>
-                <td data-label="Sending scope">Daily limits per mailbox and workspace</td>
-                <td data-label="Includes">MCP campaign setup, warmup, placement tests and unified replies</td>
+                <td data-label={t("lp.price")}>{planPrice(locale)}</td>
+                <td data-label={t("lp.scope")}>{t("lp.daily")}</td>
+                <td data-label={t("lp.included")}>{t("lp.tools")}</td>
               </tr>
               <tr>
                 <th scope="row">
                   <a href="https://instantly.ai/pricing">Instantly · Growth ↗</a>
                 </th>
-                <td data-label="Price">$47 / month</td>
-                <td data-label="Sending scope">5,000 emails / month</td>
-                <td data-label="Includes">1,000 uploaded contacts, unlimited email accounts and warmup</td>
+                <td data-label={t("lp.price")}>{t("lp.growthPrice")}</td>
+                <td data-label={t("lp.scope")}>{t("lp.growthCap")}</td>
+                <td data-label={t("lp.included")}>{t("lp.growthTools")}</td>
               </tr>
               <tr>
                 <th scope="row">
                   <a href="https://www.smartlead.ai/pricing">Smartlead · Base ↗</a>
                 </th>
-                <td data-label="Price">$39 / month</td>
-                <td data-label="Sending scope">6,000 emails / month</td>
-                <td data-label="Includes">Storage for 2,000 contacts and the Foundation warmup pool</td>
+                <td data-label={t("lp.price")}>{t("lp.basePrice")}</td>
+                <td data-label={t("lp.scope")}>{t("lp.baseCap")}</td>
+                <td data-label={t("lp.included")}>{t("lp.baseTools")}</td>
               </tr>
               <tr>
                 <th scope="row">
                   <a href="https://www.lemlist.com/pricing">lemlist · Email ↗</a>
                 </th>
-                <td data-label="Price">€69 / month</td>
-                <td data-label="Sending scope">50,000 emails / month</td>
-                <td data-label="Includes">Unlimited users and senders, email warmup, MCP and CLI access</td>
+                <td data-label={t("lp.price")}>{t("lp.emailPrice")}</td>
+                <td data-label={t("lp.scope")}>{t("lp.emailCap")}</td>
+                <td data-label={t("lp.included")}>{t("lp.emailTools")}</td>
               </tr>
             </tbody>
           </table>
-          <div className="terms">
-            Monthly billing checked December 23, 2026. Prices use the currencies shown by each provider and
-            exclude promotions and optional add-ons. Follow each plan link for current regional rates.
-          </div>
+          <div className="terms">{t("lp.date")}</div>
         </section>
         <section id="faq" className="wrap split">
           <div>
-            <div className="label">FAQ</div>
-            <h2>Before you start</h2>
+            <div className="label">{t("lp.faq")}</div>
+            <h2>{t("lp.before")}</h2>
           </div>
           <div className="faq">
             <details>
-              <summary>Can I use Claude or the CLI today?</summary>
-              <p>
-                Connect an MCP-compatible AI client that supports custom authorization headers. Review and
-                approve the campaign in Demail. The dedicated Claude app and CLI workflows shown above are
-                previews.
-              </p>
+              <summary>{t("lp.available")}</summary>
+              <p>{t("lp.availableText")}</p>
             </details>
             <details>
-              <summary>How does warmup work?</summary>
-              <p>
-                At least two connected mailboxes in your workspace exchange messages at a gradually increasing
-                pace. Demail tracks where they land and can hold the pace after spam placements.
-              </p>
+              <summary>{t("lp.warmQuestion")}</summary>
+              <p>{t("lp.warmAnswer")}</p>
             </details>
             <details>
-              <summary>Will every email land in the inbox?</summary>
-              <p>
-                No. A placement test shows where messages landed in the test accounts. Results can differ for
-                each recipient. Use those signals and bounce reports to decide when to pause or adjust volume.
-              </p>
+              <summary>{t("lp.guarantee")}</summary>
+              <p>{t("lp.guaranteeText")}</p>
             </details>
             <details>
-              <summary>Which mailboxes can I use?</summary>
-              <p>
-                Connect Google or Microsoft accounts, or use SMTP with IMAP for sending and receiving. Set a
-                daily limit for each sender.
-              </p>
+              <summary>{t("lp.providers")}</summary>
+              <p>{t("lp.providersText")}</p>
             </details>
             <details>
-              <summary>How does my agent connect?</summary>
-              <p>
-                Use an AI client that supports Model Context Protocol (MCP) with custom authorization headers.
-                A workspace admin can give the agent access to the permissions it needs to prepare your
-                campaign.
-              </p>
+              <summary>{t("lp.agent")}</summary>
+              <p>{t("lp.agentText")}</p>
             </details>
             <details>
-              <summary>Who approves the campaign?</summary>
-              <p>
-                An authorized team member reviews the sender, recipients and email sequence in Demail before
-                launch. You can pause the campaign at any time.
-              </p>
+              <summary>{t("lp.authority")}</summary>
+              <p>{t("lp.authorityText")}</p>
             </details>
             <details>
-              <summary>Do I need my own contact list?</summary>
-              <p>
-                Yes. Import a CSV with email addresses and any fields you want to use, such as first name. You
-                can export your contacts from Demail.
-              </p>
+              <summary>{t("lp.contacts")}</summary>
+              <p>{t("lp.contactsText")}</p>
             </details>
             <details>
-              <summary>Can I buy mailboxes or find leads in Demail?</summary>
-              <p>
-                Bring your existing mailboxes and contacts. Managed premium inboxes are planned, with a
-                built-in lead database to follow.
-              </p>
+              <summary>{t("lp.hosting")}</summary>
+              <p>{t("lp.hostingText")}</p>
             </details>
           </div>
         </section>
@@ -515,7 +450,8 @@ export function Landing() {
           </svg>
           Demail
         </a>
-        <Link href="/signup">Get started →</Link>
+        {contact && <a href={contact}>{t("nav.support")}</a>}
+        <Link href="/signup">{t("lp.go")}</Link>
       </footer>
     </div>
   );

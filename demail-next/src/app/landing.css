@@ -753,3 +753,83 @@
     }
   }
 }
+.demail-landing {
+  .language {
+    color: #14375b;
+    font-size: 13px;
+    font-weight: 650;
+    border: 1px solid #163a6026;
+    border-radius: 7px;
+    padding: 5px 8px;
+  }
+  .language:hover {
+    background: #ffffff80;
+  }
+  .pricing .terms + .btn {
+    margin-top: 22px;
+  }
+  .links {
+    gap: 18px;
+    margin-left: 0;
+  }
+  .actions {
+    gap: 15px;
+  }
+  .offer li:before {
+    flex-shrink: 0;
+  }
+  footer {
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  @media (max-width: 1120px) and (min-width: 931px) {
+    nav {
+      font-size: 13px;
+    }
+    .links {
+      gap: 10px;
+    }
+    .actions {
+      gap: 10px;
+    }
+    nav .btn {
+      font-size: 14px;
+      padding: 0 12px;
+    }
+  }
+  @media (max-width: 680px) {
+    .actions {
+      gap: 9px;
+    }
+    .lead {
+      padding-top: 32px;
+    }
+    .actions .textlink {
+      display: none;
+    }
+    .links.open .mobile-login {
+      display: block;
+    }
+    .panel button {
+      height: auto;
+      min-height: 42px;
+    }
+  }
+  @media (min-width: 681px) {
+    .mobile-login {
+      display: none;
+    }
+  }
+  @media (max-width: 355px) {
+    .brand {
+      font-size: 19px;
+    }
+    .actions {
+      gap: 6px;
+    }
+    nav .btn {
+      font-size: 12px;
+      padding: 0 8px;
+    }
+  }
+}

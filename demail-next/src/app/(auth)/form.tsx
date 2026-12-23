@@ -1,3 +1,5 @@
+import { planPrice } from "@/lib/outreach-plan";
+import { currentPortal } from "@/lib/portal";
 import Link from "next/link";
 import { Send } from "lucide-react";
 import { Alert, Card } from "@/components/ui/card";
@@ -5,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { BrandFooter, BrandLogo } from "@/components/public-brand";
 import type { Branding } from "@/lib/branding";
-import { getT } from "@/lib/i18n/server";
+import { getT, getLocale } from "@/lib/i18n/server";
 import { LocaleSwitch } from "@/components/locale-switch";
 import { ThemeScope } from "@/components/theme";
 const HEX_RE = /^#[0-9a-f]{6}$/;
@@ -74,6 +76,12 @@ export async function AuthForm({
           <h1 className="text-xl font-semibold tracking-tight text-slate-950">{login ? t("auth.signin.title", { name }) : t("auth.signup.title", { name })}</h1>
           {error && <Alert>{error}</Alert>}
           {message && <Alert tone="info">{message}</Alert>}
+          {!login && !brand && next === "/app" && !(await currentPortal()) && (
+            <div className="rounded-lg bg-sky-50 p-4 text-sm text-sky-900">
+              <Link href="/#pricing" className="font-semibold hover:underline">Demail Outreach · {planPrice(await getLocale())}</Link>
+              <p className="mt-1">{t("sale.signup")}</p>
+            </div>
+          )}
           <form action={action} className="flex flex-col gap-3">
             <input type="hidden" name="next" value={next} />
             <Field label={t("auth.email")}>

@@ -1,3 +1,5 @@
+import { canOrder } from "@/lib/sales";
+import { billingPath } from "@/lib/outreach-plan";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getOrgContext } from "@/lib/org";
@@ -23,13 +25,15 @@ export default async function WorkspaceHome({ searchParams }: { searchParams: Pr
         <span className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{t("nav.overview")}</span>
         <span aria-hidden="true" className="h-4 w-px bg-slate-200" />
         <h1 className="min-w-0 truncate text-[13px] font-medium text-slate-900">{org.name}</h1>
+        {await canOrder() && <Link href={billingPath} className="ml-auto font-medium text-sky-700 hover:underline">{t("sale.title")} →</Link>}
       </div>
 
       {/* Figures and the checklist stream in on their own, so the page frame shows at once. */}
+      {canWrite && <Suspense fallback={<ChecklistSkeleton />}><HomeChecklist /></Suspense>}
       <Suspense fallback={<StatsSkeleton />}><HomeStats /></Suspense>
       <Suspense fallback={null}><UpNext /></Suspense>
       <Suspense fallback={null}><AdvisorCard searchParams={searchParams} /></Suspense>
-      {canWrite && <Suspense fallback={<ChecklistSkeleton />}><HomeChecklist /></Suspense>}
+
     </div>
   );
 }

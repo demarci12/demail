@@ -1,3 +1,5 @@
+import { currentPortal } from "@/lib/portal";
+import { billingPath } from "@/lib/outreach-plan";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { setOrgCookie } from "@/lib/org";
@@ -18,7 +20,7 @@ async function createOrganization(formData: FormData) {
   if (error?.code === "23514") redirect("/onboarding?error=" + encodeURIComponent(t("onb.err.link")));
   if (error || !data) redirect("/onboarding?error=" + encodeURIComponent(t("onb.err.create")));
   await setOrgCookie(data);
-  redirect("/app");
+  redirect((await currentPortal()) ? "/app" : billingPath);
 }
 
 export default async function Onboarding({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -33,6 +35,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
     <main className="mx-auto mt-24 max-w-sm px-4">
       <Card className="flex flex-col gap-4">
         <h1 className="text-xl font-semibold">{t("onb.title")}</h1>
+        {!(await currentPortal()) && <p className="text-sm text-slate-600">{t("sale.onboard")}</p>}
         {error && <Alert>{error}</Alert>}
         <form action={createOrganization} className="flex flex-col gap-3">
           <Field label={t("onb.name")}>

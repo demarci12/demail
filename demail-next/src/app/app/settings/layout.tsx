@@ -1,3 +1,5 @@
+import { canOrder } from "@/lib/sales";
+import { billingPath } from "@/lib/outreach-plan";
 import { getOrgContext } from "@/lib/org";
 import { PageStrip } from "@/components/ui/card";
 import { getT } from "@/lib/i18n/server";
@@ -9,6 +11,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
   // Grouped from the most personal to the most technical; a divider separates the groups.
   const items = [
     { group: "account", href: "/app/settings/profile", label: t("pf.title") },
+    ...(await canOrder() ? [{ group: "workspace", href: billingPath, label: t("sale.title") }] : []),
     { group: "workspace", href: "/app/settings/workspace", label: t("ws2.title") },
     { group: "workspace", href: "/app/settings/members", label: t("nav.members") },
     { group: "workspace", href: "/app/settings/security", label: t("nav.security") },

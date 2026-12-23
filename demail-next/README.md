@@ -566,7 +566,7 @@ Ticket-mode retries reuse the persisted link when the mode and `UNSUBSCRIBE_SECR
 If the key is lost and there is no previous key, stored tokens cannot be opened and each mailbox must be reconnected.
 
 ## Known limitations
-- SMTP and IMAP mailboxes use passwords or app passwords only (no XOAUTH2), do not copy sent mail to a Sent folder, and cannot be warmed up.
+- SMTP and IMAP mailboxes use passwords or app passwords only (no XOAUTH2), do not copy sent mail to a Sent folder, and require IMAP for warmup.
 - Only replies to Demail campaign mail (and mail sent from the unibox) are stored. The rest of a connected inbox is never read into the database.
 - Supabase Realtime on the free tier allows 200 concurrent connections, and each open unibox tab uses one.
 - Microsoft Graph accepts no `List-Unsubscribe` header, so Microsoft mail carries only the footer unsubscribe link.
@@ -620,3 +620,36 @@ Owners and admins create keys at `/app/settings/api`. A key looks like `dml_<8 c
 ### Review an uncertain campaign send
 
 Use the MCP tool `list_campaign_sends_needing_review` and check the matching provider record. Pause the campaign. A current workspace owner or administrator can use an API key with `campaigns:write` to call `POST /api/v1/campaigns/{id}/send-review/{messageId}` after the attempt and any enrollment lease have aged out. Submit `outcome` and a provider evidence `reference`. For `sent`, also submit the provider-confirmed `rfc_message_id` and `sent_at`. For `not_sent`, obtain positive evidence of rejection or non-delivery from the provider. The resolution and evidence reference are audited. Resume the campaign separately after checking its readiness.
+
+## Manual invoice orders
+
+Apply migration `20260101009500_outreach_orders.sql` before deploying this version. The table is additive. On rollback leave it in place and keep processing existing requests. Workspace exports include the commercial history without account emails. Imports do not recreate paid orders. An optional `DEMAIL_SUPPORT_CONTACT` accepts a public email or HTTPS support page for the landing page and billing settings.
+
+A direct owner can open Settings → Plan and invoices after email confirmation. Check the workspace name, price and sending requirements. Request the invoice once. The request ID and status remain visible on that page. Continue setup to connect SMTP and IMAP, send a controlled test, and verify a reply stops the sequence. Signup and invoice requests do not collect payment.
+
+**Operator procedure.** Review the queue daily in the linked project's private SQL editor. No automatic notices are sent. Check the owner and company independently, confirm the applicable price, billing details, support channel and sending limits, and issue the invoice through the business's invoicing system. Keep payment details out of Demail. Treat customer-provided text as untrusted. Never share the queue with other customers.
+
+```sql
+select o.id, o.created_at, o.status, o.amount_usd, o.days, w.name, u.email,
+       u.email_confirmed_at, m.role, o.paid_at
+from public.outreach_orders o
+join public.organizations w on w.id = o.organization_id
+left join auth.users u on u.id = o.requested_by
+left join public.organization_members m on m.user_id = o.requested_by and m.organization_id = o.organization_id
+where o.status in ('requested','invoiced','paid')
+order by o.created_at;
+```
+
+Run only the relevant statement for the reviewed request, substituting its UUID. Expect exactly one returned ID. Only record payment once funds have settled. The service period begins at that confirmation. For a cancelled unpaid request set status to 'cancelled' with the exact ID and current unpaid status. There is no auto-renewal. Close expired periods to accept a new request. These are service records, with access and sending limits managed separately. They do not enforce a paywall.
+
+```sql
+update public.outreach_orders set status='invoiced'
+where id='<request-id>' and status='requested' returning id;
+
+update public.outreach_orders set status='paid', paid_at=now()
+where id='<request-id>' and status='invoiced' returning id;
+
+update public.outreach_orders set status='closed'
+where id='<request-id>' and status='paid'
+  and paid_at + days * interval '24 hours' <= now() returning id;
+```

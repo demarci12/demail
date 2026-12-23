@@ -31,11 +31,11 @@ describe("name rules (Go displayname)", () => {
 
 // Go displayname rules demail-next does not enforce yet; see docs/port-map/TEST_GAPS.md.
 describe("gaps: display name", () => {
-  test.fails("Link: a dotted IPv4 is refused", () => expect(isSafeName("192.168.1.1")).toBe(false));
-  test.fails("Link: a mailto, tel or javascript scheme followed by text is refused", () => {
+  test("Link: a dotted IPv4 is refused", () => expect(isSafeName("192.168.1.1")).toBe(false));
+  test("Link: a mailto, tel or javascript scheme followed by text is refused", () => {
     for (const v of ["mailto:bob", "tel:12345", "javascript:alert"]) expect(isSafeName(v)).toBe(false);
   });
-  test.fails("NoLetter: a person name made only of digits or punctuation is refused", () => {
+  test("NoLetter: a person name made only of digits or punctuation is refused", () => {
     expect(isSafeName("1234")).toBe(false);
     expect(isSafeName("!!!")).toBe(false);
   });

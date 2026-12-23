@@ -118,6 +118,9 @@ describe("gaps: unsubscribe links", () => {
   test.todo("TestRoundTrip: the token carries an expiry; an expired token is rejected as expired (365 days)");
   test.todo("TestReadKeysPreserveIssuedLinksWithinCutoff: a previous secret verifies links until a cutoff");
   test.todo("TestTicketsAreShortAndTellThemselvesApartFromSignedTokens: 22 character tickets, IsTicket false for a signed token");
-  test.todo("TestAnUnusableSignerMintsNothingAndNeverPanics: an empty base URL yields no link instead of a relative one");
+  test("TestAnUnusableSignerMintsNothingAndNeverPanics: an empty base URL yields no link instead of a relative one", () => {
+    expect(unsubscribeUrl("", ORG, CONTACT)).toBe("");
+    expect(oneClickUnsubscribeUrl("", ORG, CONTACT)).toBe("");
+  });
   test.todo("the token key is derived with a purpose string (demail:unsubscribe-link:v1) so it cannot be replayed as another signed artifact");
 });

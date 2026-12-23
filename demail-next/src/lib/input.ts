@@ -27,15 +27,27 @@ export function cleanText(value: unknown, max: number, multiline = false): strin
 
 function hasLinkish(s: string) {
   const lower = s.toLowerCase();
-  return MARKUP.test(s) || s.includes("@") || lower.includes("://") || lower.includes("www.");
+  if (MARKUP.test(s) || s.includes("@") || lower.includes("://") || lower.includes("www.")) return true;
+  // Refuse mailto:, tel:, javascript: and other URI schemes followed by content.
+  if (/^[a-z][a-z0-9+.-]{1,30}:[^\s]/i.test(s)) return true;
+  return false;
 }
 
+// IPv4 dotted-decimal address (e.g. 192.168.1.1).
+const IPV4 = /^(?:\d{1,3}\.){3}\d{1,3}$/;
+
 // A person's name: no markup, links, addresses or hostnames, and no stacked combining marks.
+// Also requires at least one Unicode letter.
 export function isSafeName(s: string): boolean {
   if (hasLinkish(s) || /https?:/i.test(s)) return false;
   const folded = s.replace(/[\u3002\uFF0E\uFF61]/g, ".");
   if (HOSTNAME.test(folded)) return false;
-  return !COMBINING_RUN.test(s);
+  if (COMBINING_RUN.test(s)) return false;
+  // A dotted IPv4 address looks like a hostname: refuse it explicitly.
+  if (IPV4.test(s.trim())) return false;
+  // A person name must contain at least one letter.
+  if (!/\p{L}/u.test(s)) return false;
+  return true;
 }
 
 // A company name: dots are fine ("Booking.com Ltd"), markup, links and addresses are not.

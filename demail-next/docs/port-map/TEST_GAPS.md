@@ -16,15 +16,15 @@ Two tiny bugs were fixed while porting, both in pure functions: `open` in `src/l
 | unsublink TestRoundTrip (expiry) | Token carries an expiry (365 days); expired gives an "expired" result | `src/lib/unsubscribe.ts` | tokens |
 | TestReadKeysPreserveIssuedLinksWithinCutoff | A previous secret verifies links until a cutoff | `src/lib/unsubscribe.ts` | tokens |
 | TestTicketsAreShortAndTellThemselvesApartFromSignedTokens | 22 character tickets, `IsTicket` false for a signed token | `src/lib/unsubscribe.ts` | tokens |
-| TestAnUnusableSignerMintsNothingAndNeverPanics | An empty base URL yields no link | `src/lib/unsubscribe.ts` | tokens |
+| TestAnUnusableSignerMintsNothingAndNeverPanics | An empty base URL yields no link | `src/lib/unsubscribe.ts` | tokens | **FIXED** in line/build-crm2 |
 | Unsubscribe key purpose | Key derived with a purpose string, as the tracking token does | `src/lib/unsubscribe.ts` | tokens |
 | dsn TestBlame (about 70 rows) | `blame(text)` gives recipient_invalid, mailbox_full, reputation_block, transient or unknown in the Go evaluation order | new `src/lib/deliverability/dsn.ts` | inbound-classify |
 | dsn TestParsePermanent, TestParseTransientNotPermanent, TestWithFailedRecipientsReadsAStatuslessNotice, TestReasonIsBounded | Permanent only from machine fields; X-Failed-Recipients; diagnostic capped at 500 | new `src/lib/deliverability/dsn.ts` | inbound-classify |
 | bounceclass TestAddressIsFine, TestNamesAddress | Only a confident recipient_invalid may suppress an address | `src/lib/deliverability/bounce-class.ts` | inbound-classify |
 | Click burst rule (event_tracking.go) | Clicks from one source on several links inside the burst window are machine clicks | `src/lib/tracking/record.ts` | inbound-classify |
 | displayname Kind bounds | Person 50, Workspace 64, Heading 60, Message 200 characters; `invalid_name` | `src/lib/input.ts` | display-name |
-| displayname Link (IPv4, scheme list) | `192.168.1.1`, `mailto:x`, `tel:x`, `javascript:x` refused (`it.fails`) | `isSafeName` in `src/lib/input.ts` | display-name |
-| displayname NoLetter | A person name needs a letter (`it.fails`) | `isSafeName` in `src/lib/input.ts` | display-name |
+| displayname Link (IPv4, scheme list) | `192.168.1.1`, `mailto:x`, `tel:x`, `javascript:x` refused | `isSafeName` in `src/lib/input.ts` | display-name | **FIXED** in line/build-crm2 |
+| displayname NoLetter | A person name needs a letter | `isSafeName` in `src/lib/input.ts` | display-name | **FIXED** in line/build-crm2 |
 | displayname Characters | Format, private-use and separator characters refused on write | `src/lib/input.ts` | display-name |
 | displayname FromEmail | Name from an email local part | `src/lib/input.ts` | display-name |
 | Custom headers overwriting From or To | Not a feature here yet; when added they must never overwrite From, To or Message-ID | `src/lib/mail/mime.ts` | mime |

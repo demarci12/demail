@@ -20,9 +20,11 @@ export function verifyUnsubscribe(token: string): { orgId: string; contactId: st
   return { orgId, contactId };
 }
 export function unsubscribeUrl(baseUrl: string, orgId: string, contactId: string) {
+  if (!baseUrl) return "";
   return `${baseUrl.replace(/\/$/, "")}/unsubscribe/${signUnsubscribe(orgId, contactId)}`;
 }
 
 export function oneClickUnsubscribeUrl(baseUrl: string, orgId: string, contactId: string) {
+  if (!baseUrl) return "";
   return `${baseUrl.replace(/\/$/, "")}/api/unsubscribe/${signUnsubscribe(orgId, contactId)}`;
 }

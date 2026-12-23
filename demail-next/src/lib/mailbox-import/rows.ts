@@ -1,4 +1,5 @@
 import { importEmail, parseCsvText, rowsToCsv } from "@/lib/csv";
+import { sheetToTable } from "@/lib/xlsx";
 import { hasSafeNameContent, nameFromEmail } from "@/lib/input";
 import { presetById, securityForPort, type Security, type ServerSide } from "@/lib/mail/smtp/presets";
 import { hostFromServer, type MailHost } from "./providers";
@@ -17,8 +18,8 @@ export type MailboxTarget = MailboxField | "ignore";
 export type MailboxMapping = Record<string, MailboxTarget>;
 
 const ALIASES: Record<MailboxField, string> = {
-  email: "email emailaddress address mailbox fromemail emailaccount senderemail inbox account mailboxemail emailid mail emailcím",
-  name: "name displayname fromname sendername sendersname fullname smtpfromname név feladóneve",
+  email: "email emailaddress address mailbox fromemail emailaccount senderemail inbox account mailboxemail emailid mail emailcím postafiók fiók",
+  name: "name displayname fromname sendername sendersname fullname smtpfromname név feladóneve feladó teljesnév megjelenítettnév",
   first_name: "firstname first givenname keresztnév",
   last_name: "lastname last surname familyname vezetéknév",
   password: "password pass pwd accountpassword mailboxpassword emailpassword jelszó",
@@ -28,16 +29,16 @@ const ALIASES: Record<MailboxField, string> = {
   username: "username user login loginemail felhasználónév",
   smtp_username: "smtpusername smtpuser smtplogin smtpemail",
   imap_username: "imapusername imapuser imaplogin imapemail",
-  smtp_host: "smtphost smtpserver outgoingserver smtpszerver",
-  smtp_port: "smtpport outgoingport",
+  smtp_host: "smtphost smtpserver outgoingserver smtpszerver smtpkiszolgáló kimenőszerver",
+  smtp_port: "smtpport outgoingport kimenőport",
   smtp_security: "smtpsecurity smtpencryption smtpssl smtpporttype smtptls",
-  imap_host: "imaphost imapserver incomingserver imapszerver",
-  imap_port: "imapport incomingport",
+  imap_host: "imaphost imapserver incomingserver imapszerver imapkiszolgáló bejövőszerver",
+  imap_port: "imapport incomingport bejövőport",
   imap_security: "imapsecurity imapencryption imapssl imapporttype imaptls",
 };
-const FIELD_BY_ALIAS = new Map(MAILBOX_FIELDS.flatMap((field) => ALIASES[field].split(" ").map((alias) => [alias, field] as const)));
-
-const normalizeHeader = (header: string) => header.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+// Accents are dropped on both sides, so "Jelszo" and "Jelszó" are the same column.
+const normalizeHeader = (header: string) => header.normalize("NFD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+const FIELD_BY_ALIAS = new Map(MAILBOX_FIELDS.flatMap((field) => ALIASES[field].split(" ").map((alias) => [normalizeHeader(alias), field] as const)));
 
 // Each field is taken by the first column that names it; a second one stays ignored until the user decides.
 export function guessMapping(headers: string[]): MailboxMapping {
@@ -75,13 +76,14 @@ function guessFromValues(headers: string[], rows: Record<string, string>[]): Mai
   return mapping;
 }
 
+const ADDRESS = /[^\s@"',;:|]+@[^\s@"',;:|]+/;
 export type ImportTable = { headers: string[]; rows: Record<string, string>[]; mapping: MailboxMapping };
 
 // Reads a CSV with or without a header line, or a pasted "address:password" list.
 export function readMailboxTable(raw: string): ImportTable {
   const text = raw.replace(/^\uFEFF/, "").trim();
   const first = text.split(/\r?\n|\r/, 1)[0];
-  const address = /[^\s@"',;:|]+@[^\s@"',;:|]+/.exec(first);
+  const address = ADDRESS.exec(first);
   if (!address) {
     const { headers, rows } = parseCsvText(text);
     return { headers, rows, mapping: guessMapping(headers) };
@@ -98,6 +100,22 @@ export function readMailboxTable(raw: string): ImportTable {
   const width = Math.max(parseCsvText(text).headers.length, 1);
   const names = Array.from({ length: width }, (_, index) => String(index + 1));
   const { headers, rows } = parseCsvText(`${names.join(delimiter)}\n${text}`);
+  return { headers, rows, mapping: guessFromValues(headers, rows) };
+}
+
+// The same for the cells of an Excel sheet.
+export function readMailboxSheet(cells: string[][]): ImportTable {
+  const filled = cells.map((row) => row.map((cell) => cell.trim())).filter((row) => row.some(Boolean));
+  if (!filled[0]?.some((cell) => ADDRESS.test(cell))) {
+    const { headers, rows } = sheetToTable(filled);
+    return { headers, rows, mapping: guessMapping(headers) };
+  }
+  const width = Math.max(...filled.map((row) => row.length));
+  const used = Array.from({ length: width }, (_, at) => at).filter((at) => filled.some((row) => row[at]));
+  // One column can still hold "address:password" lines.
+  if (used.length === 1) return readMailboxTable(filled.map((row) => row[used[0]]).join("\n"));
+  const headers = used.map((_, index) => String(index + 1));
+  const rows = filled.map((row) => Object.fromEntries(used.map((at, index) => [headers[index], row[at] ?? ""])));
   return { headers, rows, mapping: guessFromValues(headers, rows) };
 }
 
@@ -207,10 +225,10 @@ export function buildRows(rows: Record<string, string>[], mapping: MailboxMappin
 }
 
 // Example addresses only: one provider found by itself and one with its servers spelled out.
-export function sampleCsv(): string {
+export function sampleCsv(delimiter = ","): string {
   const columns = ["email", "name", "password", "smtp_host", "smtp_port", "smtp_security", "imap_host", "imap_port", "imap_security"];
   return rowsToCsv(columns, [
     { email: "anna@example.com", name: "Anna Smith", password: "your-password" },
     { email: "peter@example.org", name: "Peter Jones", password: "your-password", smtp_host: "smtp.example.org", smtp_port: 465, smtp_security: "SSL", imap_host: "imap.example.org", imap_port: 993, imap_security: "SSL" },
-  ]);
+  ], true, delimiter);
 }

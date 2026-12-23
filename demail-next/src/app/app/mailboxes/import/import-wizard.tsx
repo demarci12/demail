@@ -5,10 +5,11 @@ import { Download } from "lucide-react";
 import { Alert, Card } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
-import { importEmail, readCsvFile } from "@/lib/csv";
-import { useT } from "@/lib/i18n/client";
+import { decodeCsvBytes, excelDelimiter, forExcel, importEmail } from "@/lib/csv";
+import { looksOldOffice, looksZipped, readSheet, SheetFailure, type SheetError } from "@/lib/xlsx";
+import { useLocale, useT } from "@/lib/i18n/client";
 import {
-  buildRows, IMPORT_BATCH, MAILBOX_FIELDS, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, readMailboxTable, sampleCsv,
+  buildRows, IMPORT_BATCH, MAILBOX_FIELDS, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, readMailboxSheet, readMailboxTable, sampleCsv,
   type ImportTable, type MailboxRow, type MailboxTarget, type PreviewRow,
 } from "@/lib/mailbox-import/rows";
 import { checkAddresses, importBatch, type RowOutcome } from "./actions";
@@ -18,10 +19,12 @@ type Status = RowOutcome | "waiting" | "testing" | "interrupted";
 type Item = { line: number; email: string; status: Status; row: MailboxRow | null };
 const RETRYABLE: readonly Status[] = ["waiting", "auth", "unreachable", "save", "interrupted"];
 const SECRET: readonly MailboxTarget[] = ["password", "app_password", "smtp_password", "imap_password"];
+const SHEET_ERRORS = { old_excel: "ci.oldExcel", locked: "ci.locked", damaged: "ci.damaged", too_large: "mi.tooBig" } as const satisfies Record<SheetError, string>;
 const STEPS = ["source", "map", "review", "run"] as const;
 
 export function ImportWizard({ orgId, providers }: { orgId: string; providers: { google: boolean; microsoft: boolean } }) {
   const t = useT();
+  const locale = useLocale();
   const [pasted, setPasted] = useState("");
   const [table, setTable] = useState<ImportTable | null>(null);
   const [preview, setPreview] = useState<PreviewRow[] | null>(null);
@@ -47,16 +50,16 @@ export function ImportWizard({ orgId, providers }: { orgId: string; providers: {
     return () => window.removeEventListener("beforeunload", warn);
   }, [items, busy]);
 
-  function read(text: string) {
+  function read(parse: () => ImportTable) {
     setError("");
     try {
-      const next = readMailboxTable(text);
+      const next = parse();
       if (next.rows.length === 0) return setError(t("mi.empty"));
       if (next.rows.length > MAX_IMPORT_ROWS) return setError(t("mi.tooMany", { rows: next.rows.length, max: MAX_IMPORT_ROWS }));
       setTable(next);
       setPasted("");
-    } catch {
-      setError(t("mi.readErr"));
+    } catch (e) {
+      setError(t(e instanceof SheetFailure ? SHEET_ERRORS[e.code] : "mi.readErr"));
     }
   }
 
@@ -64,14 +67,15 @@ export function ImportWizard({ orgId, providers }: { orgId: string; providers: {
     if (!file) return;
     if (file.size > MAX_IMPORT_BYTES) return setError(t("mi.tooBig"));
     try {
-      read(await readCsvFile(file));
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      read(() => (looksZipped(bytes) || looksOldOffice(bytes) ? readMailboxSheet(readSheet(bytes)) : readMailboxTable(decodeCsvBytes(bytes))));
     } catch {
       setError(t("mi.readErr"));
     }
   }
 
   function downloadSample() {
-    const url = URL.createObjectURL(new Blob([sampleCsv()], { type: "text/csv;charset=utf-8" }));
+    const url = URL.createObjectURL(new Blob([forExcel(sampleCsv(excelDelimiter(locale)))], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = "mailboxes-sample.csv";
@@ -192,7 +196,7 @@ export function ImportWizard({ orgId, providers }: { orgId: string; providers: {
         <Card className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <Field label={t("mi.file")}>
-              <input type="file" accept=".csv,.tsv,.txt,text/csv" onChange={(e) => void readFile(e.target.files?.[0])} className="text-sm" />
+              <input type="file" accept=".csv,.xlsx,.xls,.tsv,.txt,text/csv" onChange={(e) => void readFile(e.target.files?.[0])} className="text-sm" />
             </Field>
             <p className="text-xs text-slate-500">{t("mi.fileHint", { max: MAX_IMPORT_ROWS })}</p>
             <Button variant="secondary" className="self-start" onClick={downloadSample}>
@@ -212,7 +216,7 @@ export function ImportWizard({ orgId, providers }: { orgId: string; providers: {
               />
             </Field>
             <p className="text-xs text-slate-500">{t("mi.pasteHint")}</p>
-            <Button className="self-start" onClick={() => read(pasted)} disabled={!pasted.trim()}>{t("mi.read")}</Button>
+            <Button className="self-start" onClick={() => read(() => readMailboxTable(pasted))} disabled={!pasted.trim()}>{t("mi.read")}</Button>
           </div>
         </Card>
       )}

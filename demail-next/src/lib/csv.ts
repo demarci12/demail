@@ -51,11 +51,11 @@ function csvHeader(text: string): { offset: number; delimiter?: string; mixed: b
 }
 
 // One CSV block for export: objects become JSON, null becomes empty, and escapeFormulae keeps a spreadsheet from running a cell as a formula.
-export function rowsToCsv(columns: readonly string[], rows: Record<string, unknown>[], header = true): string {
+export function rowsToCsv(columns: readonly string[], rows: Record<string, unknown>[], header = true, delimiter = ","): string {
   const cell = (value: unknown) => (value === null || value === undefined ? "" : typeof value === "object" ? JSON.stringify(value) : String(value));
   return Papa.unparse(
     { fields: [...columns], data: rows.map((row) => columns.map((column) => cell(row[column]))) },
-    { escapeFormulae: true, newline: "\r\n", header },
+    { escapeFormulae: true, newline: "\r\n", header, delimiter },
   );
 }
 

@@ -47,10 +47,22 @@ function idemStore(client: SupabaseClient): IdemStore {
   };
 }
 
-// A key writes only while the member who made it still holds a writing role, so demoting someone to viewer silences their keys.
-async function requireWritingCreator(client: SupabaseClient, orgId: string, creator: string | null) {
-  const { data } = creator ? await client.from("organization_members").select("role").eq("organization_id", orgId).eq("user_id", creator).maybeSingle() : { data: null };
-  if (!data || data.role === "viewer") throw new ApiError(403, "forbidden", "The member who created this key can no longer write.");
+// A key lives as long as its creator's place in the workspace: removing someone stops their keys, and making them a viewer leaves only reading.
+// Agency staff count with the role they hold in the agency, as in has_org_role.
+async function requireCreator(client: SupabaseClient, orgId: string, creator: string | null, write: boolean) {
+  const roleIn = async (org: string) => {
+    const { data, error } = await client.from("organization_members").select("role").eq("organization_id", org).eq("user_id", creator).maybeSingle();
+    if (error) dbFail(error);
+    return data?.role as string | undefined;
+  };
+  const enough = (role: string | undefined) => role !== undefined && (!write || role !== "viewer");
+  if (creator) {
+    if (enough(await roleIn(orgId))) return;
+    const { data: org, error } = await client.from("organizations").select("agency_id").eq("id", orgId).maybeSingle();
+    if (error) dbFail(error);
+    if (org?.agency_id && enough(await roleIn(org.agency_id as string))) return;
+  }
+  throw new ApiError(403, "forbidden", write ? "The member who created this key can no longer write." : "The member who created this key has left the workspace.");
 }
 
 // Resolves the key to its workspace, checks scope and the per-key rate bucket. Every failure is a stable ApiError.
@@ -63,7 +75,7 @@ export async function withApiKey(request: Request, scope: Scope | null, client?:
   const ok = hashesEqual(parsed.hash, row?.secret_hash ?? NO_KEY);
   if (!row || !ok || row.revoked_at) throw unauthorized();
   if (scope && !hasScope(row.scopes as string[], scope)) throw new ApiError(403, "forbidden", `This key lacks the ${scope} scope.`);
-  if (scope?.endsWith(":write")) await requireWritingCreator(client, row.organization_id as string, row.created_by as string | null);
+  await requireCreator(client, row.organization_id as string, row.created_by as string | null, scope?.endsWith(":write") ?? false);
   const { data: hits, error } = await client.rpc("api_rate_hit", { p_key: row.id });
   if (error) throw new ApiError(500, "internal", "The request could not be processed.");
   const limit = rateLimit();
@@ -147,7 +159,7 @@ export function api(scope: Scope | null, fn: (ctx: ApiCtx, params: Params) => Pr
       const ctx: ApiCtx = { orgId: auth.orgId, keyId: auth.keyId, requestId, scopes: auth.scopes, db: scopedDb(client, auth.orgId), url, body,
         runWrite: async (needed, key, operation, input, run) => {
           if (!needed.endsWith(":write") || !hasScope(auth.scopes, needed)) throw new ApiError(403, "forbidden", `This key lacks the ${needed} scope.`);
-          await requireWritingCreator(client, auth.orgId, auth.creator);
+          await requireCreator(client, auth.orgId, auth.creator, true);
           const hash = requestHash("MCP", operation, canonicalJson(input));
           const previousHash = requestHash("MCP", operation, JSON.stringify(input));
           return withIdempotency(idemStore(client), auth.keyId, parseIdempotencyKey(key), hash, run, previousHash);

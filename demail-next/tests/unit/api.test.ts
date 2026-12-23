@@ -40,9 +40,14 @@ describe("keys", () => {
 describe("withApiKey", () => {
   const key = generateKey();
   const row = { id: ID, organization_id: ORG, secret_hash: key.hash, scopes: ["contacts:read"], revoked_at: null as string | null, created_by: ID };
-  const fake = (r: typeof row | null, hits = 1, role = "member") =>
+  const AGENCY = "00000000-0000-4000-8000-0000000000aa";
+  // `role` is the creator's own place in the workspace, `agencyRole` their place in the agency that runs it.
+  const fake = (r: typeof row | null, hits = 1, role: string | null = "member", agencyRole: string | null = null) =>
     ({
-      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: r }), eq: () => ({ maybeSingle: async () => ({ data: { role } }) }) }) }) }),
+      from: (table: string) => ({ select: () => ({ eq: (_c: string, org: string) => ({
+        maybeSingle: async () => ({ data: table === "organizations" ? { agency_id: agencyRole ? AGENCY : null } : r }),
+        eq: () => ({ maybeSingle: async () => { const held = org === AGENCY ? agencyRole : role; return { data: held ? { role: held } : null }; } }),
+      }) }) }),
       rpc: async () => ({ data: hits, error: null }),
     }) as unknown as SupabaseClient;
   const req = (token: string) => new Request("http://x/api/v1/contacts", { headers: { authorization: `Bearer ${token}` } });
@@ -62,6 +67,20 @@ describe("withApiKey", () => {
     const w = { ...row, scopes: ["contacts:write"] };
     await expect(withApiKey(req(key.token), "contacts:write", fake(w, 1, "viewer"))).rejects.toMatchObject({ status: 403 });
     await expect(withApiKey(req(key.token), "contacts:write", fake(w, 1, "member"))).resolves.toMatchObject({ orgId: ORG });
+  });
+  test("a key stops when its creator leaves, also for reading; a viewer's key still reads", async () => {
+    const read = (r: typeof row, role: string | null, agencyRole: string | null = null) => withApiKey(req(key.token), "contacts:read", fake(r, 1, role, agencyRole));
+    await expect(read(row, null)).rejects.toMatchObject({ status: 403, code: "forbidden" });
+    await expect(read({ ...row, created_by: null as unknown as string }, "owner")).rejects.toMatchObject({ status: 403 });
+    await expect(read(row, "viewer")).resolves.toMatchObject({ orgId: ORG });
+    // The assistant connection opens without one fixed permission, so it is checked as well.
+    await expect(withApiKey(req(key.token), null, fake(row, 1, null))).rejects.toMatchObject({ status: 403 });
+  });
+  test("agency staff keep the role they hold in the agency", async () => {
+    const w = { ...row, scopes: ["contacts:write"] };
+    await expect(withApiKey(req(key.token), "contacts:write", fake(w, 1, null, "admin"))).resolves.toMatchObject({ orgId: ORG });
+    await expect(withApiKey(req(key.token), "contacts:write", fake(w, 1, null, "viewer"))).rejects.toMatchObject({ status: 403 });
+    await expect(withApiKey(req(key.token), "contacts:read", fake(row, 1, null, "viewer"))).resolves.toMatchObject({ orgId: ORG });
   });
   test("a missing scope is 403 and the rate limit is 429", async () => {
     await expect(withApiKey(req(key.token), "contacts:write", fake(row))).rejects.toMatchObject({ status: 403, code: "forbidden" });

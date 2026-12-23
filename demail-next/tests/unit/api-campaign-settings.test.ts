@@ -20,6 +20,7 @@ function setup({ scope = "campaigns:write", role = "member", result = Response.j
     switch (url.pathname) {
       case "/rest/v1/api_keys": return Response.json([{ id: ID, organization_id: ORG, secret_hash: KEY.hash, scopes: [scope], created_by: ID }]);
       case "/rest/v1/organization_members": return Response.json([{ role }]);
+      case "/rest/v1/organizations": return Response.json([{ agency_id: null }]);
       case "/rest/v1/rpc/api_rate_hit": return Response.json(1);
       case "/rest/v1/campaigns":
         write(url, init);

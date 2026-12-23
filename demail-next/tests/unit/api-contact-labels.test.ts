@@ -33,6 +33,7 @@ function setup({ scope = "contacts:write", role = "member", missing = "", insert
       switch (table) {
         case "api_keys": return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: CONTACT, organization_id: ORG, secret_hash: KEY.hash, scopes: [scope], created_by: CONTACT } }) }) }) };
         case "organization_members": return { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { role } }) }) }) }) };
+        case "organizations": return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { agency_id: null } }) }) }) };
         case "contacts": return { select: () => ({ eq: contactOrg }) };
         case "labels": return { select: () => ({ eq: labelOrg }) };
         case "contact_labels": return { insert, delete: () => ({ eq: deleteOrg }) };

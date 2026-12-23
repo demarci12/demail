@@ -202,7 +202,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "ak.intro1": "Küldje a kulcsot így:",
   "ak.intro2": "ide:",
   "ak.intro3": "Az OpenAPI-leírás itt található:",
-  "ak.intro4": "Minden kulcs csak ezt a munkaterületet éri el.",
+  "ak.intro4": "Minden kulcs csak ezt a munkaterületet éri el, és leáll, ha a létrehozója kilép a munkaterületről.",
   "ak.role": "API-kulcsokat csak tulajdonosok és adminisztrátorok kezelhetnek.",
   "ak.keys": "Kulcsok",
   "ak.none": "Még nincs kulcs.",

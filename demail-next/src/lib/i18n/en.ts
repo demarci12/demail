@@ -201,7 +201,7 @@ export const en = {
   "ak.intro1": "Send a key as",
   "ak.intro2": "to",
   "ak.intro3": "The OpenAPI document is at",
-  "ak.intro4": "Each key reaches only this workspace.",
+  "ak.intro4": "Each key reaches only this workspace and stops working when the person who created it leaves.",
   "ak.role": "Only owners and admins can manage API keys.",
   "ak.keys": "Keys",
   "ak.none": "No keys yet.",

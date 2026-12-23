@@ -2,7 +2,7 @@
 -- 1. Replace the two placeholders below.
 -- 2. Run the whole file. Re-running replaces the jobs and the stored secrets.
 -- Jobs: demail-tick (every minute, HTTP: send, sync, warmup, ai, forms, webhooks and automations in one call), demail-crm (every 5 minutes, HTTP),
--- demail-domains (hourly, HTTP), demail-verify (every 2 minutes, HTTP), demail-health (every 5 minutes, SQL: health bands and warmup planning), demail-segments (every 5 minutes, SQL: live segment links) demail-campaigns (every 5 minutes, SQL: campaign rules and winner promotion) and demail-purge (daily 03:17, SQL).
+-- demail-domains (hourly, HTTP), demail-verify (every 2 minutes, HTTP), demail-health (every 5 minutes, SQL: health bands and warmup planning), demail-segments (every 5 minutes, SQL: live segment links) demail-campaigns (every 5 minutes, SQL: campaign rules and winner promotion) demail-purge (daily 03:17, SQL) and demail-job-log (daily 03:43, SQL: clears old run history).
 create extension if not exists pg_cron with schema pg_catalog;
 create extension if not exists pg_net with schema extensions;
 create extension if not exists supabase_vault with schema vault;
@@ -92,6 +92,9 @@ select cron.unschedule('demail-finalize-clicks') where exists (select 1 from cro
 select cron.schedule('demail-finalize-clicks', '* * * * *', $job$ select public.finalize_tracking_clicks(500); $job$);
 select cron.unschedule('demail-purge') where exists (select 1 from cron.job where jobname = 'demail-purge');
 select cron.schedule('demail-purge', '17 3 * * *', $job$ select public.purge_old_events(); select public.purge_audit_events(); select public.purge_unsubscribe_tickets(); $job$);
+-- pg_cron writes a row for every run and never clears them. Several jobs a minute fill the database within months, so only the last three days stay.
+select cron.unschedule('demail-job-log') where exists (select 1 from cron.job where jobname = 'demail-job-log');
+select cron.schedule('demail-job-log', '43 3 * * *', $job$ delete from cron.job_run_details where start_time < now() - interval '3 days'; $job$);
 
 -- demail-campaigns (every 5 minutes, SQL): campaign rules (subsequences) and winner promotion.
 select cron.unschedule('demail-campaigns') where exists (select 1 from cron.job where jobname = 'demail-campaigns');

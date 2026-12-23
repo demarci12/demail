@@ -3,7 +3,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getOrgContext } from "@/lib/org";
-import { EMAIL_PATTERN } from "@/lib/csv";
+import { getT } from "@/lib/i18n/server";
+import { blockAddresses } from "@/lib/suppress";
+import { EMAIL_PATTERN, importEmail } from "@/lib/csv";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendManual } from "@/lib/mail/manual";
 import { runSyncTick } from "@/lib/sync/run";
@@ -163,6 +165,28 @@ export async function composeMessage(formData: FormData) {
   if (storeError) return fail("/app/unibox", "The message was sent but could not be saved to the unibox.");
   revalidatePath("/app/unibox");
   redirect(`/app/unibox/${thread.id}`);
+}
+// Blocks the person in a conversation: the address the campaign wrote to, and the one they answered from when it differs.
+export async function blockPerson(threadId: string) {
+  const path = `/app/unibox/${threadId}`;
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) return fail(path, "This action requires workspace write access.");
+  const { data: thread } = await supabase.from("threads").select("id, contact_id, intent").eq("id", threadId).eq("organization_id", org.id).maybeSingle();
+  if (!thread) return fail("/app/unibox", "Thread not found.");
+  const [{ data: contact }, { data: replies }, { data: boxes }] = await Promise.all([
+    thread.contact_id ? supabase.from("contacts").select("email").eq("id", thread.contact_id).eq("organization_id", org.id).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from("thread_messages").select("from_email").eq("thread_id", thread.id).eq("organization_id", org.id).eq("direction", "in").eq("kind", "reply").order("sent_at", { ascending: false }).limit(1),
+    supabase.from("mailboxes").select("email").eq("organization_id", org.id),
+  ]);
+  const own = new Set((boxes ?? []).map((b) => b.email.toLowerCase()));
+  const emails = [...new Set([contact?.email, replies?.[0]?.from_email].map((e) => importEmail(e ?? undefined)))].filter((e) => e && !own.has(e));
+  if (!emails.length) return fail(path, "This conversation has no address to block.");
+  const t = await getT();
+  const asked = thread.intent === "unsubscribe";
+  const { failed } = await blockAddresses(supabase, org.id, emails, { source: asked ? "unsubscribe" : "manual", reason: t(asked ? "ub.blockReasonAsked" : "ub.blockReason") });
+  if (failed) return fail(path, "Could not block this person. Try again.");
+  revalidatePath("/app/unibox");
+  revalidatePath(path);
 }
 export async function setThreadStatus(threadId: string, status: "open" | "archived") {
   const { supabase, org, canWrite } = await getOrgContext();

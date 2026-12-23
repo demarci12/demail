@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { allowEmails, blockUnsubscribed, createContact, importContacts } from "@/app/app/contacts/actions";
 import { addSuppression, removeSuppression } from "@/app/app/suppression/actions";
+import { bulkContacts } from "@/app/app/contacts/bulk-actions";
+import { blockPerson } from "@/app/app/unibox/actions";
 import { applyMapping, guessMapping, leaveOutUnsubscribed, parseCsvText } from "@/lib/csv";
 import { getOrgContext } from "@/lib/org";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -137,6 +139,39 @@ describe("the import screen's own steps", () => {
       signIn(true, false);
       expect(decodeURIComponent(await landing(allowEmails(two)))).toMatch(/owners and admins/);
       expect((await contacts())[1]).toEqual(["two@example.com", false]);
+    });
+    test("one click in a conversation blocks the contact and the other address they answered from, never our own mailbox", async () => {
+      await db.query("insert into public.contacts (organization_id, email) values ($1, 'info@ceg.hu'), ($1, 'own@example.com')", [org.orgId]);
+      const { rows: [box] } = await db.query<{ id: string }>("insert into public.mailboxes (organization_id, email, provider) values ($1, 'own@example.com', 'smtp') returning id", [org.orgId]);
+      const thread = async (contact: string | null, intent: string | null, from: string[]) => {
+        const { rows: [row] } = await db.query<{ id: string }>("insert into public.threads (organization_id, mailbox_id, contact_id, intent, provider_thread_id, subject, last_message_at) values ($1, $2, $3, $4, gen_random_uuid()::text, 'Hi', now()) returning id",
+          [org.orgId, box.id, contact && await idOf("contacts", contact), intent]);
+        for (const [n, email] of from.entries())
+          await db.query("insert into public.thread_messages (organization_id, thread_id, direction, kind, provider_message_id, from_email, to_emails, subject, body_text, sent_at) values ($1, $2, 'in', 'reply', $3, $4, '{own@example.com}', 'Hi', 'x', now() + $5 * interval '1 minute')",
+            [org.orgId, row.id, `${row.id}-${n}`, email, n]);
+        return row.id;
+      };
+      expect(await landing(blockPerson(await thread("info@ceg.hu", "unsubscribe", ["info@ceg.hu", "Anna@ceg.hu"])))).toBe("");
+      expect(await blocks()).toEqual([["anna@ceg.hu", "unsubscribe", true], ["info@ceg.hu", "unsubscribe", true]]);
+      expect(await contacts()).toEqual([["info@ceg.hu", false], ["own@example.com", true]]);
+      expect(decodeURIComponent(await landing(blockPerson(await thread(null, null, ["own@example.com"]))))).toMatch(/no address to block/);
+      const other = await thread(null, null, ["bo@example.com"]);
+      signIn(false);
+      expect(decodeURIComponent(await landing(blockPerson(other)))).toMatch(/write access/);
+      signIn();
+      await blockPerson(other);
+      expect(await blocks()).toHaveLength(3);
+      expect((await blocks())[1]).toEqual(["bo@example.com", "manual", true]);
+    });
+    test("ticked contacts can be blocked together, and only in this workspace", async () => {
+      const other = await createOrg(db);
+      await db.query("insert into public.contacts (organization_id, email) values ($1, 'a@example.com'), ($1, 'b@example.com'), ($2, 'theirs@example.com')", [org.orgId, other.orgId]);
+      const form = new FormData();
+      form.set("op", "block");
+      const { rows } = await db.query<{ id: string }>("select id from public.contacts where email in ('a@example.com', 'theirs@example.com') and organization_id in ($1, $2)", [org.orgId, other.orgId]);
+      for (const r of rows) form.append("id", r.id);
+      expect(await landing(bulkContacts(form))).toContain("msg=");
+      expect([await contacts(), await blocks()]).toEqual([[["a@example.com", false], ["b@example.com", true]], [["a@example.com", "manual", true]]]);
     });
   });
 });

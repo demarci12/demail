@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getOrgContext } from "@/lib/org";
 import { getT } from "@/lib/i18n/server";
+import { importEmail } from "@/lib/csv";
+import { blockAddresses } from "@/lib/suppress";
 import { queueResearch } from "@/lib/research/queue";
 import { consensusVerify, enrichContacts } from "@/lib/enrichment/run";
 
@@ -69,6 +71,16 @@ export async function bulkContacts(formData: FormData) {
   if (op === "research") {
     const out = await queueResearch(ctx, ids, false);
     done(returnTo, out.ok ? "msg" : "error", (await getT())(out.key, out.vars));
+  }
+
+  if (op === "block") {
+    const t = await getT();
+    const { data: own, error } = await supabase.from("contacts").select("email").eq("organization_id", org.id).in("id", ids);
+    if (error) done(returnTo, "error", "Could not read the contact list.");
+    const { blocked, failed } = await blockAddresses(supabase, org.id, [...new Set((own ?? []).map((c) => importEmail(c.email)).filter(Boolean))], { source: "manual", reason: t("contacts.bulk.blockReason") });
+    revalidatePath("/app/contacts");
+    if (failed) done(returnTo, "error", "Could not add every address. Try again.");
+    done(returnTo, "msg", t("contacts.bulk.blocked", { n: blocked }));
   }
 
   if (op === "delete") {

@@ -4,7 +4,7 @@ import { importEmail } from "@/lib/csv";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { FREE_PROVIDERS } from "@/lib/verify/lists";
 
-export type BlockSource = "manual" | "import";
+export type BlockSource = "manual" | "import" | "unsubscribe";
 const DOMAIN = /^(?=.{3,253}$)[\p{L}\p{N}]([\p{L}\p{N}-]*[\p{L}\p{N}])?(\.[\p{L}\p{N}]([\p{L}\p{N}-]*[\p{L}\p{N}])?)+$/u;
 
 // Reads a pasted list: addresses in any layout ("Anna <anna@x.hu>; bo@y.hu") and whole companies as "@x.hu". Words without an @ are names and are passed over.

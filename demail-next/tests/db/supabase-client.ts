@@ -34,7 +34,7 @@ class Query implements PromiseLike<{ data: unknown; error: { code: string; messa
   in(c: string, v: unknown[]) { return this.filter(v.length ? `${ident(c)} in (${v.map((x) => this.arg(x)).join(", ")})` : "false"); }
   ilike(c: string, v: string) { return this.filter(`${ident(c)} ilike ${this.arg(v.replaceAll("*", "%"))}`); }
   not(c: string, op: "is", v: null) { return this.filter(`${ident(c)} ${op} not ${v}`); }
-  order(c: string) { this.sort.push(ident(c)); return this; }
+  order(c: string, o?: { ascending?: boolean }) { this.sort.push(`${ident(c)}${o?.ascending === false ? " desc" : ""}`); return this; }
   range(from: number, to: number) { this.tail = ` limit ${to - from + 1} offset ${from}`; return this; }
   maybeSingle() { this.one = true; return this; }
   single() { return this.maybeSingle(); }

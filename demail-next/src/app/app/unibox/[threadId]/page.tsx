@@ -2,7 +2,7 @@ import { LocalTime } from "@/components/ui/local-time";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
-import { Archive, ArchiveRestore, ArrowLeft, CalendarPlus, Handshake, Reply, Sparkles } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Ban, CalendarPlus, Handshake, Reply, Sparkles } from "lucide-react";
 import { Alert } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,9 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { isIntent } from "@/lib/ai/shared";
 import { tLabel } from "@/lib/i18n";
-import { discardReplyDraft, draftReplyWithAi, replyToThread, setThreadStatus } from "../actions";
+import { findBlock } from "@/lib/suppress";
+import { ConfirmRemove } from "@/components/ui/confirm-remove";
+import { blockPerson, discardReplyDraft, draftReplyWithAi, replyToThread, setThreadStatus } from "../actions";
 import { INTENT_DOT, initials, UniboxShell, type UniboxSearch } from "../shell";
 import { MarkRead } from "../mark-read";
 export default async function ThreadPage({ params, searchParams }: { params: Promise<{ threadId: string }>; searchParams: Promise<UniboxSearch & { drafted?: string }> }) {
@@ -38,6 +40,9 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
   ]);
   const intents = new Map((intentRows ?? []).map((r) => [r.thread_message_id, r]));
   const list = messages ?? [];
+  const person = contact?.email ?? list.findLast((m) => m.direction === "in" && m.kind === "reply")?.from_email ?? null;
+  const block = person ? await findBlock(supabase, org.id, person) : null;
+  const askedToStop = !block && thread.intent === "unsubscribe" && canWrite && !!person;
   // Changes only when a message of ours was added, so an arriving reply never clears what is being written.
   const sentCount = list.filter((m) => m.direction === "out").length;
   const archived = thread.status === "archived";
@@ -62,6 +67,10 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
         )}
         {canWrite && (
           <Link href={deal ? `/app/deals/meetings/new?deal=${deal.id}` : `/app/deals/meetings/new?thread=${thread.id}`} className={buttonClass("ghost")}><CalendarPlus aria-hidden="true" className="size-4" /><span className="hidden sm:inline">{t("mt.schedule")}</span></Link>
+        )}
+        {canWrite && person && !block && !askedToStop && (
+          <ConfirmRemove action={blockPerson.bind(null, thread.id)} variant="ghost" floating warning={t("ub.blockSure", { email: person })} confirm={t("ub.blockYes")}
+            label={<><Ban aria-hidden="true" className="size-4" /><span className="sr-only sm:not-sr-only">{t("ub.block")}</span></>} />
         )}
         {canWrite && (
           <form action={setThreadStatus.bind(null, thread.id, archived ? "open" : "archived")}>
@@ -90,6 +99,20 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
         )}
       </p>
       {error && <div className="px-4 pt-3 sm:px-6"><Alert>{error}</Alert></div>}
+      {block && (
+        <div className="px-4 pt-3 sm:px-6">
+          <Alert tone="info">
+            {t("ub.blocked", { email: person ?? "" })}{" "}
+            <Link href={contact ? `/app/contacts/${contact.id}` : "/app/suppression"} className="font-medium underline">{t(contact ? "sp.openContact" : "cd.openBlocks")}</Link>
+          </Alert>
+        </div>
+      )}
+      {askedToStop && (
+        <form action={blockPerson.bind(null, thread.id)} className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 sm:mx-6">
+          <p className="min-w-0 flex-1 basis-60 text-[13px] text-amber-900">{t("ub.askedToStop")}</p>
+          <Button type="submit">{t("ub.blockYes")}</Button>
+        </form>
+      )}
       <ol className="flex-1">
         {list.map((m) => {
           const verdict = m.direction === "in" && m.kind === "reply" ? intents.get(m.id) : undefined;

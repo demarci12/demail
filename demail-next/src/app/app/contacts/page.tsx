@@ -212,6 +212,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
             <option value="enrich_email">{t("contacts.bulk.enrich_email")}</option>
             {canWrite && <option value="research">{t("contacts.bulk.research")}</option>}
             <option value="consensus">{t("contacts.bulk.consensus")}</option>
+            {canWrite && <option value="block">{t("contacts.bulk.block")}</option>}
             {canManage && <option value="delete">{t("contacts.bulk.delete")}</option>}
           </Select>
           <Select name="label" defaultValue="" className={compact} aria-label={t("contacts.bulk.labelFor")}>

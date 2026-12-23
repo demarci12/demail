@@ -163,6 +163,8 @@ export const messagesHu: Record<string, string> = {
   "Could not add every address. Try again": "Nem sikerült minden címet hozzáadni. Próbálja újra.",
   "Only owners and admins can allow emails again": "Az e-maileket csak tulajdonos vagy adminisztrátor engedélyezheti újra.",
   "This person's whole company is blocked. Remove the company on the Suppression page first": "Ennek a személynek az egész cége le van tiltva. Előbb a Tiltólista oldalon oldja fel a céget.",
+  "This conversation has no address to block": "Ebben a beszélgetésben nincs letiltható cím.",
+  "Could not block this person. Try again": "Nem sikerült letiltani ezt a személyt. Próbálja újra.",
   "Viewers cannot change deals": "Megtekintők nem módosíthatják az üzleteket.",
   "Give the deal a name": "Adjon nevet az üzletnek.",
   "Enter the value as a positive number": "Az értéket pozitív számként adja meg.",

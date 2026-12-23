@@ -1031,6 +1031,8 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "oi.confirm": "Megerősítés",
   "role.viewer": "Megtekintő",
   "nav.audit": "Naplózás",
+  "nav.reports": "Ügyfélriportok",
+  "nav.teamActivity": "Csapataktivitás",
   "nav.security": "Biztonság",
   "ro.banner": "Ebben a munkaterületben csak olvasási hozzáférése van.",
   "mem.viewerHelp": "A megtekintők mindent olvashatnak, de semmit sem módosíthatnak.",

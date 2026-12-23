@@ -30,6 +30,8 @@ const nav: { href: string; label: MessageKey }[] = [
   { href: "/app/settings/enrichment", label: "nav.enrichment" },
   { href: "/app/settings/api", label: "nav.api" },
   { href: "/app/settings/webhooks", label: "nav.webhooks" },
+  { href: "/app/settings/reports", label: "nav.reports" },
+  { href: "/app/settings/team-activity", label: "nav.teamActivity" },
   { href: "/app/settings/health", label: "nav.health" },
   { href: "/app/settings/security", label: "nav.security" },
   { href: "/app/settings/audit", label: "nav.audit" },

@@ -2418,6 +2418,81 @@ export type Database = {
         };
         Relationships: [];
       };
+      report_links: {
+        Row: {
+          id: string;
+          organization_id: string;
+          created_by: string;
+          token: string;
+          label: string | null;
+          scope: Json;
+          schedule: string | null;
+          schedule_to: string | null;
+          last_sent_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          created_by: string;
+          token: string;
+          label?: string | null;
+          scope?: Json;
+          schedule?: string | null;
+          schedule_to?: string | null;
+          last_sent_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          created_by?: string;
+          token?: string;
+          label?: string | null;
+          scope?: Json;
+          schedule?: string | null;
+          schedule_to?: string | null;
+          last_sent_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      workspace_reports_settings: {
+        Row: {
+          organization_id: string;
+          leaderboard_all: boolean;
+        };
+        Insert: {
+          organization_id: string;
+          leaderboard_all?: boolean;
+        };
+        Update: {
+          organization_id?: string;
+          leaderboard_all?: boolean;
+        };
+        Relationships: [];
+      };
+      tool_rate_buckets: {
+        Row: {
+          bucket: string;
+          count: number;
+          window_start: string;
+        };
+        Insert: {
+          bucket: string;
+          count?: number;
+          window_start: string;
+        };
+        Update: {
+          bucket?: string;
+          count?: number;
+          window_start?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {

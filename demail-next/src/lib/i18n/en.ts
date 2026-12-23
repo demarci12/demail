@@ -1030,6 +1030,8 @@ export const en = {
   "oi.confirm": "Confirm",
   "role.viewer": "Viewer",
   "nav.audit": "Audit log",
+  "nav.reports": "Client reports",
+  "nav.teamActivity": "Team activity",
   "nav.security": "Security",
   "ro.banner": "You have read-only access to this workspace.",
   "mem.viewerHelp": "Viewers can read everything and change nothing.",

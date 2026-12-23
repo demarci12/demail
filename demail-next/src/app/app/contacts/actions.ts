@@ -169,10 +169,8 @@ export async function blockUnsubscribed(emails: unknown): Promise<{ blocked: num
     if (known.size) {
       // Members may add blocks but not change them, so lengthening one runs with the service role, inside this workspace only.
       const old = [...known];
-      const [lasting, off] = await Promise.all([
-        createAdminClient().from("suppressed_recipients").update({ expires_at: null }).eq("organization_id", org.id).in("email", old).not("expires_at", "is", null),
-        supabase.from("contacts").update({ subscribed: false }).eq("organization_id", org.id).in("email", old),
-      ]);
+      const lasting = await createAdminClient().from("suppressed_recipients").update({ expires_at: null }).eq("organization_id", org.id).in("email", old).not("expires_at", "is", null);
+      const off = await supabase.from("contacts").update({ subscribed: false }).eq("organization_id", org.id).in("email", old);
       if (lasting.error || off.error) return { blocked, error: failed };
     }
     blocked += slice.length;

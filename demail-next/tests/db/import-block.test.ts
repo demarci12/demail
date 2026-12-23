@@ -1,5 +1,15 @@
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { blockUnsubscribed, importContacts } from "@/app/app/contacts/actions";
+import { applyMapping, guessMapping, leaveOutUnsubscribed, parseCsvText } from "@/lib/csv";
+import { getOrgContext } from "@/lib/org";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { asRole, createDb, createOrg } from "./harness";
+import { testClient } from "./supabase-client";
+
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("@/lib/org", () => ({ getOrgContext: vi.fn() }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
+vi.mock("@/lib/i18n/server", () => ({ getT: async () => (key: string) => key }));
 
 let db: Awaited<ReturnType<typeof createDb>>;
 beforeAll(async () => { db = await createDb(); });
@@ -17,4 +27,55 @@ test("blocking people from an imported file unsubscribes the contacts already he
   ]);
   // A second block of the same address is refused, whatever its case, which is why the import looks first.
   await expect(asRole(db, "authenticated", a.ownerId, () => db.query("insert into public.suppressed_recipients (organization_id, email) values ($1, 'GONE@example.com')", [a.orgId]))).rejects.toThrow(/duplicate key/);
+});
+
+describe("the import screen's own steps", () => {
+  let org: Awaited<ReturnType<typeof createOrg>>;
+  const contacts = async () => (await db.query<{ email: string; subscribed: boolean }>("select email, subscribed from public.contacts where organization_id = $1 order by email", [org.orgId])).rows.map((r) => [r.email, r.subscribed]);
+  const blocks = async () => (await db.query<{ email: string; source: string; lasting: boolean }>("select email, source, expires_at is null as lasting from public.suppressed_recipients where organization_id = $1 order by email", [org.orgId])).rows.map((r) => [r.email, r.source, r.lasting]);
+  const signIn = (canWrite = true) => {
+    const client = testClient(db, "authenticated", org.ownerId);
+    const rpc = async (name: string, args: Record<string, unknown>) => {
+      const list = Object.keys(args).map((k, i) => `${k} => $${i + 1}`).join(", ");
+      return { data: await asRole(db, "authenticated", org.ownerId, async () => (await db.query(`select * from public.${name}(${list})`, Object.values(args).map((v) => (typeof v === "object" ? JSON.stringify(v) : v)))).rows), error: null };
+    };
+    vi.mocked(getOrgContext).mockResolvedValue({ supabase: { ...client, rpc }, org: { id: org.orgId }, canWrite } as never);
+    vi.mocked(createAdminClient).mockReturnValue(testClient(db, "service_role", null) as never);
+  };
+  beforeEach(async () => {
+    org = await createOrg(db);
+    signIn();
+  });
+
+  test("a file with subscribed and unsubscribed people: the second group is blocked, unsubscribed and never imported", async () => {
+    await db.query("insert into public.contacts (organization_id, email) values ($1, 'old@example.com'), ($1, 'soft@example.com')", [org.orgId]);
+    await db.query("insert into public.suppressed_recipients (organization_id, email, source, expires_at) values ($1, 'soft@example.com', 'bounce', now() + interval '1 day')", [org.orgId]);
+    await db.query("update public.contacts set subscribed = true where organization_id = $1", [org.orgId]);
+
+    const { headers, rows } = parseCsvText("E-mail;Név;Feliratkozott\nanna@example.com;Kovács Anna;igen\nOLD@example.com;Régi Réka;nem\nsoft@example.com;;nem\nnew@example.com;;nem\n");
+    const mapping = guessMapping(headers, rows);
+    const mailable = leaveOutUnsubscribed(rows, mapping);
+    expect(await blockUnsubscribed(mailable.left)).toEqual({ blocked: 3 });
+    expect(await importContacts(applyMapping(mailable.rows, mapping))).toMatchObject({ created: 1, updated: 0, invalid: 0 });
+    expect(await contacts()).toEqual([["anna@example.com", true], ["old@example.com", false], ["soft@example.com", false]]);
+    expect(await blocks()).toEqual([["new@example.com", "import", true], ["old@example.com", "import", true], ["soft@example.com", "bounce", true]]);
+    // A later file that lists a blocked person as subscribed does not bring them back.
+    expect(await importContacts([{ email: "new@example.com" }, { email: "old@example.com" }])).toMatchObject({ created: 0, skipped: 2 });
+    expect(await contacts()).toHaveLength(3);
+  });
+  test("repeating it changes nothing, and an address blocked in other letter case does not stop the rest", async () => {
+    await db.query("insert into public.suppressed_recipients (organization_id, email) values ($1, 'Mixed@Example.com')", [org.orgId]);
+    for (let i = 0; i < 2; i++) expect(await blockUnsubscribed(["mixed@example.com", "one@example.com", "ONE@example.com", "not an address"])).toEqual({ blocked: 2 });
+    expect((await blocks()).map(([email]) => email).sort()).toEqual(["Mixed@Example.com", "one@example.com"]);
+  });
+  test("a long list goes through in one call", async () => {
+    expect(await blockUnsubscribed(Array.from({ length: 950 }, (_, i) => `p${i}@example.com`))).toEqual({ blocked: 950 });
+    expect(await blocks()).toHaveLength(950);
+  });
+  test("a view-only member blocks and imports nobody", async () => {
+    signIn(false);
+    expect((await blockUnsubscribed(["a@example.com"])).error).toMatch(/only view/);
+    expect((await importContacts([{ email: "a@example.com" }])).error).toMatch(/only view/);
+    expect([await blocks(), await contacts()]).toEqual([[], []]);
+  });
 });

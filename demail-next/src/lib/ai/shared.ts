@@ -118,7 +118,7 @@ export function parseStepDraft(text: string): { subject: string; body: string } 
 }
 // Known merge fields keep (or get) a fallback; unknown ones become their fallback text, so a draft never blocks launch.
 export function settleMergeFields(text: string, allowed: readonly string[], fallbacks: Record<string, string>): string {
-  return text.replace(/\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:\|([^{}]*))?\}\}/g, (_all, name: string, fallback: string | undefined) => {
+  return text.replace(/\{\{\s*([\p{L}\p{N}_][^{}|\n]{0,99}?)\s*(?:\|([^{}]*))?\}\}/gu, (_all, name: string, fallback: string | undefined) => {
     const fb = fallback?.trim();
     if (!allowed.includes(name)) return fb ?? "";
     return `{{${name}|${fb || fallbacks[name] || ""}}}`.replace("|}}", "}}");

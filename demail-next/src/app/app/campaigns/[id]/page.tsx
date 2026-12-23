@@ -20,7 +20,7 @@ import { RulesCard, type RuleTarget } from "./rules";
 import { ReportsSection } from "./reports";
 import { listCampaignReportLinks } from "@/lib/client-reports";
 import { CampaignFields } from "../settings-fields";
-import { MergeInsert } from "../merge-insert";
+import { InsertFields } from "../email-fields";
 import { TemplatePicker, type PickableTemplate } from "../template-picker";
 import { addBranch, addStep, addVariant, applyAiDraftAsStep, deleteStep, deleteVariant, discardAiDraft, draftStepWithAi, enrollContacts, moveStep, pauseCampaign, saveSenders, sendTestStep, updateBranch, updateCampaign, updateStep, updateVariant } from "../actions";
 type StepRow = Database["public"]["Tables"]["campaign_steps"]["Row"];
@@ -156,7 +156,7 @@ async function EmailFields({ subject, body, name, withName = true }: { subject?:
           className="w-full rounded-md border border-slate-200 bg-white p-3 text-[13px] shadow-xs focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100"
         />
       </Field>
-      <MergeInsert />
+      <InsertFields />
     </>
   );
 }

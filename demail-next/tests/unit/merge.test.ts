@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { contactData, escapeHtml, renderTemplate, requiredFields } from "@/lib/merge";
+import { contactData, escapeHtml, renderTemplate, requiredFields, customFieldNames } from "@/lib/merge";
 
 describe("renderTemplate", () => {
   test("fills fields and tolerates inner spaces", () => {
@@ -20,7 +20,21 @@ describe("renderTemplate", () => {
     expect(r).toEqual({ ok: true, text: "<b>A&amp;B</b> &lt;i&gt;" });
   });
   test("text that only looks like a token stays as it is", () => {
-    expect(renderTemplate("{{1bad}} {single} {{a-b}}", {})).toEqual({ ok: true, text: "{{1bad}} {single} {{a-b}}" });
+    expect(renderTemplate("{{}} {single} {{#if x}}", {})).toEqual({ ok: true, text: "{{}} {single} {{#if x}}" });
+  });
+  test("an imported column works under its own name, and an unknown one holds the email back", () => {
+    const data = contactData({ email: "a@b.hu", first_name: "Anna", last_name: null, company: null, phone: null, custom_fields: { "Beosztás": "igazgató", "Job title": "CEO" } });
+    expect(renderTemplate("{{ Beosztás }}, {{Job title|x}}, {{Város|Pécs}}", data)).toEqual({ ok: true, text: "igazgató, CEO, Pécs" });
+    expect(renderTemplate("{{job title}}", data)).toEqual({ ok: false, missing: ["job title"] });
+    expect(requiredFields("{{Beosztás}} {{Job title}} {{Város|Pécs}}")).toEqual(["Beosztás", "Job title"]);
+  });
+  test("a built-in field works however it is capitalised or spaced", () => {
+    expect(renderTemplate("{{First Name}} {{COMPANY|you}}", { first_name: "Anna", company: null })).toEqual({ ok: true, text: "Anna you" });
+    expect(requiredFields("{{First Name}} {{first_name}} {{last-name}}")).toEqual(["first_name", "last_name"]);
+  });
+  test("offers the custom fields contacts have, most used first, leaving out ones that cannot be written", () => {
+    const contacts = [{ Város: "Pécs", opening_line: "x", "a|b": "1" }, { Beosztás: "CEO", Város: "Győr", Phone: "2", Üres: " " }].map((custom_fields) => ({ custom_fields }));
+    expect(customFieldNames([...contacts, { custom_fields: null }], ["opening_line"])).toEqual(["Város", "Beosztás"]);
   });
   test("a value is never re-expanded", () => {
     expect(renderTemplate("{{a}}", { a: "{{b}}", b: "x" })).toEqual({ ok: true, text: "{{b}}" });

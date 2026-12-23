@@ -5,7 +5,7 @@ import { KeepForm } from "@/components/ui/keep-form";
 import { ConfirmRemove } from "@/components/ui/confirm-remove";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
-import { MergeInsert } from "../campaigns/merge-insert";
+import { InsertFields, loadCustomFields } from "../campaigns/email-fields";
 import { deleteTemplate, saveTemplate } from "./actions";
 
 export type TemplateDraft = { id: string | null; name: string; category: string | null; subject: string; body: string };
@@ -13,7 +13,9 @@ export type TemplateDraft = { id: string | null; name: string; category: string 
 // One editor for new and saved templates; the preview shows the last saved or chosen text with a sample contact.
 export async function TemplateEditor({ draft, categories, canWrite, msg, error }: { draft: TemplateDraft; categories: string[]; canWrite: boolean; msg?: string; error?: string }) {
   const t = await getT();
-  const preview = draft.subject && draft.body ? renderEmailPreview(draft.subject, draft.body, SAMPLE_CONTACT) : null;
+  // An imported column stands for itself in the preview.
+  const sample = { ...Object.fromEntries((await loadCustomFields()).map((name) => [name, name])), ...SAMPLE_CONTACT };
+  const preview = draft.subject && draft.body ? renderEmailPreview(draft.subject, draft.body, sample) : null;
   return (
     <PageFrame label={draft.id ? draft.name : t("tp.new")} back={{ href: "/app/templates", text: t("tp.title") }} className="max-w-5xl">
       {msg && <Alert tone="info">{msg}</Alert>}
@@ -41,7 +43,7 @@ export async function TemplateEditor({ draft, categories, canWrite, msg, error }
             </Field>
             {canWrite && (
               <>
-                <MergeInsert />
+                <InsertFields />
                 <p className="text-[12px] text-slate-500">{t("tp.fallbackHint")}</p>
                 <div><Button type="submit">{draft.id ? t("tp.save") : t("tp.create")}</Button></div>
               </>

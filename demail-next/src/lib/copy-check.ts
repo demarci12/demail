@@ -1,5 +1,5 @@
 // Reads email text the way a recipient gets it. Kept short on purpose, as in Warmbly (internal/app/advisor/detect_copy.go): advice that fires on good writing gets ignored.
-import { renderTemplate, SAMPLE_CONTACT } from "./merge";
+import { renderTemplate, SAMPLE_CONTACT, TOKEN } from "./merge";
 
 export const MAX_FIRST_LINKS = 2;
 const PHRASES = [
@@ -31,14 +31,14 @@ export type CopyIssue =
 export function brokenCodes(...texts: (string | null | undefined)[]): string[] {
   const found = texts.flatMap((text) => {
     // Filled with a brace-free value, so what a valid code leaves behind can never look broken.
-    const filled = (text ?? "").replace(/\{\{\s*[a-zA-Z_][a-zA-Z0-9_]*\s*(?:\|[^{}]*)?\}\}/g, " ");
+    const filled = (text ?? "").replace(TOKEN, " ");
     return filled.match(LEFTOVER) ?? [];
   });
   return [...new Set(found.map((code) => code.trim()))];
 }
 
 const filled = (text: string) => {
-  const names = [...text.matchAll(/\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)/g)].map((m) => [m[1], "text"]);
+  const names = [...text.matchAll(TOKEN)].map((m) => [m[1], "text"]);
   const out = renderTemplate(text, { ...Object.fromEntries(names), ...SAMPLE_CONTACT });
   return out.ok ? out.text : text;
 };

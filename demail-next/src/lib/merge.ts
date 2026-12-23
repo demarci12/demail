@@ -1,6 +1,11 @@
-// Merge fields: {{first_name}} or {{company|your company}}. Plain lookup and replace, no eval.
-const TOKEN = /\{\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:\|([^{}]*))?\}\}/g;
+// Merge fields: {{first_name}}, {{company|your company}} or an imported column as it was named, {{Job title}}. Plain lookup and replace, no eval.
+export const TOKEN = /\{\{\s*([\p{L}\p{N}_][^{}|\n]{0,99}?)\s*(?:\|([^{}]*))?\}\}/gu;
 export const MERGE_FIELDS = ["first_name", "last_name", "company", "email", "phone"] as const;
+// {{First Name}} or {{Company}} means the built-in field; any other name is a custom field and must match exactly.
+const canonical = (name: string) => {
+  const plain = name.toLowerCase().replace(/[\s-]+/g, "_");
+  return (MERGE_FIELDS as readonly string[]).includes(plain) ? plain : name;
+};
 export type MergeData = Record<string, string | null | undefined>;
 export type RenderResult = { ok: true; text: string } | { ok: false; missing: string[] };
 export const SAMPLE_CONTACT: MergeData = {
@@ -26,10 +31,23 @@ export function contactData(c: ContactLike): MergeData {
   }
   return { ...data, email: c.email, first_name: c.first_name, last_name: c.last_name, company: c.company, phone: c.phone };
 }
+// Names of the custom fields found on some contacts, most used first, as they can be written in an email.
+export function customFieldNames(contacts: { custom_fields: unknown }[], skip: readonly string[] = [], max = 12): string[] {
+  const uses = new Map<string, number>();
+  for (const { custom_fields } of contacts) {
+    if (!custom_fields || typeof custom_fields !== "object" || Array.isArray(custom_fields)) continue;
+    for (const [name, value] of Object.entries(custom_fields)) {
+      if (typeof value !== "string" || !value.trim() || skip.includes(name) || (MERGE_FIELDS as readonly string[]).includes(name)) continue;
+      if (requiredFields(`{{${name}}}`)[0] === name) uses.set(name, (uses.get(name) ?? 0) + 1);
+    }
+  }
+  return [...uses].sort((a, b) => b[1] - a[1]).slice(0, max).map(([name]) => name);
+}
 // A field that is empty and has no fallback is an error, so a blank is never sent.
 export function renderTemplate(template: string, data: MergeData, escape: (value: string) => string = (v) => v): RenderResult {
   const missing = new Set<string>();
-  const text = template.replace(TOKEN, (_all, name: string, fallback: string | undefined) => {
+  const text = template.replace(TOKEN, (_all, typed: string, fallback: string | undefined) => {
+    const name = canonical(typed);
     const raw = Object.hasOwn(data, name) ? data[name] : null;
     const value = raw?.trim();
     if (value) return escape(value);
@@ -42,7 +60,7 @@ export function renderTemplate(template: string, data: MergeData, escape: (value
 // Names of tokens with no fallback, in first-seen order; these must hold a value for every contact.
 export function requiredFields(template: string): string[] {
   const names = new Set<string>();
-  for (const m of template.matchAll(TOKEN)) if (m[2] === undefined) names.add(m[1]);
+  for (const m of template.matchAll(TOKEN)) if (m[2] === undefined) names.add(canonical(m[1]));
   return [...names];
 }
 export function requiredEmailFields(...templates: (string | null)[]): string[] {

@@ -15,12 +15,12 @@ import type { PickableTemplate } from "../template-picker";
 
 type Mailbox = { id: string; email: string; name: string | null; active: boolean };
 type Option = { id: string; name: string };
-type Props = { error: string | null; canManage: boolean; templates: CampaignTemplate[]; mailboxes: Mailbox[]; labels: Option[]; segments: Option[]; contactCount: number; initialAudience?: string | null; ai: "ready" | "setup"; saved: PickableTemplate[] };
+type Props = { error: string | null; customFields: string[]; canManage: boolean; templates: CampaignTemplate[]; mailboxes: Mailbox[]; labels: Option[]; segments: Option[]; contactCount: number; initialAudience?: string | null; ai: "ready" | "setup"; saved: PickableTemplate[] };
 const STEPS = ["goal", "sender", "audience", "emails", "review"] as const;
 const ICONS = [FileText, Inbox, Users, MailPlus, Rocket];
 const textarea = "min-h-40 w-full rounded-md border border-slate-200 bg-white p-3 text-[13px] shadow-xs focus:border-sky-400 focus:ring-2 focus:ring-sky-100 focus:outline-none";
 
-export function GuidedWizard({ error, canManage, templates, mailboxes, labels, segments, contactCount, initialAudience, ai, saved }: Props) {
+export function GuidedWizard({ error, canManage, templates, mailboxes, labels, segments, contactCount, initialAudience, ai, customFields, saved }: Props) {
   const t = useT();
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState<"next" | "prev">("next");
@@ -207,9 +207,9 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
                 onWritten={(drafts) => setEmails((all) => all.map((e, i) => ({ ...e, ...drafts[i] })))} />
               <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 rounded-md border border-slate-200 bg-white/95 px-3 py-2 text-[12px] backdrop-blur md:top-14">
                 <span className="text-slate-500">{t("cp.insert")}</span>
-                {MERGE_FIELDS.map((f) => (
+                {[...MERGE_FIELDS, ...customFields].map((f) => (
                   <button key={f} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => insertField(f)}
-                    className="rounded-full border border-slate-200 px-2 py-0.5 font-mono text-[11px] text-slate-700 hover:border-sky-300 hover:bg-sky-50">{f}</button>
+                    className="max-w-48 truncate rounded-full border border-slate-200 px-2 py-0.5 font-mono text-[11px] text-slate-700 hover:border-sky-300 hover:bg-sky-50">{f}</button>
                 ))}
               </div>
               {emails.map((e, i) => (

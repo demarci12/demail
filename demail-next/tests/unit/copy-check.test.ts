@@ -10,7 +10,7 @@ const kinds = (subject: string, body: string, first = true) => copyIssues({ subj
 describe("email text checks", () => {
   test("finds codes that would be sent as typed, and leaves good ones alone", () => {
     expect(brokenCodes("Hi {{first_name|there}}", "About {{ company }} and {{opening_line|}}", null)).toEqual([]);
-    expect(brokenCodes("Hi {{First Name}}", "{first_name}, {Hi|Hello} {{company")).toEqual(["{{First Name}}", "{first_name}", "{Hi|Hello}", "{{company"]);
+    expect(brokenCodes("Hi {{First Name}}, {{#if x}}", "{first_name}, {Hi|Hello} {{company")).toEqual(["{{#if x}}", "{first_name}", "{Hi|Hello}", "{{company"]);
     expect(brokenCodes("Hi first_name}}")).toEqual(["}}"]);
   });
   test("finds blanks left to fill in, and leaves ordinary text alone", () => {

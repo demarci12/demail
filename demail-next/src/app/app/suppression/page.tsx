@@ -3,15 +3,19 @@ import { Alert, Card, EmptyState, PageFrame, SectionLabel } from "@/components/u
 import { ConfirmRemove } from "@/components/ui/confirm-remove";
 import { tLabel } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
+import { KeepForm } from "@/components/ui/keep-form";
 import { Field, Input } from "@/components/ui/input";
 import { addSuppression, removeBlockedDomain, removeSuppression } from "./actions";
 import { getT } from "@/lib/i18n/server";
 const SHOWN = 500;
-export default async function SuppressionPage({ searchParams }: { searchParams: Promise<{ error?: string; q?: string }> }) {
-  const { error, q: rawQ } = await searchParams;
+export default async function SuppressionPage({ searchParams }: { searchParams: Promise<{ error?: string; q?: string; emails?: string; domains?: string; skipped?: string }> }) {
+  const params = await searchParams;
+  const { error, q: rawQ } = params;
+  const toCount = (value?: string) => (/^\d{1,5}$/.test(value ?? "") ? Number(value) : 0);
+  const [addedEmails, addedDomains, skipped] = [params.emails, params.domains, params.skipped].map(toCount);
   const q = (rawQ ?? "").trim().slice(0, 320);
   const t = await getT();
-  const { supabase, org, canManage } = await getOrgContext();
+  const { supabase, org, canManage, canWrite } = await getOrgContext();
   let query = supabase.from("suppressed_recipients").select("id, email, reason, source, created_at", { count: "exact" }).eq("organization_id", org.id);
   if (q) query = query.ilike("email", `%${q.replace(/[\\%_]/g, "\\$&")}%`);
   const { data: rows, count } = await query.order("created_at", { ascending: false }).limit(SHOWN);
@@ -20,17 +24,25 @@ export default async function SuppressionPage({ searchParams }: { searchParams: 
     <PageFrame label={t("sp.title")} className="max-w-3xl">
       <p className="text-sm text-slate-600">{t("sp.intro")}</p>
       {error && <Alert>{error}</Alert>}
-      <Card>
-        <form action={addSuppression} className="flex items-end gap-3">
-          <Field label={t("contacts.col.email")}>
-            <Input name="email" type="email" required />
-          </Field>
-          <Field label={t("sp.reasonOpt")}>
-            <Input name="reason" maxLength={300} />
-          </Field>
-          <Button type="submit">{t("sp.add")}</Button>
-        </form>
-      </Card>
+      {!error && addedEmails + addedDomains > 0 && (
+        <Alert tone="info">
+          {[addedEmails > 0 && t("sp.doneEmails", { n: addedEmails }), addedDomains > 0 && t("sp.doneDomains", { n: addedDomains }), skipped > 0 && t("sp.doneSkipped", { n: skipped })].filter(Boolean).join(" ")}
+        </Alert>
+      )}
+      {canWrite && (
+        <Card>
+          <KeepForm keep="suppression" action={addSuppression} className="flex flex-col gap-3">
+            <Field label={t("sp.list")}>
+              <textarea name="list" required rows={3} spellCheck={false} autoComplete="off" aria-describedby="sp-list-hint" className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-2 text-[13px] text-slate-900 shadow-xs focus:border-sky-400 focus:ring-2 focus:ring-sky-100 focus:outline-none" />
+            </Field>
+            <p id="sp-list-hint" className="text-xs text-slate-500">{t(canManage ? "sp.listHint" : "sp.listHintMember")}</p>
+            <Field label={t("sp.reasonOpt")}>
+              <Input name="reason" maxLength={300} />
+            </Field>
+            <Button type="submit" className="self-start">{t("sp.add")}</Button>
+          </KeepForm>
+        </Card>
+      )}
       {(q || (count ?? 0) > 10) && (
         <form className="flex flex-wrap items-center gap-2">
           <Input name="q" type="search" defaultValue={q} maxLength={320} placeholder={t("sp.search")} aria-label={t("sp.search")} className="max-w-xs" />

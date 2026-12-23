@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { blockUnsubscribed, importContacts } from "@/app/app/contacts/actions";
+import { addSuppression } from "@/app/app/suppression/actions";
 import { applyMapping, guessMapping, leaveOutUnsubscribed, parseCsvText } from "@/lib/csv";
 import { getOrgContext } from "@/lib/org";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -7,6 +8,7 @@ import { asRole, createDb, createOrg } from "./harness";
 import { testClient } from "./supabase-client";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/navigation", () => ({ redirect: (to: string) => { throw new Error(to); } }));
 vi.mock("@/lib/org", () => ({ getOrgContext: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/i18n/server", () => ({ getT: async () => (key: string) => key }));
@@ -33,13 +35,13 @@ describe("the import screen's own steps", () => {
   let org: Awaited<ReturnType<typeof createOrg>>;
   const contacts = async () => (await db.query<{ email: string; subscribed: boolean }>("select email, subscribed from public.contacts where organization_id = $1 order by email", [org.orgId])).rows.map((r) => [r.email, r.subscribed]);
   const blocks = async () => (await db.query<{ email: string; source: string; lasting: boolean }>("select email, source, expires_at is null as lasting from public.suppressed_recipients where organization_id = $1 order by email", [org.orgId])).rows.map((r) => [r.email, r.source, r.lasting]);
-  const signIn = (canWrite = true) => {
+  const signIn = (canWrite = true, canManage = canWrite) => {
     const client = testClient(db, "authenticated", org.ownerId);
     const rpc = async (name: string, args: Record<string, unknown>) => {
       const list = Object.keys(args).map((k, i) => `${k} => $${i + 1}`).join(", ");
       return { data: await asRole(db, "authenticated", org.ownerId, async () => (await db.query(`select * from public.${name}(${list})`, Object.values(args).map((v) => (typeof v === "object" ? JSON.stringify(v) : v)))).rows), error: null };
     };
-    vi.mocked(getOrgContext).mockResolvedValue({ supabase: { ...client, rpc }, org: { id: org.orgId }, canWrite } as never);
+    vi.mocked(getOrgContext).mockResolvedValue({ supabase: { ...client, rpc }, org: { id: org.orgId }, canWrite, canManage } as never);
     vi.mocked(createAdminClient).mockReturnValue(testClient(db, "service_role", null) as never);
   };
   beforeEach(async () => {
@@ -77,5 +79,37 @@ describe("the import screen's own steps", () => {
     expect((await blockUnsubscribed(["a@example.com"])).error).toMatch(/only view/);
     expect((await importContacts([{ email: "a@example.com" }])).error).toMatch(/only view/);
     expect([await blocks(), await contacts()]).toEqual([[], []]);
+  });
+
+  describe("the Suppression page", () => {
+    const add = async (list: string, reason = "") => {
+      const form = new FormData();
+      form.set("list", list);
+      form.set("reason", reason);
+      const to = await addSuppression(form).then(() => "", (e: Error) => e.message);
+      return Object.fromEntries(new URL(to, "http://x").searchParams);
+    };
+    const domains = async () => (await db.query<{ domain: string }>("select domain from public.suppressed_domains where organization_id = $1 order by domain", [org.orgId])).rows.map((r) => r.domain);
+    test("a pasted list blocks people and whole companies, now and for later imports", async () => {
+      await db.query("insert into public.contacts (organization_id, email) values ($1, 'anna@ceg.hu'), ($1, 'bo@example.com'), ($1, 'ok@example.com')", [org.orgId]);
+      expect(await add("Bo <bo@example.com>, @ceg.hu @gmail.com", "ügyfelünk")).toEqual({ emails: "1", domains: "1", skipped: "1" });
+      expect(await contacts()).toEqual([["anna@ceg.hu", false], ["bo@example.com", false], ["ok@example.com", true]]);
+      expect([await blocks(), await domains()]).toEqual([[["bo@example.com", "manual", true]], ["ceg.hu"]]);
+      expect(await add("@ceg.hu")).toMatchObject({ domains: "1" });
+      await importContacts([{ email: "new@ceg.hu" }]);
+      expect((await contacts()).find(([email]) => email === "new@ceg.hu")?.[1] ?? false).toBe(false);
+    });
+    test("adding an address under a temporary block makes it lasting", async () => {
+      await db.query("insert into public.suppressed_recipients (organization_id, email, source, expires_at) values ($1, 'soft@example.com', 'bounce', now() - interval '1 day')", [org.orgId]);
+      await add("soft@example.com");
+      expect(await blocks()).toEqual([["soft@example.com", "bounce", true]]);
+    });
+    test("roles: members cannot block a company, viewers cannot block anyone", async () => {
+      signIn(true, false);
+      expect((await add("a@example.com @ceg.hu")).error).toMatch(/owners and admins/);
+      signIn(false);
+      expect((await add("a@example.com")).error).toMatch(/only view/);
+      expect([await blocks(), await domains()]).toEqual([[], []]);
+    });
   });
 });

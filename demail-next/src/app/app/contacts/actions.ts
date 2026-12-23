@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getT } from "@/lib/i18n/server";
 import { getOrgContext } from "@/lib/org";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { blockAddresses } from "@/lib/suppress";
 import { recordAudit } from "@/lib/audit";
 import { EMAIL_PATTERN, importEmail, mergeDuplicateContacts, readTimezones } from "@/lib/csv";
 import { verifyTargets } from "@/lib/verify/run";
@@ -139,44 +139,16 @@ export async function importLabel(name: string): Promise<{ id?: string; error?: 
   return data ? { id: data.id } : { error: "Could not create the label." };
 }
 
-// Blocks people an imported file marks as unsubscribed. Contacts already here are unsubscribed too, and a temporary block becomes a lasting one.
+// Blocks people an imported file marks as unsubscribed.
 export async function blockUnsubscribed(emails: unknown): Promise<{ blocked: number; error?: string }> {
   const { supabase, org, canWrite } = await getOrgContext();
   if (!canWrite) return { blocked: 0, error: VIEW_ONLY };
   const parsed = z.array(z.string().max(320)).max(1000).safeParse(emails);
   if (!parsed.success) return { blocked: 0, error: "The file could not be read. Check the column mapping." };
   const wanted = [...new Set(parsed.data.map((e) => importEmail(e)).filter(Boolean))];
-  const reason = (await getT())("ci.blockReason");
-  const failed = "Could not block the unsubscribed people. Nobody was imported.";
-  let blocked = 0;
-  for (let i = 0; i < wanted.length; i += 100) {
-    const slice = wanted.slice(i, i + 100);
-    const { data: present, error } = await supabase.from("suppressed_recipients").select("email").eq("organization_id", org.id).in("email", slice);
-    if (error) return { blocked, error: failed };
-    const known = new Set((present ?? []).map((r) => r.email));
-    const row = (email: string) => ({ organization_id: org.id, email, source: "import" as const, reason });
-    const missing = slice.filter((e) => !known.has(e)).map(row);
-    if (missing.length) {
-      const { error: insertError } = await supabase.from("suppressed_recipients").insert(missing);
-      // Someone may have been blocked a moment ago; then each address is tried by itself.
-      if (insertError?.code === "23505") {
-        for (const one of missing) {
-          const { error: oneError } = await supabase.from("suppressed_recipients").insert(one);
-          if (oneError && oneError.code !== "23505") return { blocked, error: failed };
-        }
-      } else if (insertError) return { blocked, error: failed };
-    }
-    if (known.size) {
-      // Members may add blocks but not change them, so lengthening one runs with the service role, inside this workspace only.
-      const old = [...known];
-      const lasting = await createAdminClient().from("suppressed_recipients").update({ expires_at: null }).eq("organization_id", org.id).in("email", old).not("expires_at", "is", null);
-      const off = await supabase.from("contacts").update({ subscribed: false }).eq("organization_id", org.id).in("email", old);
-      if (lasting.error || off.error) return { blocked, error: failed };
-    }
-    blocked += slice.length;
-  }
+  const { blocked, failed } = await blockAddresses(supabase, org.id, wanted, { reason: (await getT())("ci.blockReason"), source: "import" });
   revalidatePath("/app/suppression");
-  return { blocked };
+  return failed ? { blocked, error: "Could not block the unsubscribed people. Nobody was imported." } : { blocked };
 }
 
 export async function importContacts(rows: unknown, labelId?: string): Promise<ImportResult> {

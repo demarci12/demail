@@ -1,3 +1,4 @@
+import { planInput, planMailboxes } from "@/lib/mail/plan";
 import { z } from "zod";
 import { api, ok } from "@/lib/api/handler";
 import { readLeadProviderReadiness } from "@/lib/api/lead-readiness";
@@ -64,6 +65,7 @@ const replaceSendersArgs = idArgs.extend({ idempotency_key: idempotencyKey, mail
 const senderArgs = idArgs.extend({ limit: z.number().int().min(1).max(MAX_LIMIT).optional(), after_mailbox_id: z.uuid().optional() });
 const appendStepArgs = idArgs.extend({ idempotency_key: idempotencyKey, type: z.enum(["email", "wait"]), step: stepSchema });
 const call = z.discriminatedUnion("name", [
+  z.object({ name: z.literal("plan_mailboxes"), arguments: planInput }),
   z.object({ name: z.literal("mailbox_readiness"), arguments: readinessArgs.optional() }),
   z.object({ name: z.literal("lead_provider_readiness"), arguments: readinessArgs.optional() }),
   z.object({ name: z.literal("list_mailboxes"), arguments: listArgs.optional() }),
@@ -98,6 +100,7 @@ const call = z.discriminatedUnion("name", [
   z.object({ name: z.literal("remove_contact_label"), arguments: assignLabelArgs }),
 ]);
 const toolScopes: Record<z.infer<typeof call>["name"], Scope> = {
+  plan_mailboxes: "mailboxes:read",
   mailbox_readiness: "mailboxes:read",
   lead_provider_readiness: "leads:read",
   list_mailboxes: "mailboxes:read",
@@ -142,6 +145,12 @@ const tools = [
     name: "lead_provider_readiness",
     description: "Inspect configured lead sources, search limits, and cost confirmation requirements without running a search.",
     inputSchema: z.toJSONSchema(readinessArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "plan_mailboxes",
+    description: "Preview up to ten addresses on a domain you control. Check public DNS and return workspace TXT instructions. Repeat after DNS publication. Creates no inboxes and sends no mail.",
+    inputSchema: z.toJSONSchema(planInput),
     annotations: { readOnlyHint: true },
   },
   {
@@ -365,6 +374,8 @@ const handle = api(null, async ({ body, db, orgId, keyId, scopes, runWrite, requ
         let result;
         if (toolRequest.name === "lead_provider_readiness") {
           result = await readLeadProviderReadiness(db);
+        } else if (toolRequest.name === "plan_mailboxes") {
+          result = await planMailboxes(orgId, toolRequest.arguments);
         } else if (toolRequest.name === "mailbox_readiness") {
           result = await readMailboxReadiness(db, orgId);
         } else if (toolRequest.name === "inspect_campaign_launch") {

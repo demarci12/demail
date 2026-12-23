@@ -662,3 +662,7 @@ update public.outreach_orders set status='closed'
 where id='<request-id>' and status='paid'
   and paid_at + days * interval '24 hours' <= now() returning id;
 ```
+
+## Plan mailboxes
+
+Open Mailboxes → Plan mailboxes or follow the [CLI and Claude instructions](docs/port-map/HOSTED_MAILBOXES.md). This read-only check previews addresses, returns a workspace TXT challenge and checks public DNS. Create the inboxes with your provider before connecting them.

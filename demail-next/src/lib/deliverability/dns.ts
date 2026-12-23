@@ -56,7 +56,7 @@ export function dkimSelectors(providerHint: ProviderHint, userSelector: string |
   return [...new Set([...(userSelector ? [userSelector] : []), ...base])];
 }
 
-export async function checkDomain(domain: string, providerHint: ProviderHint, dkimSelector: string | null): Promise<DomainCheck> {
+export async function checkDomain(domain: string, providerHint: ProviderHint, dkimSelector: string | null, exactSelector = false): Promise<DomainCheck> {
   const [rootTxt, dmarcTxt] = await Promise.all([txt(domain), txt(`_dmarc.${domain}`)]);
 
   const spfRecords = (rootTxt ?? []).filter((r) => /^v=spf1(\s|$)/i.test(r));
@@ -80,7 +80,7 @@ export async function checkDomain(domain: string, providerHint: ProviderHint, dk
 
   // The selector cannot be known, so no hit means unknown rather than missing.
   let dkim: CheckStatus = "unknown";
-  for (const selector of dkimSelectors(providerHint, dkimSelector)) {
+  for (const selector of exactSelector && dkimSelector ? [dkimSelector] : dkimSelectors(providerHint, dkimSelector)) {
     const host = `${selector}._domainkey.${domain}`;
     const [c, t] = await Promise.all([cname(host), txt(host)]);
     if ((c && c.length) || (t && t.some((r) => /v=DKIM1|p=/i.test(r)))) {

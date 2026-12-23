@@ -99,6 +99,9 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                 {t("mb.connectMicrosoft")}
               </Link>
             )}
+            <Link href="/app/mailboxes/plan" className={buttonClass("secondary")}>
+              {t("plan.title")}
+            </Link>
             <Link href="/app/mailboxes/import" prefetch={false} className={buttonClass("secondary")}>
               <Upload aria-hidden="true" className="size-3.5" />
               {t("mi.open")}

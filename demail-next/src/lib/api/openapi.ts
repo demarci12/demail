@@ -1,3 +1,4 @@
+import { planInput } from "@/lib/mail/plan";
 import { z } from "zod";
 import { MAX_LIMIT } from "./pagination";
 import { SCOPES } from "./keys";
@@ -94,6 +95,7 @@ export function openApiDocument(serverUrl: string) {
           },
         },
       },
+      "/api/v1/mailboxes/plan": { post: { summary: "Preview mailbox addresses and check domain ownership and DNS without creating accounts", "x-scope": "mailboxes:read", requestBody: body(planInput), responses: { "200": { description: "Addresses, TXT proof instructions, DNS signals and next action. Recheck without an idempotency key to get fresh DNS results." }, ...errors("400", "401", "403", "429", "500") } } },
       "/api/v1/mailboxes/readiness": { get: { summary: "Check mailbox configuration readiness", "x-scope": "mailboxes:read", responses: { "200": { description: "Stored mailbox state, configured connection methods and the workspace-specific setup handoff." }, ...errors("401", "403", "429", "500") } } },
     },
     components: {

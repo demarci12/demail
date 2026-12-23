@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getOrgContext } from "@/lib/org";
 import { Alert, Card, EmptyState, PageFrame, SectionLabel } from "@/components/ui/card";
 import { ConfirmRemove } from "@/components/ui/confirm-remove";
@@ -8,7 +9,7 @@ import { Field, Input } from "@/components/ui/input";
 import { addSuppression, removeBlockedDomain, removeSuppression } from "./actions";
 import { getT } from "@/lib/i18n/server";
 const SHOWN = 500;
-export default async function SuppressionPage({ searchParams }: { searchParams: Promise<{ error?: string; q?: string; emails?: string; domains?: string; skipped?: string }> }) {
+export default async function SuppressionPage({ searchParams }: { searchParams: Promise<{ error?: string; q?: string; emails?: string; domains?: string; skipped?: string; contact?: string }> }) {
   const params = await searchParams;
   const { error, q: rawQ } = params;
   const toCount = (value?: string) => (/^\d{1,5}$/.test(value ?? "") ? Number(value) : 0);
@@ -27,6 +28,12 @@ export default async function SuppressionPage({ searchParams }: { searchParams: 
       {!error && addedEmails + addedDomains > 0 && (
         <Alert tone="info">
           {[addedEmails > 0 && t("sp.doneEmails", { n: addedEmails }), addedDomains > 0 && t("sp.doneDomains", { n: addedDomains }), skipped > 0 && t("sp.doneSkipped", { n: skipped })].filter(Boolean).join(" ")}
+        </Alert>
+      )}
+      {!error && /^[0-9a-f-]{36}$/i.test(params.contact ?? "") && (
+        <Alert tone="info">
+          {t("sp.stillOff")}{" "}
+          <Link href={`/app/contacts/${params.contact}`} className="font-medium underline">{t("sp.openContact")}</Link>
         </Alert>
       )}
       {canWrite && (

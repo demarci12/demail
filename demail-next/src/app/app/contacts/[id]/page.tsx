@@ -9,7 +9,8 @@ import { Alert, Card, PageFrame, SectionLabel } from "@/components/ui/card";
 import { ConfirmRemove } from "@/components/ui/confirm-remove";
 import { Button, buttonClass } from "@/components/ui/button";
 import { ContactFields } from "../fields";
-import { createLabel, deleteContact, setContactLabel, stopEnrollment, updateContact, verifyContacts } from "../actions";
+import { findBlock } from "@/lib/suppress";
+import { allowEmails, createLabel, deleteContact, setContactLabel, stopEnrollment, updateContact, verifyContacts } from "../actions";
 import { ResearchCard } from "./research-card";
 import { bulkContacts } from "../bulk-actions";
 import { VerifyBadge } from "../verify-badge";
@@ -27,7 +28,7 @@ export default async function ContactPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; saved?: string; msg?: string; rs_error?: string; rs_msg?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; allowed?: string; msg?: string; rs_error?: string; rs_msg?: string }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -36,6 +37,7 @@ export default async function ContactPage({
   const locale = await getLocale();
   const { data: contact } = await supabase.from("contacts").select("*").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!contact) notFound();
+  const blockQuery = findBlock(supabase, org.id, contact.email);
   const [{ data: labels }, { data: links }, { data: sentMessages }, { data: events }, { data: threadRows }, { data: crmLink }, { data: crmConn }, { data: visitorRows }, { data: deals }, { data: openCampaigns }, { data: enrolled }] = await Promise.all([
     supabase.from("labels").select("id, name").eq("organization_id", org.id).order("name"),
     supabase.from("contact_labels").select("label_id").eq("contact_id", id).eq("organization_id", org.id),
@@ -50,6 +52,7 @@ export default async function ContactPage({
     supabase.from("campaign_contacts").select("id, campaign_id, status, current_step, next_send_at, stopped_reason")
       .eq("contact_id", id).eq("organization_id", org.id).order("created_at", { ascending: false }).limit(20),
   ]);
+  const block = await blockQuery;
   const joinable = (openCampaigns ?? []).filter((c) => !(enrolled ?? []).some((e) => e.campaign_id === c.id));
   const campaignIds = [...new Set((enrolled ?? []).map((e) => e.campaign_id))];
   const [{ data: stepRows }, { data: campaignRows }] = campaignIds.length
@@ -115,6 +118,7 @@ export default async function ContactPage({
     <PageFrame label={t("nav.contacts")} back={{ href: "/app/contacts", text: t("nav.contacts") }} meta={<span className="font-medium text-slate-900">{contact.email}</span>} className="max-w-xl">
       {sp.error && <Alert>{sp.error}</Alert>}
       {sp.saved && <Alert tone="info">{t("cd.saved")}</Alert>}
+      {sp.allowed && contact.subscribed && <Alert tone="info">{t("cd.allowed")}</Alert>}
       {sp.msg && <Alert tone="info">{sp.msg}</Alert>}
       <Card className="flex items-center justify-between gap-3">
         <VerifyBadge status={contact.verify_status} reason={contact.verify_reason} suggestion={contact.verify_suggestion} flags={contact.verify_flags} verifiedAt={contact.verified_at} />
@@ -129,7 +133,19 @@ export default async function ContactPage({
           </Button>
         </form>}
       </Card>
-      {!contact.subscribed && <Alert tone="info">{t("cd.unsub")}</Alert>}
+      {(!contact.subscribed || block) && (
+        <Card className="flex flex-col items-start gap-3">
+          <p className="text-[13px] text-slate-700">
+            {block?.kind === "domain" ? t("cd.blockDomain", { domain: block.domain }) : block ? `${t("cd.blocked")} ${tLabel(t, "sp.src", block.source)}.` : t("cd.unsub")}
+          </p>
+          {canManage && (block?.kind === "domain" ? (
+            <Link href="/app/suppression" className={buttonClass("secondary")}>{t("cd.openBlocks")}</Link>
+          ) : (
+            <ConfirmRemove action={allowEmails.bind(null, id)} variant="secondary" className="flex flex-col items-start" label={t("cd.allow")}
+              warning={t(block?.source === "bounce" ? "cd.allowBounce" : "cd.allowSure")} confirm={t("sp.sureYes")} />
+          ))}
+        </Card>
+      )}
       <ResearchCard id={id} custom={contact.custom_fields} error={sp.rs_error} message={sp.rs_msg} />
       {(canWrite || (deals ?? []).length > 0) && (
         <Card className="flex flex-col gap-2">

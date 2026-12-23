@@ -46,7 +46,13 @@ export async function removeBlockedDomain(id: string) {
 export async function removeSuppression(id: string) {
   const { supabase, org, canManage } = await getOrgContext();
   if (!canManage) redirect("/app/suppression?error=" + encodeURIComponent("Only owners and admins can remove addresses."));
+  const { data: row } = await supabase.from("suppressed_recipients").select("email").eq("id", id).eq("organization_id", org.id).maybeSingle();
   const { error } = await supabase.from("suppressed_recipients").delete().eq("id", id).eq("organization_id", org.id);
   if (error) redirect("/app/suppression?error=" + encodeURIComponent("Could not remove the address."));
   revalidatePath("/app/suppression");
+  // An existing contact stays unsubscribed until someone allows it on their page, so the list never brings a person back by itself.
+  const { data: contact } = row
+    ? await supabase.from("contacts").select("id").eq("organization_id", org.id).ilike("email", row.email.replace(/[\\%_]/g, "\\$&")).eq("subscribed", false).maybeSingle()
+    : { data: null };
+  if (contact) redirect(`/app/suppression?contact=${contact.id}`);
 }

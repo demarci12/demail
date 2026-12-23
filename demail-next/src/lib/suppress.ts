@@ -53,3 +53,16 @@ export async function blockAddresses(supabase: SupabaseClient<Database>, orgId: 
   }
   return { blocked, failed: false };
 }
+
+export type ActiveBlock = { kind: "address"; source: string } | { kind: "domain"; domain: string };
+// Why campaigns skip this address right now, if they do. The domain comes first: removing the address alone would change nothing.
+export async function findBlock(supabase: SupabaseClient<Database>, orgId: string, email: string): Promise<ActiveBlock | null> {
+  const domain = email.slice(email.lastIndexOf("@") + 1).toLowerCase();
+  const [{ data: domains }, { data: rows }] = await Promise.all([
+    supabase.from("suppressed_domains").select("domain").eq("organization_id", orgId).eq("domain", domain).limit(1),
+    supabase.from("suppressed_recipients").select("source, expires_at").eq("organization_id", orgId).ilike("email", email.replace(/[\\%_]/g, "\\$&")).limit(5),
+  ]);
+  if (domains?.length) return { kind: "domain", domain };
+  const active = (rows ?? []).find((r) => !r.expires_at || new Date(r.expires_at) > new Date());
+  return active ? { kind: "address", source: active.source } : null;
+}

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getT } from "@/lib/i18n/server";
 import { getOrgContext } from "@/lib/org";
-import { blockAddresses } from "@/lib/suppress";
+import { blockAddresses, findBlock } from "@/lib/suppress";
 import { recordAudit } from "@/lib/audit";
 import { EMAIL_PATTERN, importEmail, mergeDuplicateContacts, readTimezones } from "@/lib/csv";
 import { verifyTargets } from "@/lib/verify/run";
@@ -51,7 +51,7 @@ export async function createContact(formData: FormData) {
   if (!canWrite) redirect("/app/contacts/new?error=" + encodeURIComponent(VIEW_ONLY));
   const parsed = fields(formData);
   if (!parsed.success) redirect("/app/contacts/new?error=" + problem(parsed.error));
-  const { data, error } = await supabase.from("contacts").insert({ ...parsed.data, organization_id: org.id }).select("id").single();
+  const { data, error } = await supabase.from("contacts").insert({ ...parsed.data, organization_id: org.id, ...((await findBlock(supabase, org.id, parsed.data.email)) && { subscribed: false }) }).select("id").single();
   if (error || !data) redirect("/app/contacts/new?error=" + encodeURIComponent(error?.code === "23505" ? "That email already exists." : "Could not create the contact."));
   revalidatePath("/app/contacts");
   redirect(`/app/contacts/${data.id}`);
@@ -66,10 +66,26 @@ export async function updateContact(id: string, formData: FormData) {
   if (!stored) redirect(`/app/contacts/${id}?error=` + encodeURIComponent("Could not save the contact."));
   const custom = applyCustomFields(stored.custom_fields, formData.entries());
   if (!custom) redirect(`/app/contacts/${id}?error=` + encodeURIComponent("Keep each custom field under 1,000 characters."));
-  const { error } = await supabase.from("contacts").update({ ...parsed.data, custom_fields: custom as Json }).eq("id", id).eq("organization_id", org.id);
+  const { error } = await supabase.from("contacts").update({ ...parsed.data, custom_fields: custom as Json, ...((await findBlock(supabase, org.id, parsed.data.email)) && { subscribed: false }) }).eq("id", id).eq("organization_id", org.id);
   if (error) redirect(`/app/contacts/${id}?error=` + encodeURIComponent(error.code === "23505" ? "That email already exists." : "Could not save the contact."));
   revalidatePath("/app/contacts");
   redirect(`/app/contacts/${id}?saved=1`);
+}
+
+// The way back for someone blocked by mistake or who asked to hear from you again. Stopped campaigns stay stopped.
+export async function allowEmails(id: string) {
+  const { supabase, org, canManage } = await getOrgContext();
+  const refuse = (message: string): never => redirect(`/app/contacts/${id}?error=` + encodeURIComponent(message));
+  if (!canManage) return refuse("Only owners and admins can allow emails again.");
+  const { data: contact } = await supabase.from("contacts").select("email").eq("id", id).eq("organization_id", org.id).maybeSingle();
+  if (!contact) return refuse("Could not save the contact.");
+  if ((await findBlock(supabase, org.id, contact.email))?.kind === "domain") return refuse("This person's whole company is blocked. Remove the company on the Suppression page first.");
+  const { error } = await supabase.from("suppressed_recipients").delete().eq("organization_id", org.id).ilike("email", contact.email.replace(/[\\%_]/g, "\\$&"));
+  if (error) return refuse("Could not save the contact.");
+  const { error: failed } = await supabase.from("contacts").update({ subscribed: true }).eq("id", id).eq("organization_id", org.id);
+  if (failed) return refuse("Could not save the contact.");
+  revalidatePath("/app/contacts");
+  redirect(`/app/contacts/${id}?allowed=1`);
 }
 
 export async function deleteContact(id: string) {

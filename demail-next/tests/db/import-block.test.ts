@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { blockUnsubscribed, importContacts } from "@/app/app/contacts/actions";
-import { addSuppression } from "@/app/app/suppression/actions";
+import { allowEmails, blockUnsubscribed, createContact, importContacts } from "@/app/app/contacts/actions";
+import { addSuppression, removeSuppression } from "@/app/app/suppression/actions";
 import { applyMapping, guessMapping, leaveOutUnsubscribed, parseCsvText } from "@/lib/csv";
 import { getOrgContext } from "@/lib/org";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -110,6 +110,33 @@ describe("the import screen's own steps", () => {
       signIn(false);
       expect((await add("a@example.com")).error).toMatch(/only view/);
       expect([await blocks(), await domains()]).toEqual([[], []]);
+    });
+    const landing = (run: Promise<unknown>) => run.then(() => "", (e: Error) => e.message);
+    const idOf = async (table: string, email: string) => (await db.query<{ id: string }>(`select id from public.${table} where organization_id = $1 and email = $2`, [org.orgId, email])).rows[0].id;
+    test("a blocked person added by hand is a contact campaigns skip, from the start", async () => {
+      await add("Gone@example.com @ceg.hu");
+      for (const email of ["gone@example.com", "x@ceg.hu", "free@example.com"]) {
+        const form = new FormData();
+        form.set("email", email);
+        expect(await landing(createContact(form))).toMatch(/^\/app\/contacts\/[0-9a-f-]{36}$/);
+      }
+      expect(await contacts()).toEqual([["free@example.com", true], ["gone@example.com", false], ["x@ceg.hu", false]]);
+    });
+    test("a mistaken block can be undone, only on purpose and never past a blocked company", async () => {
+      await db.query("insert into public.contacts (organization_id, email) values ($1, 'oops@example.com'), ($1, 'two@example.com'), ($1, 'x@ceg.hu')", [org.orgId]);
+      await add("oops@example.com two@example.com @ceg.hu");
+      const [oops, two, x] = [await idOf("contacts", "oops@example.com"), await idOf("contacts", "two@example.com"), await idOf("contacts", "x@ceg.hu")];
+      // Taking the address off the list points at the contact, who stays unsubscribed.
+      expect(await landing(removeSuppression(await idOf("suppressed_recipients", "oops@example.com")))).toBe(`/app/suppression?contact=${oops}`);
+      expect((await contacts())[0]).toEqual(["oops@example.com", false]);
+      expect(await landing(allowEmails(oops))).toBe(`/app/contacts/${oops}?allowed=1`);
+      expect(await landing(allowEmails(two))).toBe(`/app/contacts/${two}?allowed=1`);
+      expect(decodeURIComponent(await landing(allowEmails(x)))).toMatch(/whole company is blocked/);
+      expect([await contacts(), await blocks()]).toEqual([[["oops@example.com", true], ["two@example.com", true], ["x@ceg.hu", false]], []]);
+      await add("two@example.com");
+      signIn(true, false);
+      expect(decodeURIComponent(await landing(allowEmails(two)))).toMatch(/owners and admins/);
+      expect((await contacts())[1]).toEqual(["two@example.com", false]);
     });
   });
 });

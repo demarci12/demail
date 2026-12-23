@@ -161,6 +161,8 @@ export const messagesHu: Record<string, string> = {
   "Whole email providers such as gmail.com cannot be blocked. Add the exact addresses instead": "Teljes levelezőszolgáltató, például a gmail.com, nem tiltható le. Adja meg helyette a pontos címeket.",
   "Only owners and admins can block a whole company": "Teljes céget csak tulajdonos vagy adminisztrátor tilthat le.",
   "Could not add every address. Try again": "Nem sikerült minden címet hozzáadni. Próbálja újra.",
+  "Only owners and admins can allow emails again": "Az e-maileket csak tulajdonos vagy adminisztrátor engedélyezheti újra.",
+  "This person's whole company is blocked. Remove the company on the Suppression page first": "Ennek a személynek az egész cége le van tiltva. Előbb a Tiltólista oldalon oldja fel a céget.",
   "Viewers cannot change deals": "Megtekintők nem módosíthatják az üzleteket.",
   "Give the deal a name": "Adjon nevet az üzletnek.",
   "Enter the value as a positive number": "Az értéket pozitív számként adja meg.",

@@ -14,6 +14,7 @@ class Query implements PromiseLike<{ data: unknown; error: { code: string; messa
   private args: unknown[] = [];
   private tail = "";
   private sort: string[] = [];
+  private one = false;
   constructor(private db: Db, private role: Role, private user: string | null, private table: string, private hook?: Hook) {}
   private arg(value: unknown) {
     this.args.push(value);
@@ -35,15 +36,18 @@ class Query implements PromiseLike<{ data: unknown; error: { code: string; messa
   not(c: string, op: "is", v: null) { return this.filter(`${ident(c)} ${op} not ${v}`); }
   order(c: string) { this.sort.push(ident(c)); return this; }
   range(from: number, to: number) { this.tail = ` limit ${to - from + 1} offset ${from}`; return this; }
+  maybeSingle() { this.one = true; return this; }
+  single() { return this.maybeSingle(); }
   limit(n: number) { this.tail = ` limit ${n}`; return this; }
 
   private async run() {
     this.hook?.(this.verb, this.table);
     const table = `public.${ident(this.table)}`;
     if (this.verb === "insert") {
+      let inserted: unknown[] | null = null;
       const columns = [...new Set(this.body.flatMap((r) => Object.keys(r)))].map(ident).join(", ");
-      await this.db.query(`insert into ${table} (${columns}) select ${columns} from json_populate_recordset(null::${table}, $1::json)${this.conflict}`, [JSON.stringify(this.body)]);
-      return null;
+      await this.db.query(`insert into ${table} (${columns}) select ${columns} from json_populate_recordset(null::${table}, $1::json)${this.conflict}${this.columns === "*" ? "" : ` returning ${this.columns}`}`, [JSON.stringify(this.body)]).then((r) => (inserted = r.rows));
+      return inserted;
     }
     const set = this.verb === "update" ? Object.entries(this.body[0]).map(([c, v]) => `${ident(c)} = ${this.arg(v)}`).join(", ") : "";
     const where = this.where.length ? ` where ${this.where.join(" and ")}` : "";
@@ -57,7 +61,7 @@ class Query implements PromiseLike<{ data: unknown; error: { code: string; messa
   }
   then<A, B>(done?: ((v: { data: unknown; error: { code: string; message: string } | null }) => A | PromiseLike<A>) | null, failed?: ((e: unknown) => B | PromiseLike<B>) | null) {
     return asRole(this.db, this.role, this.user, () => this.run())
-      .then((data) => ({ data, error: null }), (e: { code?: string; message: string }) => ({ data: null, error: { code: e.code ?? "", message: e.message } }))
+      .then((data) => ({ data: this.one ? ((data as unknown[] | null)?.[0] ?? null) : data, error: null }), (e: { code?: string; message: string }) => ({ data: null, error: { code: e.code ?? "", message: e.message } }))
       .then(done, failed);
   }
 }

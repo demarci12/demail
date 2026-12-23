@@ -8,7 +8,7 @@ import { applyMapping, decodeCsvBytes, guessMapping, importEmail, leaveOutUnsubs
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n";
 import { looksOldOffice, looksZipped, readSheet, SheetFailure, sheetToTable, type SheetError } from "@/lib/xlsx";
-import { importContacts, importLabel, verifyPendingContacts, type ImportResult } from "../actions";
+import { blockUnsubscribed, importContacts, importLabel, verifyPendingContacts, type ImportResult } from "../actions";
 
 const LABELS: Record<ColumnTarget, MessageKey> = {
   email: "contacts.col.email",
@@ -42,7 +42,9 @@ export default function ImportPage() {
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<ReturnType<typeof mergeDuplicateContacts> | null>(null);
   const [unreadable, setUnreadable] = useState(0);
-  const [left, setLeft] = useState(0);
+  const [left, setLeft] = useState<string[]>([]);
+  const [block, setBlock] = useState(true);
+  const [blocked, setBlocked] = useState(0);
   const [labelName, setLabelName] = useState("");
   const [labelId, setLabelId] = useState<string | null>(null);
   const [verify, setVerify] = useState<{ checked: number; invalid: number; remaining: number } | null>(null);
@@ -89,7 +91,17 @@ export default function ImportPage() {
     const { rows: mapped, skipped } = preview;
     const total: ImportResult = { created: 0, updated: 0, skipped, invalid: 0 };
     try {
-      const label = labelName.trim() ? await importLabel(labelName) : {};
+      setBlocked(0);
+      // Blocked before anyone is imported, so a stop halfway never leaves them mailable.
+      for (let i = 0; block && i < left.length; i += 1000) {
+        const part = await blockUnsubscribed(left.slice(i, i + 1000));
+        setBlocked((n) => n + part.blocked);
+        if (part.error) {
+          setError(part.error);
+          return;
+        }
+      }
+      const label = mapped.length && labelName.trim() ? await importLabel(labelName) : {};
       if (label.error) {
         setError(label.error);
         return;
@@ -173,7 +185,15 @@ export default function ImportPage() {
         <Card className="flex flex-col gap-4">
           <h2 ref={stageHeading} tabIndex={-1} className="font-semibold outline-none">{t("ci.review")}</h2>
           <p className="text-sm text-slate-600">{t("ci.previewCounts", { valid: valid.length, duplicates: preview.skipped, invalid: preview.rows.length - valid.length })}</p>
-          {left > 0 && <Alert tone="info">{t("ci.leftOut", { n: left })}</Alert>}
+          {left.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <Alert tone="info">{t("ci.leftOut", { n: left.length })}</Alert>
+              <label className="flex items-start gap-2 text-sm text-slate-700">
+                <input type="checkbox" className="wb-check mt-0.5" checked={block} disabled={busy} onChange={(e) => setBlock(e.target.checked)} />
+                {t("ci.block")}
+              </label>
+            </div>
+          )}
           {unreadable > 0 && <Alert tone="info">{t("ci.badZones", { n: unreadable })}</Alert>}
           {rejected.length > 0 && (
             <div className="text-sm">
@@ -210,7 +230,7 @@ export default function ImportPage() {
           <p className="-mt-2 text-xs text-slate-500">{t("ci.labelHint")}</p>
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setPreview(null)} disabled={busy}>{t("ci.mapping")}</Button>
-            <Button onClick={run} disabled={busy || !valid.length}>{busy ? t("ci.importing") : t("ci.import")}</Button>
+            <Button onClick={run} disabled={busy || (!valid.length && !(left.length && block))}>{busy ? t("ci.importing") : t("ci.import")}</Button>
           </div>
         </Card>
       )}
@@ -219,6 +239,7 @@ export default function ImportPage() {
         <Card className="flex flex-col gap-3">
           <h2 ref={stageHeading} tabIndex={-1} className="font-semibold outline-none">{t("ci.summary")}</h2>
           <p className="text-sm text-slate-700">{t("ci.result", { created: result.created, updated: result.updated, skipped: result.skipped, invalid: result.invalid })}</p>
+          {blocked > 0 && <p className="text-sm text-slate-700">{t("ci.blocked", { n: blocked })}</p>}
           <div className="flex flex-wrap items-center gap-3">
             {result.created + result.updated > 0 && <Link href={labelId ? `/app/campaigns/guided?audience=label:${labelId}` : "/app/campaigns/guided"} className={buttonClass()}>{t("ci.next")}</Link>}
             <Link href={labelId ? `/app/contacts?label=${labelId}` : "/app/contacts"} className="text-sm font-medium text-sky-700 underline">{t("nav.contacts")}</Link>

@@ -18,7 +18,7 @@ test.each(["hu", "en"])("an exported list comes back in unchanged (%s)", (locale
     { email: "bo@example.com", custom: { "Város": "Pécs" } },
   ]);
   const mailable = leaveOutUnsubscribed(rows, guessMapping(headers, rows));
-  expect(mailable.left).toBe(1);
+  expect(mailable.left).toEqual(["bo@example.com"]);
   expect(mailable.rows.map((r) => r.email)).toEqual(["anna@example.com"]);
 });
 test.each([
@@ -28,7 +28,7 @@ test.each([
   // The same person listed twice is out when either row says so.
   const rows = [{ Email: "a@b.hu", [header]: value }, { Email: "A@b.hu", [header]: "" }, { Email: "c@d.hu", [header]: "" }];
   const result = leaveOutUnsubscribed(rows, guessMapping(["Email", header]));
-  expect(result).toEqual(kept ? { rows, left: 0 } : { rows: [rows[2]], left: 1 });
+  expect(result).toEqual(kept ? { rows, left: [] } : { rows: [rows[2]], left: ["a@b.hu"] });
   const api = prepareContactCsv(`Email,${header}\na@b.hu,${value}\nc@d.hu,\n`);
   expect([api.rows.map((r) => r.email), api.unsubscribed]).toEqual(kept ? [["a@b.hu", "c@d.hu"], 0] : [["c@d.hu"], 1]);
 });

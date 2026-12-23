@@ -38,7 +38,7 @@ export function prepareContactCsv(csv: string) {
       last_name: validateDisplayName(row.last_name, "person", true) || undefined,
     });
   }
-  return { rows: accepted, unsubscribed: mailable.left, invalid, duplicates: merged.skipped, unreadable_timezones: zones.unreadable };
+  return { rows: accepted, unsubscribed: mailable.left.length, invalid, duplicates: merged.skipped, unreadable_timezones: zones.unreadable };
 }
 
 export async function importContactCsv(db: ScopedDb, prepared: ReturnType<typeof prepareContactCsv>) {

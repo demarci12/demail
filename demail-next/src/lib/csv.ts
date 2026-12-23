@@ -175,14 +175,14 @@ const optedOut = (target: ColumnTarget, value: string) =>
   target === "unsubscribed" ? value !== "" && !NO.test(value) : target === "subscribed" && value !== "" && (NO.test(value) || LEFT.test(value));
 
 // Takes out everyone the file marks as unsubscribed, on any of their rows, so an import never makes them mailable again.
-export function leaveOutUnsubscribed(rows: Record<string, string>[], mapping: Record<string, ColumnTarget>): { rows: Record<string, string>[]; left: number } {
+export function leaveOutUnsubscribed(rows: Record<string, string>[], mapping: Record<string, ColumnTarget>): { rows: Record<string, string>[]; left: string[] } {
   const marks = Object.entries(mapping).filter(([, target]) => target === "subscribed" || target === "unsubscribed");
-  if (marks.length === 0) return { rows, left: 0 };
+  if (marks.length === 0) return { rows, left: [] };
   const emails = Object.keys(mapping).filter((header) => mapping[header] === "email");
   const emailOf = (row: Record<string, string>) => importEmail(emails.map((header) => row[header] ?? "").filter((v) => v.trim()).at(-1));
   const out = new Set(rows.filter((row) => marks.some(([header, target]) => optedOut(target, (row[header] ?? "").trim()))).map(emailOf));
   out.delete("");
-  return { rows: rows.filter((row) => !out.has(emailOf(row))), left: out.size };
+  return { rows: rows.filter((row) => !out.has(emailOf(row))), left: [...out] };
 }
 
 export function applyMapping(rows: Record<string, string>[], mapping: Record<string, ColumnTarget>): ImportRow[] {

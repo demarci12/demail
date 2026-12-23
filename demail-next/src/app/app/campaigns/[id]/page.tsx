@@ -571,7 +571,7 @@ export default async function CampaignPage({
                       {t("cm.variantArchived", { label: v.label })}
                     </p>
                   ))}
-                {s.type === "email" && (
+                {canWrite && s.type === "email" && (
                   <KeepForm keep={`test:${s.id}`} action={sendTestStep.bind(null, id, s.id)} className="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-200 pt-3">
                     {stepVariants.some((v) => v.active) && (
                       <Field label={t("cm.variantWord")}>
@@ -732,6 +732,8 @@ export default async function CampaignPage({
           ))}
         </div>
       </section>
+      {/* View-only members see these settings but cannot change them. */}
+      <fieldset disabled={!canWrite} className="contents">
       <section className={SECTION}>
         <SectionLabel className="mb-4"><span id="campaign-senders" tabIndex={-1}>{t("cm.senders")}</span></SectionLabel>
         <form action={saveSenders.bind(null, id)} className="flex max-w-2xl flex-col gap-2 text-[13px]">
@@ -788,6 +790,7 @@ export default async function CampaignPage({
           </Button>
         </KeepForm>
       </section>
+      </fieldset>
       {resultsLast && resultsBlock}
     </div>
   );

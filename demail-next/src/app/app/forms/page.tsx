@@ -10,7 +10,7 @@ import { getT } from "@/lib/i18n/server";
 export default async function FormsPage({ searchParams }: { searchParams: Promise<{ error?: string; msg?: string }> }) {
   const { error, msg } = await searchParams;
   const t = await getT();
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
   const { data: forms } = await supabase.from("forms").select("id, name, published, created_at").eq("organization_id", org.id).order("created_at", { ascending: false });
   const counts = await Promise.all(
     (forms ?? []).map(async (f) => {
@@ -33,13 +33,13 @@ export default async function FormsPage({ searchParams }: { searchParams: Promis
       )}
       <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50/60 px-4 py-4 sm:px-6 lg:px-8">
         <p className="max-w-3xl text-[12px] text-slate-500">{t("fm.intro")}</p>
-        <form action={createForm} className="flex max-w-xl gap-2">
+        {canWrite && <form action={createForm} className="flex max-w-xl gap-2">
           <Input name="name" placeholder={t("fm.namePlaceholder")} maxLength={100} required />
           <Button type="submit" className="shrink-0">
             <Plus aria-hidden="true" className="size-4" />
             {t("fm.create")}
           </Button>
-        </form>
+        </form>}
       </div>
       <ul>
         {list.map((f, i) => (

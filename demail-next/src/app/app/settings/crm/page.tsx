@@ -13,7 +13,7 @@ const when = (at: string | null, t: Translate) => (at ? <LocalTime iso={at} /> :
 export default async function CrmSettingsPage({ searchParams }: { searchParams: Promise<{ error?: string; msg?: string }> }) {
   const { error, msg } = await searchParams;
   const t = await getT();
-  const { supabase, org, canManage } = await getOrgContext();
+  const { supabase, org, canManage, canWrite } = await getOrgContext();
   const [{ data: conn }, { data: labels }, { count: linked }, { data: cred }, { count: skipCount }, { data: skips }] = await Promise.all([
     supabase.from("crm_connections").select("*").eq("organization_id", org.id).eq("provider", "hubspot").maybeSingle(),
     supabase.from("labels").select("id, name").eq("organization_id", org.id).order("name"),
@@ -65,7 +65,7 @@ export default async function CrmSettingsPage({ searchParams }: { searchParams: 
             </>
           )}
         </dl>
-        {conn && (
+        {conn && canWrite && (
           <form action={syncCrmNow}>
             <Button type="submit" variant="secondary">
               {t("ub.sync")}

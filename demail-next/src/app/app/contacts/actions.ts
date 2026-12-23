@@ -7,6 +7,8 @@ import { recordAudit } from "@/lib/audit";
 import { EMAIL_PATTERN, importEmail, mergeDuplicateContacts, readTimezones } from "@/lib/csv";
 import { verifyTargets } from "@/lib/verify/run";
 import { contactPersonName } from "@/lib/contact-name";
+import { applyCustomFields } from "@/lib/custom-fields";
+import type { Json } from "@/lib/database.types";
 import { validateDisplayName } from "@/lib/input";
 import { normalizeTimezone } from "@/lib/timezone";
 
@@ -52,10 +54,15 @@ export async function createContact(formData: FormData) {
 }
 
 export async function updateContact(id: string, formData: FormData) {
-  const { supabase, org } = await getOrgContext();
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite) redirect(`/app/contacts/${id}?error=` + encodeURIComponent("Your role can only view this workspace."));
   const parsed = fields(formData);
   if (!parsed.success) redirect(`/app/contacts/${id}?error=` + problem(parsed.error));
-  const { error } = await supabase.from("contacts").update(parsed.data).eq("id", id).eq("organization_id", org.id);
+  const { data: stored } = await supabase.from("contacts").select("custom_fields").eq("id", id).eq("organization_id", org.id).maybeSingle();
+  if (!stored) redirect(`/app/contacts/${id}?error=` + encodeURIComponent("Could not save the contact."));
+  const custom = applyCustomFields(stored.custom_fields, formData.entries());
+  if (!custom) redirect(`/app/contacts/${id}?error=` + encodeURIComponent("Keep each custom field under 1,000 characters."));
+  const { error } = await supabase.from("contacts").update({ ...parsed.data, custom_fields: custom as Json }).eq("id", id).eq("organization_id", org.id);
   if (error) redirect(`/app/contacts/${id}?error=` + encodeURIComponent(error.code === "23505" ? "That email already exists." : "Could not save the contact."));
   revalidatePath("/app/contacts");
   redirect(`/app/contacts/${id}?saved=1`);

@@ -1,3 +1,6 @@
+import { loadCustomFields } from "../../campaigns/email-fields";
+import { Field, Input } from "@/components/ui/input";
+import { CUSTOM_PREFIX, editableCustomFields } from "@/lib/custom-fields";
 import { notFound } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
 import { cleanText } from "@/lib/input";
@@ -105,7 +108,8 @@ export default async function ContactPage({
   // Each source is read up to 50 rows, so the merged list may leave older entries out.
   const cut = [sentMessages, events, visits, inbound].some((list) => (list?.length ?? 0) >= 50);
   const assigned = new Set((links ?? []).map((l) => l.label_id));
-  const custom = contact.custom_fields && typeof contact.custom_fields === "object" && !Array.isArray(contact.custom_fields) ? Object.entries(contact.custom_fields) : [];
+  const custom = contact.custom_fields && typeof contact.custom_fields === "object" && !Array.isArray(contact.custom_fields) ? Object.entries(contact.custom_fields).filter(([, v]) => typeof v !== "string") : [];
+  const extra = editableCustomFields(contact.custom_fields, await loadCustomFields());
 
   return (
     <PageFrame label={t("nav.contacts")} back={{ href: "/app/contacts", text: t("nav.contacts") }} meta={<span className="font-medium text-slate-900">{contact.email}</span>} className="max-w-xl">
@@ -170,8 +174,20 @@ export default async function ContactPage({
       )}
       <Card>
         <form action={updateContact.bind(null, id)} className="flex flex-col gap-3">
-          <ContactFields values={contact} />
-          <Button type="submit">{t("cd.save")}</Button>
+          <fieldset disabled={!canWrite} className="flex min-w-0 flex-col gap-3">
+            <ContactFields values={contact} />
+            {extra.length > 0 && (
+              <>
+                <SectionLabel className="mt-1">{t("cd.custom")}</SectionLabel>
+                {extra.map((f) => (
+                  <Field key={f.name} label={f.name}>
+                    <Input name={CUSTOM_PREFIX + f.name} maxLength={1000} defaultValue={f.value} />
+                  </Field>
+                ))}
+              </>
+            )}
+            <Button type="submit">{t("cd.save")}</Button>
+          </fieldset>
         </form>
       </Card>
       <Card className="flex flex-col gap-3">

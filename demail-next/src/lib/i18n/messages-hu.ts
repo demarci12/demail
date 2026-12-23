@@ -154,6 +154,8 @@ export const messagesHu: Record<string, string> = {
   "Could not delete the contacts": "A kapcsolatokat nem sikerült törölni.",
   "Deleted {} contacts": "Törölt kapcsolatok száma: {}.",
   "Pick an action": "Válasszon műveletet.",
+  "Your role can only view this workspace": "Az Ön szerepköre csak megtekintheti ezt a munkaterületet.",
+  "Keep each custom field under 1,000 characters": "Egy egyedi mező legfeljebb 1000 karakter lehet.",
   "Viewers cannot change deals": "Megtekintők nem módosíthatják az üzleteket.",
   "Give the deal a name": "Adjon nevet az üzletnek.",
   "Enter the value as a positive number": "Az értéket pozitív számként adja meg.",

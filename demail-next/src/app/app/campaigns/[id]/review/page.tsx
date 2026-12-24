@@ -1,4 +1,4 @@
-import { isResendSender } from "@/lib/send/provider-policy";
+import { healthPaused, isResendSender } from "@/lib/send/provider-policy";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -33,7 +33,7 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
     supabase.from("campaign_contacts").select("id, contacts!inner(id)", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id).eq("status", "active").is("contacts.verify_status", null),
     supabase.from("campaign_contacts").select("id, contacts!inner(id)", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id).eq("status", "active").eq("contacts.verify_status", "risky"),
     // Every mailbox, because replies to one sender may arrive in another.
-    supabase.from("mailboxes").select("id, email, provider, status, reply_to, last_synced_at").eq("organization_id", org.id),
+    supabase.from("mailboxes").select("id, email, provider, status, reply_to, last_synced_at, mailbox_health(band)").eq("organization_id", org.id),
     supabase.from("mailbox_servers").select("mailbox_id, smtp_host, imap_host").eq("organization_id", org.id),
     supabase.from("sending_domains").select("domain, spf_status, dkim_status, dmarc_status, spf_record, last_checked_at").eq("organization_id", org.id),
   ]);
@@ -80,6 +80,8 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
   // Advice only: a count that cannot be read never stands in the way of a launch.
   if (unchecked.error || risky.error) console.error("campaign review address counts failed", unchecked.error?.code ?? risky.error?.code);
   const serverOf = new Map(servers.data.map((x) => [x.mailbox_id, x]));
+  const activeSenders = boxes.data.filter((m) => m.status === "active" && senderIds.includes(m.id));
+  const allPaused = activeSenders.length > 0 && activeSenders.every((m) => healthPaused(m.mailbox_health));
   const hasResend = boxes.data.some((m) => m.status === "active" && senderIds.includes(m.id) && isResendSender(m.provider, serverOf.get(m.id)?.smtp_host));
   const deaf = deafMailboxes(boxes.data.map((m) => ({ ...m, mailbox_servers: serverOf.get(m.id) ?? null })));
   const deafSenders = boxes.data.filter((m) => m.status === "active" && senderIds.includes(m.id) && deaf.has(m.id));
@@ -227,11 +229,12 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
         <Card className="space-y-3 border-sky-200 bg-sky-50/60 lg:sticky lg:top-6">
           <h2 id="launch-decision" tabIndex={-1} className="scroll-mt-4 font-semibold">{t("rv.launchDecision")}</h2>
           <p className="text-sm text-slate-700">{t("ub.status")}: {tLabel(t, "st", campaign.status)}</p>
+          {allPaused && <a className="block text-sm text-amber-800 underline" href="/app/deliverability">{t("rv.healthPaused")}</a>}
           {hasResend && <p className="text-sm text-amber-800">{t("rv.resendBlocked")}</p>}
           {canWrite && campaign.status !== "active" && (
             <form action={launchCampaign.bind(null, id)}>
               {/* The database refuses these two anyway; the button says so before the click. */}
-              <Button type="submit" className="w-full" disabled={hasResend || emailSteps.length === 0 || blanksFound.length > 0 || !senders?.some((sender) => sender.status === "active")}>
+              <Button type="submit" className="w-full" disabled={allPaused || hasResend || emailSteps.length === 0 || blanksFound.length > 0 || !senders?.some((sender) => sender.status === "active")}>
                 {campaign.status === "paused" ? t("cm.resume") : t("cm.launch")}
               </Button>
             </form>

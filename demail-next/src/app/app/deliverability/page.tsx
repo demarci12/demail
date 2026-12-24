@@ -49,8 +49,10 @@ async function RecordBlock({ title, host, value, note }: { title: string; host: 
     </div>
   );
 }
-
-const pct = (v: number, digits = 1) => `${(Number(v) * 100).toFixed(digits)}%`;
+function countAndRate(count: number | null | undefined, sent: number) {
+  if (count == null) return "—";
+  return `${count} (${(100 * count / Math.max(sent, 20)).toFixed(3).replace(/\.?0+$/, "")}%)`;
+}
 
 export default async function DeliverabilityPage({ searchParams }: { searchParams: Promise<{ error?: string; message?: string }> }) {
   const { error, message } = await searchParams;
@@ -124,6 +126,7 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
                 <th className="p-3">{t("dl.band")}</th>
                 <th className="p-3">{t("dl.sent7")}</th>
                 <th className="p-3">{t("dl.bounce")}</th>
+                <th className="p-3">{t("dl.hard")}</th>
                 <th className="p-3">{t("dl.complaint")}</th>
                 <th className="p-3">{t("sp.reason")}</th>
                 <th className="p-3">{t("dl.lastChange")}</th>
@@ -138,11 +141,12 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
                   <tr key={m.id} className="border-b border-slate-100 last:border-0">
                     <td className="p-3">{m.email}</td>
                     <td className="p-3">
-                      <Badge label={tLabel(t, "hb", band)} style={BAND_STYLE[band]} />
+                      {h ? <Badge label={tLabel(t, "hb", band)} style={BAND_STYLE[band]} /> : t("dl.noData")}
                     </td>
-                    <td className="p-3">{h?.sent_7d ?? 0}</td>
-                    <td className="p-3">{pct(h?.bounce_rate ?? 0)}</td>
-                    <td className="p-3">{pct(h?.complaint_rate ?? 0, 2)}</td>
+                    <td className="p-3">{h?.sent_7d ?? "—"}</td>
+                    <td className="p-3">{h ? countAndRate(h.bounces_7d, h.sent_7d) : "—"}</td>
+                    <td className="p-3">{h ? countAndRate(h.hard_bounces_7d, h.sent_7d) : "—"}</td>
+                    <td className="p-3">{h?.complaints_7d ? countAndRate(h.complaints_7d, h.sent_7d) : "—"}</td>
                     <td className="p-3 text-slate-600">{h?.reason ? bandReason(h.reason, t) : t("dl.none")}</td>
                     <td className="p-3 text-slate-500">{changed ? <LocalTime iso={new Date(changed).toISOString()} /> : t("dl.none")}</td>
                   </tr>
@@ -150,7 +154,7 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
               })}
               {(mailboxes ?? []).length === 0 && (
                 <tr>
-                  <td className="p-3 text-slate-500" colSpan={7}>
+                  <td className="p-3 text-slate-500" colSpan={8}>
                     {t("dl.addMailbox")}
                   </td>
                 </tr>

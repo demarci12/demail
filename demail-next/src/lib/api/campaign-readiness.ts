@@ -1,4 +1,4 @@
-import { ACTIVE_SENDER_FIELDS, campaignProviderProblem } from "@/lib/send/provider-policy";
+import { ACTIVE_SENDER_FIELDS, launchSenderProblem } from "@/lib/send/provider-policy";
 import { campaignLaunchProblems, type GraphStep } from "@/lib/send/branch";
 import { requiredEmailFields } from "@/lib/merge";
 import { dbFail } from "./handler";
@@ -18,7 +18,7 @@ export async function readCampaignStructure(db: ScopedDb, id: string) {
   if (steps.count !== graph.length || senders.count === null || activeSenders.count === null) return null;
   const problems = campaignLaunchProblems(graph, graph.filter((step) => step.type === "email").length, senders.count);
   if (senders.count > 0 && activeSenders.count === 0) problems.push("Activate at least one assigned sender before sending.");
-  const providerProblem = campaignProviderProblem(activeSenders.data, activeSenders.count);
+  const providerProblem = launchSenderProblem(activeSenders.data, activeSenders.count);
   if (providerProblem) problems.push(providerProblem);
   return { problems, assigned_senders: senders.count, active_assigned_senders: activeSenders.count };
 }

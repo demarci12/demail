@@ -431,12 +431,14 @@ Public form titles use plain text and have a 60-character limit.
 ## Deliverability
 Bands and checks are guidance based on your own sending. Nothing here guarantees inbox placement or improves a sender reputation.
 - **Window and rates.** Each mailbox is scored over the last 7 days. Bounce and complaint rates divide by the larger of messages sent and 20, so a new mailbox with a few bounces still trips. `refresh_mailbox_health()` runs every 5 minutes from `schedule.sql`.
-| Band | Bounce rate | Complaint rate | Effect on cold sending |
-|---|---|---|---|
-| Healthy | below 2% | below 0.1% | none |
-| Watch | 2% or more, or SPF or DMARC missing or failing on the mailbox domain | 0.1% or more | none, flagged on the dashboard |
-| Throttled | 5% or more | 0.3% or more | daily limit halved (at least 1), minimum gap doubled |
-| Paused | 8% or more | 0.5% or more | no cold sends, retried every 15 minutes |
+| Band | All bounces | Confirmed campaign hard bounces | Reported complaints | Effect |
+|---|---|---|---|---|
+| Watch | ≥2% | ≥1% | ≥0.1% | Review the sender |
+| Throttled | ≥5% | — | — | Half the daily limit, double the minimum interval |
+| Paused | ≥8% | ≥2% | ≥0.2% | Hold cold sending |
+
+The highest applicable band wins. Domain and warmup issues can also trigger watch. Confirmed hard bounces and complaints use unrounded counts for decisions. Previously unclassified bounces still contribute to the total. The dashboard shows a dash when there is no complaint report. Demail has no complaint feed for Google, Microsoft or generic SMTP.
+
 - **Stepping.** A worse band applies at once. A better one is reached one band at a time, and only after 24 hours in the current band. Follow-ups stay pinned to their mailbox and wait while it is paused.
 - **Events.** Bounce notices read from connected mailboxes and Resend webhooks write `delivery_events`. A confirmed permanent failure for the matched recipient also suppresses the address. Gmail and Microsoft do not report spam complaints, so complaints are only observable for Resend senders.
 - **Bounce details.** Mailbox sync stores a cause label when it recognizes a delivery status or diagnostic field in a single report block in the plain-text body. Folded diagnostic lines are bounded before classification. The labels are `recipient_invalid`, `mailbox_full`, `reputation_block`, and `transient`. For Gmail, Microsoft Graph and IMAP, a notice without machine status fields can also use its quoted server reply when a single failed recipient matches the contact. Ambiguous or unclassified reports record `Delivery failure`.

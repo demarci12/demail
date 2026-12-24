@@ -1400,6 +1400,7 @@ export type Database = {
           campaign_id: string | null;
           type: 'bounce' | 'complaint';
           source: 'sync' | 'resend';
+          confirmed_hard_bounce: boolean | null;
           detail: string | null;
           occurred_at: string;
           created_at: string;
@@ -1413,6 +1414,7 @@ export type Database = {
           campaign_id?: string | null;
           type: 'bounce' | 'complaint';
           source: 'sync' | 'resend';
+          confirmed_hard_bounce?: boolean | null;
           detail?: string | null;
           occurred_at?: string;
           created_at?: string;
@@ -1426,6 +1428,7 @@ export type Database = {
           campaign_id?: string | null;
           type?: 'bounce' | 'complaint';
           source?: 'sync' | 'resend';
+          confirmed_hard_bounce?: boolean | null;
           detail?: string | null;
           occurred_at?: string;
           created_at?: string;
@@ -1591,6 +1594,7 @@ export type Database = {
           organization_id: string;
           band: 'healthy' | 'watch' | 'throttled' | 'paused';
           sent_7d: number;
+          hard_bounces_7d: number | null;
           bounces_7d: number;
           complaints_7d: number;
           bounce_rate: number;
@@ -1605,6 +1609,7 @@ export type Database = {
           organization_id: string;
           band?: 'healthy' | 'watch' | 'throttled' | 'paused';
           sent_7d?: number;
+          hard_bounces_7d?: number | null;
           bounces_7d?: number;
           complaints_7d?: number;
           bounce_rate?: number;
@@ -1619,6 +1624,7 @@ export type Database = {
           organization_id?: string;
           band?: 'healthy' | 'watch' | 'throttled' | 'paused';
           sent_7d?: number;
+          hard_bounces_7d?: number | null;
           bounces_7d?: number;
           complaints_7d?: number;
           bounce_rate?: number;

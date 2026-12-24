@@ -18,7 +18,7 @@ const assignments = z.array(z.object({
   }),
 }));
 
-export const ACTIVE_SENDER_FIELDS = "mailbox_id, mailboxes!inner(status, provider, mailbox_servers(smtp_host))";
+export const ACTIVE_SENDER_FIELDS = "mailbox_id, mailboxes!inner(status, provider, mailbox_servers(smtp_host), mailbox_health(band))";
 
 export function campaignProviderProblem(rows: unknown, count: number | null) {
   const incomplete = "Could not verify all campaign senders. Check mailbox settings before launching.";
@@ -48,6 +48,20 @@ export async function assignmentProblem(ids: string[], read: (batch: string[]) =
     if (error || !data || data.length !== batch.length) return "Could not verify every selected mailbox in this workspace.";
     const problem = campaignProviderProblem(data.map((mailboxes) => ({ mailboxes })), batch.length);
     if (problem) return problem;
+  }
+  return null;
+}
+
+export function healthPaused(health: unknown) {
+  const row = Array.isArray(health) ? health[0] : health;
+  return Boolean(row && typeof row === "object" && "band" in row && row.band === "paused");
+}
+
+export function launchSenderProblem(rows: unknown, count: number | null) {
+  const problem = campaignProviderProblem(rows, count);
+  if (problem) return problem;
+  if (Array.isArray(rows) && rows.length && rows.every((r) => healthPaused(r.mailboxes.mailbox_health))) {
+    return "All active campaign senders are paused. Review Deliverability before launch.";
   }
   return null;
 }

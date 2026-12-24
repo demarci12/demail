@@ -61,15 +61,30 @@ export async function POST(request: Request) {
   if (!kind || typeof emailId !== "string") return NextResponse.json({ ok: true });
 
   const admin = createAdminClient();
-  const { data: message } = await admin
+  const { data: message, error: messageError } = await admin
     .from("messages")
     .select("id, organization_id, mailbox_id, contact_id, campaign_id")
     .eq("resend_id", emailId)
     .maybeSingle();
+  if (messageError) return NextResponse.json({ error: "message_read_failed" }, { status: 500 });
   if (!message) return NextResponse.json({ ok: true });
   const org = message.organization_id;
   const rawReason = event.data?.bounce?.message;
   const reason = typeof rawReason === "string" ? rawReason.slice(0, 1500) : "";
+
+  const { data: contact, error: contactError } = await admin.from("contacts").select("email").eq("id", message.contact_id).eq("organization_id", org).maybeSingle();
+  if (contactError) return NextResponse.json({ error: "contact_read_failed" }, { status: 500 });
+  let confirmed = false;
+  if (kind === "bounce") {
+    const recipients = event.data?.to;
+    const matchesContact = contact && Array.isArray(recipients) && recipients.length === 1 &&
+      typeof recipients[0] === "string" && recipients[0].trim().toLowerCase() === contact.email.toLowerCase();
+    const type = event.data?.bounce?.type;
+    const permanent = typeof type === "string" && type.toLowerCase() === "permanent";
+    const hardReply = enhancedStatusIn(reason)?.class === 5 || /^\s*5\d{2}[ -]/.test(reason);
+    confirmed = Boolean(matchesContact && (permanent || hardReply) &&
+      !(typeof type === "string" && /transient|temporary/i.test(type)) && confidentRecipientFailure(reason));
+  }
 
   const { error: eventError } = await admin.from("delivery_events").insert({
     organization_id: org,
@@ -78,6 +93,7 @@ export async function POST(request: Request) {
     contact_id: message.contact_id,
     campaign_id: message.campaign_id,
     type: kind,
+    confirmed_hard_bounce: kind === "bounce" ? confirmed : null,
     source: "resend",
     detail: kind === "bounce" ? classifyDsnCause(reason) || "Delivery failure" : "Marked as spam by the recipient",
   });
@@ -86,19 +102,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "store_failed" }, { status: 500 });
   }
 
-  const { data: contact } = await admin.from("contacts").select("email").eq("id", message.contact_id).eq("organization_id", org).maybeSingle();
-  if (kind === "bounce") {
-    const recipients = event.data?.to;
-    const matchesContact = contact && Array.isArray(recipients) && recipients.length === 1 &&
-      typeof recipients[0] === "string" && recipients[0].trim().toLowerCase() === contact.email.toLowerCase();
-    const type = event.data?.bounce?.type;
-    const permanent = typeof type === "string" && type.toLowerCase() === "permanent";
-    const hardReply = enhancedStatusIn(reason)?.class === 5 || /^\s*5\d{2}[ -]/.test(reason);
-    if (!matchesContact || !(permanent || hardReply) ||
-      (typeof type === "string" && /transient|temporary/i.test(type)) || !confidentRecipientFailure(reason)) {
-      return NextResponse.json({ ok: true });
-    }
-  }
+  if (kind === "bounce" && !confirmed) return NextResponse.json({ ok: true });
   if (contact) {
     const { error } = await admin.from("suppressed_recipients").insert({
       organization_id: org,

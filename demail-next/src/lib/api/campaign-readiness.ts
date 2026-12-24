@@ -5,20 +5,22 @@ import { dbFail } from "./handler";
 import type { ScopedDb } from "./scope";
 
 export async function readCampaignStructure(db: ScopedDb, id: string) {
-  const [steps, senders, activeSenders] = await Promise.all([
+  const [steps, senders, activeSenders, policy] = await Promise.all([
     db.select("campaign_steps", "id, position, type, branch_condition, yes_action, yes_step_id, no_action, no_step_id", { count: "exact" })
       .eq("campaign_id", id).order("position"),
     db.select("campaign_mailboxes", "mailbox_id", { count: "exact" }).eq("campaign_id", id).limit(1),
     db.select("campaign_mailboxes", ACTIVE_SENDER_FIELDS, { count: "exact" })
       .eq("campaign_id", id).eq("mailboxes.status", "active"),
+    db.campaignPolicyIssue(id),
   ]);
-  const error = steps.error ?? senders.error ?? activeSenders.error;
+  const error = steps.error ?? senders.error ?? activeSenders.error ?? policy.error;
   if (error) dbFail(error);
   const graph = (steps.data ?? []) as unknown as GraphStep[];
   if (steps.count !== graph.length || senders.count === null || activeSenders.count === null) return null;
   const problems = campaignLaunchProblems(graph, graph.filter((step) => step.type === "email").length, senders.count);
   if (senders.count > 0 && activeSenders.count === 0) problems.push("Activate at least one assigned sender before sending.");
   const providerProblem = launchSenderProblem(activeSenders.data, activeSenders.count);
+  if (policy.data) problems.push(policy.data === "workspace_paused" ? "Campaign sending is paused for this workspace." : "Check SPF, DKIM and DMARC for every active sender in Deliverability.");
   if (providerProblem) problems.push(providerProblem);
   return { problems, assigned_senders: senders.count, active_assigned_senders: activeSenders.count };
 }

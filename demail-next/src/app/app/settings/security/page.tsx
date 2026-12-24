@@ -1,3 +1,4 @@
+import { CampaignControls } from "./campaign-controls";
 import { getOrgContext } from "@/lib/org";
 import { MfaPanel } from "@/components/mfa-panel";
 import { Button } from "@/components/ui/button";
@@ -5,13 +6,14 @@ import { Card } from "@/components/ui/card";
 import { getT } from "@/lib/i18n/server";
 import { saveRequireTwoFactor } from "./actions";
 
-export default async function SecurityPage() {
+export default async function SecurityPage({ searchParams }: { searchParams: Promise<{ controls?: string }> }) {
   const { supabase, org, role } = await getOrgContext();
   const t = await getT();
   const { data: settings } = await supabase.from("workspace_security").select("require_two_factor").eq("organization_id", org.id).maybeSingle();
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <p className="text-sm text-slate-600">{t("sec.intro")}</p>
+      <CampaignControls notice={(await searchParams).controls} />
       <Card>
         <MfaPanel mode="manage" />
       </Card>

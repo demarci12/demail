@@ -31,7 +31,7 @@ export function setupChecks(): SetupCheck[] {
   const unsubscribeSigningSecret = process.env.UNSUBSCRIBE_SIGNING_SECRET;
   const checks: SetupCheck[] = [
     { key: "supabase", label: "Supabase keys", ok: has("NEXT_PUBLIC_SUPABASE_URL") && has("NEXT_PUBLIC_SUPABASE_ANON_KEY") && has("SUPABASE_SERVICE_ROLE_KEY"), required: true, hint: "NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY." },
-    { key: "resend", label: "Resend sending", ok: has("RESEND_API_KEY"), required: true, hint: "RESEND_API_KEY sends platform mail and campaigns from unconnected senders." },
+    { key: "resend", label: "Resend sending", ok: has("RESEND_API_KEY"), required: true, hint: "RESEND_API_KEY enables transactional email. Campaigns require a separate mailbox." },
     { key: "cron", label: "Scheduler secret", ok: (process.env.CRON_SECRET ?? "").length >= 16, required: true, hint: "CRON_SECRET, at least 16 characters, must equal the secret stored by supabase/setup/schedule.sql." },
     { key: "unsub", label: "Unsubscribe signing", ok: (process.env.UNSUBSCRIBE_SECRET ?? "").length >= 32 && (!unsubscribeSigningSecret || unsubscribeSigningSecret.length >= 32), required: true, hint: "UNSUBSCRIBE_SECRET and optional UNSUBSCRIBE_SIGNING_SECRET each need at least 32 characters." },
     { key: "app_url", label: "Public app URL", ok: hasPublicAppOrigin(), required: true, hint: "Set NEXT_PUBLIC_APP_URL to your public HTTPS origin, with no path, query or fragment. Links in mail use this origin." },

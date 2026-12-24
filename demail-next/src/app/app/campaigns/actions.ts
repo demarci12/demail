@@ -180,6 +180,8 @@ async function campaignBlanks(supabase: OrgSupabase, orgId: string, id: string) 
 export async function launchCampaign(id: string) {
   const { supabase, org, user, campaign } = await editableCampaign(id);
   if (campaign.status === "active") back(id, "msg", "Campaign is already active.");
+  const policy = await supabase.rpc("campaign_policy_issue", { p_org: org.id, p_campaign: id });
+  if (policy.error || policy.data) back(id, "error", "Check campaign controls and sender domains before launch.");
   const senders = await supabase.from("campaign_mailboxes").select(ACTIVE_SENDER_FIELDS, { count: "exact" })
     .eq("organization_id", org.id).eq("campaign_id", id).eq("mailboxes.status", "active");
   const problem = launchSenderProblem(senders.data, senders.count);

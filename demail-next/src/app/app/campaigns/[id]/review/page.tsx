@@ -25,7 +25,7 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
   if (!campaign) notFound();
   const frame = { label: t("rv.title", { name: campaign.name }), back: { href: `/app/campaigns/${id}`, text: t("form.back") }, className: "max-w-5xl" };
   const loadFailure = <PageFrame {...frame}><Alert>{t("rv.loadFailed")}</Alert></PageFrame>;
-  const [{ data: steps, error: stepsError }, { count: activeCount, error: audienceError }, { data: selected, error: assignmentError }, { data: blocked, error: blockedError }, unchecked, risky, boxes, servers, domains] = await Promise.all([
+  const [{ data: steps, error: stepsError }, { count: activeCount, error: audienceError }, { data: selected, error: assignmentError }, { data: blocked, error: blockedError }, unchecked, risky, boxes, servers, domains, policy] = await Promise.all([
     supabase.from("campaign_steps").select("id, type, name, subject, body_plain, body_html, position").eq("campaign_id", id).eq("organization_id", org.id).order("position"),
     supabase.from("campaign_contacts").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id).eq("status", "active"),
     supabase.from("campaign_mailboxes").select("mailbox_id").eq("campaign_id", id).eq("organization_id", org.id),
@@ -36,8 +36,9 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
     supabase.from("mailboxes").select("id, email, provider, status, reply_to, last_synced_at, mailbox_health(band)").eq("organization_id", org.id),
     supabase.from("mailbox_servers").select("mailbox_id, smtp_host, imap_host").eq("organization_id", org.id),
     supabase.from("sending_domains").select("domain, spf_status, dkim_status, dmarc_status, spf_record, last_checked_at").eq("organization_id", org.id),
+    supabase.rpc("campaign_policy_issue", { p_org: org.id, p_campaign: id }),
   ]);
-  if (stepsError || audienceError || assignmentError || blockedError || !boxes.data || !servers.data || !domains.data) {
+  if (policy.error || stepsError || audienceError || assignmentError || blockedError || !boxes.data || !servers.data || !domains.data) {
     return loadFailure;
   }
   const senderIds = (selected ?? []).map((s) => s.mailbox_id);
@@ -218,7 +219,7 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
                       <Link href={`/app/contacts/${c.contact_id}`} className="break-all text-sky-700">
                         {c.email}
                       </Link>{" "}
-                      <span className="text-slate-500">{c.reason}</span>
+                      <span className="text-slate-500">{c.reason === "permission_required" ? t("pc.required") : c.reason === "country_excluded" ? t("pc.excluded") : c.reason === "permission_withdrawn" ? t("pc.withdraw") : c.reason === "workspace_paused" ? t("pc.paused") : c.reason}</span>
                     </li>
                   ))}
                 </ul>
@@ -229,12 +230,13 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
         <Card className="space-y-3 border-sky-200 bg-sky-50/60 lg:sticky lg:top-6">
           <h2 id="launch-decision" tabIndex={-1} className="scroll-mt-4 font-semibold">{t("rv.launchDecision")}</h2>
           <p className="text-sm text-slate-700">{t("ub.status")}: {tLabel(t, "st", campaign.status)}</p>
+          {policy.data && <Link className="block text-sm text-amber-800 underline" href={policy.data === "workspace_paused" ? "/app/settings/security" : "/app/deliverability"}>{t(policy.data === "workspace_paused" ? "pc.paused" : "pc.dns")}</Link>}
           {allPaused && <a className="block text-sm text-amber-800 underline" href="/app/deliverability">{t("rv.healthPaused")}</a>}
           {hasResend && <p className="text-sm text-amber-800">{t("rv.resendBlocked")}</p>}
           {canWrite && campaign.status !== "active" && (
             <form action={launchCampaign.bind(null, id)}>
               {/* The database refuses these two anyway; the button says so before the click. */}
-              <Button type="submit" className="w-full" disabled={allPaused || hasResend || emailSteps.length === 0 || blanksFound.length > 0 || !senders?.some((sender) => sender.status === "active")}>
+              <Button type="submit" className="w-full" disabled={!!policy.data || allPaused || hasResend || emailSteps.length === 0 || blanksFound.length > 0 || !senders?.some((sender) => sender.status === "active")}>
                 {campaign.status === "paused" ? t("cm.resume") : t("cm.launch")}
               </Button>
             </form>

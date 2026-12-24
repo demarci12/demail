@@ -100,7 +100,9 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
         ? await admin.from("mailboxes").select("*, mailbox_servers(smtp_host)", { count: "exact" }).in("id", ids).eq("organization_id", orgId).eq("status", "active")
         : { data: [], count: 0, error: null };
       if (boxesError) throw new Error("Could not read sender mailboxes");
-      const providerProblem = campaignProviderProblem((boxes ?? []).map((mailboxes) => ({ mailboxes })), senderCount);
+      const policy = await admin.rpc("campaign_policy_issue", { p_org: orgId, p_campaign: id });
+      if (policy.error) throw new Error("Could not verify campaign policy");
+      const providerProblem = policy.data ?? campaignProviderProblem((boxes ?? []).map((mailboxes) => ({ mailboxes })), senderCount);
       const unchecked = (boxes ?? []).filter((mailbox) => !coldCeilings.has(mailbox.id));
       for (const [mailboxId, ceiling] of await readColdCeilings(admin, campaign.organization_id, unchecked, now)) {
         coldCeilings.set(mailboxId, ceiling);
@@ -327,6 +329,13 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
         await update(e, { status: "failed", next_send_at: null, error: UNKNOWN_CAMPAIGN_SEND });
         result.failed++;
       }
+      continue;
+    }
+    const permission = await admin.rpc("campaign_permission_issue", { p_org: e.organization_id, p_contact: e.contact_id });
+    if (permission.error) throw new Error("Could not verify campaign permission");
+    if (permission.data) {
+      await update(e, { next_send_at: plus(now, DEFER_MS), error: permission.data });
+      result.deferred++;
       continue;
     }
     if (entry.providerProblem) {

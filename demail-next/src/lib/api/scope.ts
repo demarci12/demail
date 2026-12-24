@@ -24,6 +24,7 @@ export function scopedDb(client: SupabaseClient, orgId: string) {
     importContactBatch: (rows: ImportRow[], origin?: ContactOrigin) => origin
       ? client.rpc("import_contact_batch_with_origin", { p_org: orgId, p_rows: rows, p_origin: origin })
       : client.rpc("import_contact_batch", { p_org: orgId, p_rows: rows }),
+    campaignPolicyIssue: (campaignId: string) => client.rpc("campaign_policy_issue", { p_org: orgId, p_campaign: campaignId }),
     campaignAudienceReadiness: (campaignId: string) =>
       client.rpc("campaign_audience_readiness", { p_org: orgId, p_campaign: campaignId }),
     campaignMissingMergeFields: (campaignId: string, fields: string[]) =>

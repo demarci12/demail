@@ -14,6 +14,11 @@ export function campaignMetadataWriteFail(error: { code?: string }): never {
 // Pause is allowed from active and resume from paused; the status check sits in the UPDATE so two callers cannot both win.
 export async function transition(db: ScopedDb, id: string, from: "active" | "paused", to: "active" | "paused") {
   if (!isUuid(id)) throw new ApiError(404, "not_found", "Campaign not found.");
+  if (to === "active") {
+    const policy = await db.campaignPolicyIssue(id);
+    if (policy.error) dbFail(policy.error);
+    if (policy.data) throw new ApiError(409, "conflict", "Check workspace campaign controls and sender domains before resuming.");
+  }
   const { data, error } = await db.update("campaigns", { status: to }).eq("id", id).eq("status", from).select(CAMPAIGN_COLUMNS).maybeSingle();
   if (error?.code === "PT409") throw new ApiError(409, "conflict", error.message);
   if (error) dbFail(error);

@@ -1,3 +1,4 @@
+import { Permissions } from "./permissions";
 import { contactOrigin } from "@/lib/contact-origin";
 import { loadCustomFields } from "../../campaigns/email-fields";
 import { Field, Input } from "@/components/ui/input";
@@ -29,7 +30,7 @@ export default async function ContactPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; saved?: string; allowed?: string; msg?: string; rs_error?: string; rs_msg?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; allowed?: string; msg?: string; rs_error?: string; permission?: string; rs_msg?: string }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -161,6 +162,7 @@ export default async function ContactPage({
           <p className="text-xs text-slate-600">{t("origin.history")}</p>
         </Card>
       )}
+      <Permissions id={id} email={contact.email} notice={sp.permission} />
       <ResearchCard id={id} custom={contact.custom_fields} error={sp.rs_error} message={sp.rs_msg} />
       {(canWrite || (deals ?? []).length > 0) && (
         <Card className="flex flex-col gap-2">

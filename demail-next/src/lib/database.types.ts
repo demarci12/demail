@@ -2695,10 +2695,16 @@ export type Database = {
         Update: { auto_pause?: boolean; updated_at?: string };
         Relationships: [];
       };
+      contact_permission_events: {
+        Row: { id: string; organization_id: string; contact_id: string; decision: string; country: string | null; evidence: string | null; actor: string | null; created_at: string };
+        Insert: { organization_id: string; contact_id: string; decision: string; country?: string; evidence?: string };
+        Update: never;
+        Relationships: [];
+      };
       workspace_security: {
-        Row: { organization_id: string; require_two_factor: boolean; audit_retention_days: number; updated_at: string };
-        Insert: { organization_id: string; require_two_factor?: boolean; audit_retention_days?: number; updated_at?: string };
-        Update: { require_two_factor?: boolean; audit_retention_days?: number; updated_at?: string };
+        Row: { organization_id: string; campaign_hold: boolean; campaign_countries: string[]; require_campaign_dns: boolean; require_two_factor: boolean; audit_retention_days: number; updated_at: string };
+        Insert: { organization_id: string; campaign_hold?: boolean; campaign_countries?: string[]; require_campaign_dns?: boolean; require_two_factor?: boolean; audit_retention_days?: number; updated_at?: string };
+        Update: { campaign_hold?: boolean; campaign_countries?: string[]; require_campaign_dns?: boolean; require_two_factor?: boolean; audit_retention_days?: number; updated_at?: string };
         Relationships: [];
       };
       audit_events: {
@@ -2977,6 +2983,9 @@ export type Database = {
           bounced: number;
         }[];
       };
+      campaign_policy_issue: { Args: { p_org: string; p_campaign: string }; Returns: string | null };
+      campaign_permission_issue: { Args: { p_org: string; p_contact: string }; Returns: string | null };
+      record_campaign_permission: { Args: { p_org: string; p_contact: string; p_email: string; p_decision: string; p_country: string | null; p_evidence: string | null }; Returns: boolean };
       campaign_blocked_enrollments: {
         Args: { p_campaign: string };
         Returns: { contact_id: string; email: string; reason: string; total: number }[];

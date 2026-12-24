@@ -24,6 +24,7 @@ export async function sendStepTest(
   const name = mailbox.from_name.replace(/["<>\r\n]/g, "").trim();
   try {
     return await sendThrough(admin, mailbox, {
+      campaign: true,
       from: name ? `${name} <${mailbox.email}>` : mailbox.email,
       to,
       replyTo: mailbox.reply_to,
@@ -32,7 +33,6 @@ export async function sendStepTest(
       html: `${linkifyPlain(input.text + sigPlain, null)}<p style="font-size:12px;color:#64748b"><a href="${escapeHtml(link)}">Unsubscribe</a></p>`,
       unsubscribeUrl: link,
       oneClickUrl: `${base}/api/unsubscribe/preview`,
-      // Resend drops a second identical click inside the same minute; a new mailbox or edit gets a new key.
       idempotencyKey: `test:${input.testKey}:${contentHash(mailbox.id, input.subject, input.text)}:${Math.floor(Date.now() / 60000)}`,
     });
   } catch (e) {

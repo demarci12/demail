@@ -1,5 +1,7 @@
 # First-sale development plan
 
+See the [90-day business and development plan](90_DAY_PLAN.md) for current priorities, owners and release criteria.
+
 The first paid release supports one hosted B2B workspace using its own mailbox. A customer connects a sender with agent assistance, imports contacts, builds a two-email sequence, approves launch, handles replies and opt-outs, and sees the outcome. The first release supports assisted onboarding and manual invoicing. [First-sale priorities](FIRST_SALE.md) define the initial scope. The [full component inventory](WARMBLY_COMPONENT_SCOPE.md) remains the takeover target.
 
 ## Rule for every port

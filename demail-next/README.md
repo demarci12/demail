@@ -1,6 +1,6 @@
 # Demail (Next.js + Supabase)
 
-Demail is an open-source cold outreach tool that runs on free tiers: Next.js on Vercel, Postgres and Auth on Supabase, and Resend for delivery. This directory is a standalone rewrite of Demail for that stack. It shares nothing with the Go services in the repository root.
+Demail is an open-source cold outreach tool that runs on free tiers: Next.js on Vercel, Postgres and Auth on Supabase, and customer mailboxes for campaign delivery. This directory is a standalone rewrite of Demail for that stack. It shares nothing with the Go services in the repository root.
 
 ## What it includes
 
@@ -8,10 +8,10 @@ Demail is an open-source cold outreach tool that runs on free tiers: Next.js on 
 - Contacts with labels and CSV import with column mapping.
 - Sender identities (mailboxes) with a daily cap and a minimum gap between sends.
 - Campaigns with email and wait steps, merge fields with fallbacks, a preview against a sample contact, a send window by timezone and weekday, enrollment by label or all contacts, launch and pause.
-- Sending through Resend from a scheduler endpoint, with an instance-wide daily cap.
+- Scheduled campaigns use customer mailboxes. Resend is excluded from campaign sends and saved-step tests, including through Resend SMTP.
 - A suppression list, an unsubscribe page, RFC 8058 one-click unsubscribe and `List-Unsubscribe` headers on every mail.
 
-- Google and Microsoft mailboxes through OAuth, with tokens sealed by the app before they reach the database. Resend stays the default free path.
+- Google and Microsoft mailboxes through OAuth, with tokens sealed by the app before they reach the database.
 - Reply sync by polling, stop on reply, and bounce suppression.
 - A unibox: a threaded inbox of replies to your campaign mail across connected mailboxes, with live updates through Supabase Realtime, reply, compose, archive and read state.
 - Open and click tracking per campaign, with bot and privacy-proxy filtering, a stats card on the campaign page and an activity timeline on each contact.
@@ -46,7 +46,7 @@ Not included yet: attachments, enrichment, CRMs other than HubSpot, auto-send of
 |---|---|---|
 | Supabase | Postgres, Auth, scheduler (`pg_cron`, `pg_net`, Vault) | 500 MB database, projects pause after a week without activity |
 | Vercel (Hobby) | Hosts the Next.js app and API routes | Cron runs once a day at most, function time limit applies |
-| Resend | Sends the mail | 100 mails a day, 3000 a month, one verified domain |
+| Resend | Permitted transactional mail only | 100 mails a day, 3000 a month, one verified domain |
 
 `INSTANCE_DAILY_SEND_CAP` defaults to 100 so a new instance stays inside the Resend free tier.
 
@@ -56,7 +56,7 @@ Not included yet: attachments, enrichment, CRMs other than HubSpot, auto-send of
 2. **Create a Supabase project** at supabase.com. Note the project URL, the anon key and the service role key (Project settings, API).
 3. **Apply the schema.** Either install the Supabase CLI, run `supabase link --project-ref <ref>` and `supabase db push` from `demail-next/`, or paste each file in `supabase/migrations/` into the SQL editor in filename order.
 4. **Configure Auth.** In Authentication, URL configuration, set the site URL to your Vercel URL and add `<your URL>/auth/callback` to the redirect allow list. Keep email confirmation on for a public instance. Switch it off only for a private trial.
-5. **Set up Resend.** Create an account, add and verify your sending domain (DNS records SPF and DKIM), then create an API key. Mailbox addresses in Demail must belong to that verified domain.
+5. **Set up Resend.** Create an account, add and verify your sending domain (DNS records SPF and DKIM), then create an API key. Resend identities must belong to that verified domain. Connect a separate sender for campaigns.
 6. **Deploy to Vercel.** Import the repository, set the root directory to `demail-next`, and add the environment variables from the table below. Generate the two secrets with `openssl rand -hex 32`. Optionally add `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` from a free Cloudflare Turnstile widget to add a captcha to hosted forms. Deploy.
 7. **Start the scheduler.** Open `supabase/setup/schedule.sql`, replace the app URL and the cron secret placeholders (the secret must equal `CRON_SECRET` on Vercel), and run it once in the Supabase SQL editor. It stores both in Vault and schedules two jobs every minute: `POST /api/cron/send` and `POST /api/cron/sync`. It also schedules `demail-warmup` (`POST /api/cron/warmup`, every minute), `demail-ai` (`POST /api/cron/ai`, every minute: reply classification, idle unless a workspace turns it on), `demail-crm` (`POST /api/cron/crm`, every 5 minutes: HubSpot sync, idle unless a workspace connects HubSpot), `demail-health` (SQL, every 5 minutes: health bands and warmup planning), `demail-domains` (`POST /api/cron/domains`, hourly) `demail-dnsbl` (`POST /api/cron/dnsbl`, every 30 minutes) and `demail-purge` (SQL, daily).
 8. **Create your account.** Open the app, sign up, confirm your email, and create your first workspace. Add a mailbox, import contacts, build a campaign, select the sender, enroll contacts and launch.
@@ -162,7 +162,7 @@ curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/c
 ```
 
 ## Connecting Google and Microsoft mailboxes
-Optional. Resend senders keep working without any of this. Set `MAILBOX_ENCRYPTION_KEY` first, then one or both providers. The redirect URI is `<NEXT_PUBLIC_APP_URL>/app/mailboxes/connect/<google|microsoft>/callback`. SMTP and IMAP mailboxes need only `MAILBOX_ENCRYPTION_KEY` and are described in the next section.
+For campaigns choose a permitted SMTP or OAuth provider. Set `MAILBOX_ENCRYPTION_KEY` first, then one or both providers. The redirect URI is `<NEXT_PUBLIC_APP_URL>/app/mailboxes/connect/<google|microsoft>/callback`. SMTP and IMAP mailboxes need only `MAILBOX_ENCRYPTION_KEY` and are described in the next section.
 Reconnecting an address that is already in the workspace replaces its credentials and clears its error. A disconnected mailbox becomes active again, while a paused one stays paused until a member presses Resume.
 New OAuth mailboxes use the provider's display name when it passes the name check. Otherwise Demail tries a display name derived from the part of the email address before `@`.
 

@@ -1,3 +1,4 @@
+import { CAMPAIGN_PROVIDER_ERROR, isResendSender } from "@/lib/send/provider-policy";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import nodemailer from "nodemailer";
@@ -14,6 +15,9 @@ type Mailbox = Database["public"]["Tables"]["mailboxes"]["Row"];
 // Sends one message over SMTP. The raw MIME comes from buildMime so threading and unsubscribe headers match the other providers.
 export async function sendSmtp(admin: SupabaseClient<Database>, mailbox: Mailbox, mail: OutgoingMail): Promise<SendOutcome> {
   const servers = await loadServers(admin, mailbox.id, mailbox.organization_id);
+  if (mail.campaign && isResendSender("smtp", servers.smtp.host)) {
+    return { ok: false, retryable: false, message: CAMPAIGN_PROVIDER_ERROR };
+  }
   let ip: string;
   try {
     ip = await resolvePublicHost(servers.smtp.host);

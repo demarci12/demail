@@ -5,6 +5,7 @@ export type MailThread = {
 };
 
 export type OutgoingMail = {
+  campaign?: boolean;
   from: string;
   to: string;
   replyTo?: string | null;

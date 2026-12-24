@@ -510,6 +510,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "ib.rs.step4": "Telepítse újra az alkalmazást, majd válaszoljon egy elküldött levelére, és nézze meg, hogy megérkezik-e ide.",
   "ib.rs.missing": "Még nincs beállítva: {names}.",
   "ib.rs.mismatch": "A RESEND_INBOUND_ADDRESS és a postafiók válaszcíme is legyen {email}.",
+  "rv.resendBlocked": "Távolítsa el a Resendet a kampány feladói közül, és csatlakoztasson olyan postafiókot, amelynek szolgáltatója engedélyezi a tervezett felhasználást.",
   "rv.blanksBlock": "Az indítás addig nem lehetséges, amíg ki nem tölti a hiányzó részeket: {found}. Szerkessze a fent felsorolt leveleket.",
   "home.inbox.textResend": "A(z) {email} a Resenden keresztül küld, de a Demail még nem kapja meg a válaszait, így a válaszolók is kapnák a további leveleket. Adja hozzá a postafiókját, vagy a Resend továbbítsa a válaszokat a Demailnek.",
   "mb.paceMore": "Küldési tempó: napi 50 levél, legalább 10 perc különbséggel. Módosítás",

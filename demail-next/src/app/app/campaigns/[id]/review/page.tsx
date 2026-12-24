@@ -1,3 +1,4 @@
+import { isResendSender } from "@/lib/send/provider-policy";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -79,6 +80,7 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
   // Advice only: a count that cannot be read never stands in the way of a launch.
   if (unchecked.error || risky.error) console.error("campaign review address counts failed", unchecked.error?.code ?? risky.error?.code);
   const serverOf = new Map(servers.data.map((x) => [x.mailbox_id, x]));
+  const hasResend = boxes.data.some((m) => m.status === "active" && senderIds.includes(m.id) && isResendSender(m.provider, serverOf.get(m.id)?.smtp_host));
   const deaf = deafMailboxes(boxes.data.map((m) => ({ ...m, mailbox_servers: serverOf.get(m.id) ?? null })));
   const deafSenders = boxes.data.filter((m) => m.status === "active" && senderIds.includes(m.id) && deaf.has(m.id));
   const weakDomains = failingDomains(domains.data, (senders ?? []).filter((m) => m.status === "active").map((m) => m.email));
@@ -225,10 +227,11 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
         <Card className="space-y-3 border-sky-200 bg-sky-50/60 lg:sticky lg:top-6">
           <h2 id="launch-decision" tabIndex={-1} className="scroll-mt-4 font-semibold">{t("rv.launchDecision")}</h2>
           <p className="text-sm text-slate-700">{t("ub.status")}: {tLabel(t, "st", campaign.status)}</p>
+          {hasResend && <p className="text-sm text-amber-800">{t("rv.resendBlocked")}</p>}
           {canWrite && campaign.status !== "active" && (
             <form action={launchCampaign.bind(null, id)}>
               {/* The database refuses these two anyway; the button says so before the click. */}
-              <Button type="submit" className="w-full" disabled={emailSteps.length === 0 || blanksFound.length > 0 || !senders?.some((sender) => sender.status === "active")}>
+              <Button type="submit" className="w-full" disabled={hasResend || emailSteps.length === 0 || blanksFound.length > 0 || !senders?.some((sender) => sender.status === "active")}>
                 {campaign.status === "paused" ? t("cm.resume") : t("cm.launch")}
               </Button>
             </form>

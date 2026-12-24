@@ -509,6 +509,7 @@ export const en = {
   "ib.rs.step4": "Redeploy, then reply to one of your sent emails to see it arrive here.",
   "ib.rs.missing": "Not set yet: {names}.",
   "ib.rs.mismatch": "RESEND_INBOUND_ADDRESS and this mailbox's reply-to address must both be {email}.",
+  "rv.resendBlocked": "Remove Resend from campaign senders and connect a mailbox whose provider permits your intended use.",
   "rv.blanksBlock": "Starting is held until the blanks are filled in: {found}. Edit the emails listed above.",
   "home.inbox.textResend": "{email} sends through Resend but Demail does not get its replies yet, so follow-ups would keep going to people who answered. Add its inbox, or let Resend pass the replies to Demail.",
   "mb.paceMore": "Sending pace: 50 emails a day, at least 10 minutes apart. Change",

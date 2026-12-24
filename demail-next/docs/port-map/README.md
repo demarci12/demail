@@ -4,6 +4,8 @@ title: Port map index
 
 # Port map: what the Go stack does, and what Demail still lacks
 
+See the [90-day business and development plan](90_DAY_PLAN.md) for current priorities, owners and release criteria.
+
 The old Go stack (about 662k Go lines and 302k dashboard lines) is the source of every feature in the plan. These files read it and say what to build in demail-next (TypeScript, Next 16, Supabase). Nothing here changes the Go code.
 
 Decisions used everywhere: PORT (same rules), ADAPT (same idea, new shape), IMPROVE (port and fix a known flaw), SKIP (reason given). Marks: `[read]` the file was read, `[skimmed]` or `[digest]` it was only partly read.

@@ -1,5 +1,7 @@
 # Demail product goals
 
+See the [90-day business and development plan](90_DAY_PLAN.md) for current priorities, owners and release criteria.
+
 Build Demail as an agent-first outreach SaaS on Next.js, Vercel and Supabase. Use Resend for Demail's transactional email. Campaigns send through the customer's connected mailboxes.
 
 ## Product scope

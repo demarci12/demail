@@ -1,5 +1,6 @@
 "use server";
 
+import { ACTIVE_SENDER_FIELDS, campaignProviderProblem } from "@/lib/send/provider-policy";
 import { parseStepFields, stepFields } from "@/lib/campaign-step-fields";
 import { readRules } from "@/lib/segments/rules";
 import { revalidatePath } from "next/cache";
@@ -170,6 +171,10 @@ async function campaignBlanks(supabase: OrgSupabase, orgId: string, id: string) 
 export async function launchCampaign(id: string) {
   const { supabase, org, user, campaign } = await editableCampaign(id);
   if (campaign.status === "active") back(id, "msg", "Campaign is already active.");
+  const senders = await supabase.from("campaign_mailboxes").select(ACTIVE_SENDER_FIELDS, { count: "exact" })
+    .eq("organization_id", org.id).eq("campaign_id", id).eq("mailboxes.status", "active");
+  const problem = campaignProviderProblem(senders.data, senders.count);
+  if (problem) back(id, "error", problem);
   const blanks = await campaignBlanks(supabase, org.id, id);
   if (blanks.length) back(id, "error", `Fill in the blanks before starting: ${blanks.slice(0, 5).join(", ")}.`);
   const { data: started, error } = await supabase.from("campaigns").update({ status: "active" })

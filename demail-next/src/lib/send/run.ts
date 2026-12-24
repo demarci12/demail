@@ -1,3 +1,4 @@
+import { campaignProviderProblem } from "./provider-policy";
 import "server-only";
 import { serverEnv, publicEnv, unsubscribeTokenFormat } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -61,11 +62,7 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
   const rows = claimed ?? [];
   result.claimed = rows.length;
   if (rows.length === 0) return result;
-  const utcStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  const { count: sentToday, error: instanceCountError } = await admin.from("messages").select("id", { count: "exact", head: true }).eq("status", "sent").not("resend_id", "is", null).gte("sent_at", utcStart.toISOString());
-  if (instanceCountError || sentToday === null) throw new Error("Could not read the instance send count");
-  let instanceLeft = env.INSTANCE_DAILY_SEND_CAP - (sentToday ?? 0);
-  const campaigns = new Map<string, { campaign: Campaign; steps: Step[]; mailboxes: Mailbox[]; variants: Map<string, Variant[]> } | null>();
+  const campaigns = new Map<string, { campaign: Campaign; steps: Step[]; providerProblem: string | null; mailboxes: Mailbox[]; variants: Map<string, Variant[]> } | null>();
   const mailboxSent = new Map<string, number>();
   const coldCeilings = new Map<string, number>();
   const mailboxLast = new Map<string, number>();
@@ -99,10 +96,11 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       ]);
       if (stepsError || linksError) throw new Error("Could not read campaign steps or senders");
       const ids = (links ?? []).map((l) => l.mailbox_id);
-      const { data: boxes, error: boxesError } = ids.length
-        ? await admin.from("mailboxes").select("*").in("id", ids).eq("organization_id", orgId).eq("status", "active")
-        : { data: [] as Mailbox[], error: null };
+      const { data: boxes, error: boxesError, count: senderCount } = ids.length
+        ? await admin.from("mailboxes").select("*, mailbox_servers(smtp_host)", { count: "exact" }).in("id", ids).eq("organization_id", orgId).eq("status", "active")
+        : { data: [], count: 0, error: null };
       if (boxesError) throw new Error("Could not read sender mailboxes");
+      const providerProblem = campaignProviderProblem((boxes ?? []).map((mailboxes) => ({ mailboxes })), senderCount);
       const unchecked = (boxes ?? []).filter((mailbox) => !coldCeilings.has(mailbox.id));
       for (const [mailboxId, ceiling] of await readColdCeilings(admin, campaign.organization_id, unchecked, now)) {
         coldCeilings.set(mailboxId, ceiling);
@@ -114,7 +112,7 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       if (variantsError) throw new Error("Could not read campaign variants");
       const variants = new Map<string, Variant[]>();
       for (const v of variantRows ?? []) variants.set(v.step_id, [...(variants.get(v.step_id) ?? []), v]);
-      entry = { campaign, steps: steps ?? [], mailboxes: boxes ?? [], variants };
+      entry = { campaign, providerProblem, steps: steps ?? [], mailboxes: boxes ?? [], variants };
     }
     campaigns.set(id, entry);
     return entry;
@@ -331,6 +329,11 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       }
       continue;
     }
+    if (entry.providerProblem) {
+      await update(e, { next_send_at: plus(now, DEFER_MS), error: entry.providerProblem });
+      result.deferred++;
+      continue;
+    }
     const window = { timezone: leadTimezone(campaign, contact), sendDays: campaign.send_days, start: campaign.send_start, end: campaign.send_end };
     // Holiday skipping uses the recipient's country; a contact with no known country is never skipped.
     const country = campaign.skip_holidays ? contactCountry(contact.custom_fields) : null;
@@ -381,20 +384,10 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
     let chosen: (Mailbox & { ramp_cap: number }) | null = null;
     let retryAt = now.getTime() + DEFER_MS;
     const eligible: { m: Mailbox & { ramp_cap: number }; sent: number }[] = [];
-    let gapBlocked = false;
-    let instanceBlocked = false;
-    let healthBlocked = false;
-    let windowBlocked = false;
     for (const m of pinnedTo ? ordered.filter((x) => x.id === pinnedTo) : ordered) {
-      // The instance cap covers Resend only.
-      if (m.provider === "resend" && instanceLeft <= 0) {
-        instanceBlocked = true;
-        continue;
-      }
       const band = bands.get(m.id) ?? "healthy";
       if (band === "paused" || listedDomains.has(`${m.organization_id}|${m.email.split("@")[1]?.toLowerCase()}`)) {
         retryAt = Math.min(retryAt, now.getTime() + DEFER_MS);
-        healthBlocked = true;
         continue;
       }
       // The mailbox's own send window applies on top of the campaign window.
@@ -403,7 +396,6 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
         if (!isInWindow(now, own)) {
           const opens = nextWindowStart(now, own);
           retryAt = Math.min(retryAt, opens ? opens.getTime() : now.getTime() + DEFER_MS);
-          windowBlocked = true;
           continue;
         }
       }
@@ -418,7 +410,6 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       }
       if (gapEnds > now.getTime()) {
         retryAt = Math.min(retryAt, gapEnds);
-        gapBlocked = true;
         continue;
       }
       eligible.push({ m: { ...m, ramp_cap: cap }, sent: st.sent });
@@ -429,10 +420,6 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       chosen = chooseSender(eligible, e.mailbox_id, campaign.esp_matching, esp)?.m ?? null;
     }
     if (!chosen) {
-      if (instanceBlocked && !gapBlocked && !healthBlocked && !windowBlocked && !pinnedTo) {
-        await defer(e, nextUtcMidnight(now));
-        continue;
-      }
       await defer(e, new Date(Math.max(retryAt, now.getTime() + 1000)).toISOString());
       continue;
     }
@@ -499,6 +486,7 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
     let outcome: Awaited<ReturnType<typeof sendThrough>>;
     try {
       outcome = await sendThrough(admin, chosen, {
+      campaign: true,
       from: senderAddress(chosen),
       to: contact.email,
       replyTo: chosen.reply_to,
@@ -538,7 +526,6 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       }
       continue;
     }
-    if (chosen.provider === "resend") instanceLeft--;
     mailboxSent.set(chosen.id, (mailboxSent.get(chosen.id) ?? 0) + 1);
     mailboxLast.set(chosen.id, Date.now());
     campaignSent.set(campaign.id, (campaignSent.get(campaign.id) ?? 0) + 1);
@@ -551,14 +538,14 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
     const sentAt = new Date().toISOString();
     const { data: persisted, error: outcomeError } = await admin.from("messages").update({
       status: "sent",
-      resend_id: chosen.provider === "resend" ? outcome.id : null,
-      provider_message_id: chosen.provider === "resend" ? null : outcome.id,
+      resend_id: null,
+      provider_message_id: outcome.id,
       provider_thread_id: outcome.providerThreadId ?? null,
       rfc_message_id: outcome.rfcMessageId ?? null,
       sent_at: sentAt,
     }).eq("id", messageId).eq("organization_id", e.organization_id).eq("status", "queued").select("id").single();
     if (outcomeError || !persisted) throw new Error("Could not persist provider acceptance");
-    if (chosen.provider !== "resend" && outcome.providerThreadId) {
+    if (outcome.providerThreadId) {
       await recordOutbound(chosen, e, contact.email, sentSubject, text.text, outcome.id, outcome.providerThreadId, outcome.rfcMessageId ?? null);
     }
     await advance(e, steps, step, { attempts: 0, error: null, mailbox_id: chosen.id, last_sent_at: sentAt });

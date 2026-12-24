@@ -1,0 +1,56 @@
+# Demail 90-day business and development plan
+
+24 December 2026 – 23 March 2027 · Day 1 · In progress
+
+Help a Hungarian B2B team go from a brief to qualified conversations. An agent prepares the workflow through MCP, the customer reviews the audience and copy, and an authorized human approves launch. Purchasing, DNS changes and sending require separate approvals. Start with one established customer mailbox, a permitted audience and assisted onboarding. Expand to hosted inboxes, licensed regional leads and domains only after validation.
+
+The live offer is $99 for 30 days with manual invoicing and no automatic renewal. The first milestone is one paying customer. Count cash received separately from requests, renewals and signed intentions. Use 40% of month one for reliability and compliance, 40% for customer acquisition and 20% for differentiation. Review every seven days.
+
+## Schedule and decision points
+
+| Dates | Owner | Deliverable and exit criteria |
+|---|---|---|
+| Dec 24–30 | Engineering + founder | Block Resend campaigns, inventory other providers and request written Hungarian legal advice. Check release SHA, schema, worker heartbeats, backups and emergency pause. Start interviews immediately. |
+| Dec 31–Jan 6 | Engineering + operator | Follow the [controlled release run](FIRST_SALE_RELEASE_RUN.md) with authorized inboxes. Verify authentication, consent, import, preview, approval, delivery, reply, opt-out, pause and retry with no duplicate. Record evidence before taking payment. |
+| Jan 7–22 | Founder | Reach 30 interviews, 15 qualified demos, five paid pilots, four launches and three renewal intentions. Target $500–1,000 collected. Five $99 sales yield $495. If no one buys after 15 qualified demos, revise the segment or offer before expanding. |
+| Jan 23–Feb 6 | Product + counsel | Prototype a licensed Hungarian company directory only after a rights review. Compare a matched Budapest and regional sample with alternatives on accuracy, freshness, duplicates and cost per usable business. |
+| Feb 7–21 | Engineering + operator | If buyers need hosting, follow the [hosting plan](HOSTED_MAILBOXES.md). Verify provider terms, quotes, two controlled seats, DNS, access, recovery, cancellation and no duplicate charges after interruption. |
+| Feb 22–Mar 23 | Founder + product | Target 15–25 paying customers. Measure actual renewals among expired pilots, contribution and support load. Expand one country at a time only with a repeatable acquisition channel, positive contribution and local review. |
+
+## Risk register
+
+Scores are planning judgments out of ten, not probabilities. The second score is a target after the controls have been verified. Reassess weekly using observed evidence.
+
+| Risk | Initial → target | Action and evidence needed |
+|---|---|---|
+| Legal and data rights | 9 → 5 | Founder and Hungarian counsel review generic company addresses, named contacts, lawful basis, channel consent, resale and retention. Record source, date, permission and jurisdiction. Require opt-out enforcement through imports, enrollment, agents and sending. Publish privacy notice, terms and data processing agreement. Hold unapproved uses. |
+| Delivery and providers | 9 → 5 | Engineering checks provider terms, SPF, DKIM, DMARC, placement and abuse controls. Track complaints and hard bounces by sender. Verify pause, suppression and reply sync with controlled recipients. |
+| Unproven demand | 8 → 3 | Founder approaches buyers through introductions, inbound and permitted channels. Record use case, existing tool, cost, objections, paid amount and follow-up date. |
+| Competition | 7 → 5 | Product compares the same local prospecting and setup task with [Instantly](https://instantly.ai/pricing). Record verified leads, time to first campaign and buyer preference. Test Hungarian workflows and assisted setup. |
+| Margins | 6 → 3 | Operator meters AI, enrichment, hosting, seats, domains, payments and support minutes per workspace. Target at least 70% contribution after variable costs. Price infrastructure separately before purchase. |
+| AI and trust | 6 → 3 | Engineering checks source-backed claims, preview, scoped approvals, audit, retry and emergency pause. Block any unauthorized send or charge. |
+| Retention | 7 → 4 | Founder reviews positive replies, qualified conversations, meetings, repeat purchases and cancellation reasons weekly. Report renewals against eligible customers only. |
+
+## Pilot scorecard
+
+Test recruitment agencies ($149), software agencies ($99) and B2B teams needing managed setup ($249) with ten interviews each. These are price hypotheses. Only the $99 offer is published. A qualified demo involves a buyer with a current outreach need and authority to spend. A paid pilot requires settled payment. Keep identifiable customer details out of Git.
+
+| Week ending | Interviews | Demos | Paid | Cash | Launched | Renewal intent | Renewed / eligible | Qualified conversations | Contribution | Decision |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Dec 30 | — | — | — | — | — | — | — | — | — | Pending |
+
+A dash means unmeasured. At $99 with $24 variable cost, contribution is $75 (76%). At $249 with $75 cost it is $174 (70% rounded). These estimates exclude acquisition, fixed overhead and taxes. Verify before scaling. Record actual service hours and acquisition cost.
+
+## Operating controls
+
+Proposed pilot thresholds, pending live verification. Aim below 1% hard bounces and pause at 2%. Aim below 0.1% complaints, investigate at 0.1% and pause at 0.2%. Review every complaint at low volume. Record reporting window, numerator and denominator. Missing telemetry is unknown. Immediately halt affected sending for any duplicate, post-opt-out send or follow-up after a reply when stop-on-reply is enabled. Investigate before resuming.
+
+Reference material includes [Hungarian advertising law §6](https://njt.hu/jogszabaly/2008-48-00-00), [electronic commerce law](https://njt.hu/jogszabaly/2001-108-00-00), [GDPR Arts. 14 and 21](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng), [Google sender requirements](https://support.google.com/a/answer/81126?hl=en) and [Resend acceptable use](https://resend.com/legal/acceptable-use). Recheck current terms before each provider release.
+
+## Engineering log · Dec 24
+
+First change implements the transactional boundary in [Demail goals](DEMAIL_GOALS.md) and Resend's provider policy. Dashboard launch and resume and MCP `inspect_campaign_launch` check active assigned senders. A blocked campaign needs a permitted replacement sender and a fresh review. The scheduler defers affected email steps for 15 minutes without switching accounts. Campaign and saved-step delivery recheck the native provider or configured SMTP hostname. Unrelated mail paths are unchanged. This check cannot identify an undisclosed relay behind a custom hostname.
+
+Implementation lives in `src/lib/send/provider-policy.ts`, campaign actions and review, API campaign readiness, the send worker and mail transports. Existing foreign keys come from migrations 000400 and 004600. No schema change. Hold dispatch during rollout and any rollback to older workers that lack this policy. Check existing assignments before resuming. Verify both direct and SMTP rejection, mixed assignments, controlled allowed delivery, transactional delivery and agent handoff in staging. No live verification recorded yet.
+
+Local verification on Dec 24 passed TypeScript, ESLint on changed files and all 1,087 existing tests. Direct policy checks blocked native Resend and Resend SMTP, including mixed senders and case or trailing-dot variations. Missing SMTP settings and partial results stopped review. A Google and independent SMTP combination passed the provider check. These checks do not establish that a provider permits a particular audience or that production delivery works.

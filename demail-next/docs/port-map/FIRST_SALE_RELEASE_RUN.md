@@ -11,6 +11,20 @@ The December 24 pilot integration uses a one-time Vercel ignoreCommand matching 
 3. Use a protected Vercel Preview for signed-in checks once its Supabase connection is available. Verify the served SHA and sign-in redirect. Keep scheduled traffic pointed at the existing production URL when Preview shares the Supabase project. Use [Setup and upgrade](../../README.md#setup) for the production promotion, then verify the scheduler while dispatch is held.
 4. Sign in as the pilot workspace owner or administrator and connect one Google, Microsoft, or SMTP mailbox. Save the verified connection method and test delivery outcome. Add an independent workspace and read-only key for isolation checks.
 
+## Check production schema compatibility
+
+For the December pilot, the reviewed baseline is 009500. Run the Supabase CLI from demail-next. Use the actual target project reference and confirm the environment in the output.
+
+```sh
+supabase db push --remote=PROJECT_REF --dry-run --skip-vault
+```
+
+On Dec 24 the linked production dry run listed only campaign_health_limits (009600), contact_import_origin (009700), campaign_permissions (009800) and pilot_feedback (009900). No seeds or roles were listed. Reconcile any difference with the migration ledger. Verify backup recovery and hold dispatch before applying changes.
+
+The production build in next.config.ts calls scripts/production-schema.ts during the Next production build phase when VERCEL_ENV is production. It uses the configured Supabase server key for six HTTPS HEAD requests. Each checks columns needed by the release. Response bodies, keys and URLs are excluded from diagnostics. A missing column, failed request or response without the expected REST range header aborts the build. Investigate the project URL, service role access and REST schema cache before retrying. Do not send credentials in support reports.
+
+This check runs at build time only. Local builds and previews without VERCEL_ENV=production skip it. Promoting an existing preview can bypass the production build step. Always run the full release checks against the intended database before promotion. Column visibility cannot establish that functions, triggers, backups, sender policies or the release hold are correct.
+
 ## Local upgrade rehearsal · 24 December 2026
 
 At candidate 644695ce6, a disposable PGlite database built through 009500 contained an active campaign, mailbox, step and enrolled contact. Using the fixtures from tests/db/lead-timezone.test.ts, dispatch claimed nothing while held before and after applying 009600, 009700 and 009800 in sequence. The existing subscription remained enabled with no invented import origin. After lifting the local dispatch hold, the original enrollment was claimed. Workspace pause and then missing country approval each rejected reservation. A manager decision for HU permitted one reservation. Retrying the same lease failed and exactly one queued row existed. No provider was called.

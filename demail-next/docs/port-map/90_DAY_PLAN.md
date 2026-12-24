@@ -132,3 +132,7 @@ GET /api/v1/mailboxes and MCP list_mailboxes expose campaign_health_paused. GET 
 Saved-step tests recheck mailbox health on submission. Unibox and saved-step tests now share recipientBlock for exact domain blocks and case-insensitive address blocks. Unavailable suppression data prevents sending. This builds on 000500, 001300 and 008700 with no new migration.
 
 Local verification used simulated transports and workspace reads. A healthy candidate after 100 paused senders was selected. Paused-only results linked to Deliverability. Suppressed domains, addresses, paused health and failed checks made zero transport calls. An expired suppression allowed the mock call. Signed-in provider verification remains open.
+
+### Dec 24 · Prevent a build against the old schema
+
+The [production build check](FIRST_SALE_RELEASE_RUN.md#check-production-schema-compatibility) extends the one-commit deployment deferral on af5e7827f. No schema change or new MCP permission is needed. A metadata query confirmed production at 009500, and a dry run identified exactly 009600 through 009900. In a disposable restore, mocked REST requests backed by service-role SQL checks found six, four, three, one and zero missing projections respectively as the four migrations were applied. Simulated network failures and responses missing REST headers stopped verification. The live Vercel build with the migrated production project remains unverified.

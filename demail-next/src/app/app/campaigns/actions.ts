@@ -1,5 +1,6 @@
 "use server";
 
+import { unsupportedFigures } from "@/lib/ai/claims";
 import { ACTIVE_SENDER_FIELDS, assignmentProblem, launchSenderProblem, SENDER_PROVIDER_FIELDS, supportsCampaigns } from "@/lib/send/provider-policy";
 import { parseStepFields, stepFields } from "@/lib/campaign-step-fields";
 import { readRules } from "@/lib/segments/rules";
@@ -347,6 +348,9 @@ export async function writeGuidedSequence(input: z.input<typeof sequenceSchema>)
   }
   const draft = parseSequenceDraft(text, waits.length);
   if (!draft) return { ok: false, error: "The AI answer could not be read. Try again." };
+  if (unsupportedFigures([offer, audience, result].join("\n"), draft).length) {
+    return { ok: false, error: "The draft contains figures missing from your brief. Check the source and try again." };
+  }
   const settle = (v: string) => settleMergeFields(v, MERGE_FIELDS, FALLBACKS[language]);
   return { ok: true, emails: draft.map((e) => ({ subject: settle(e.subject).slice(0, 200), body: settle(e.body) })) };
 }
@@ -370,6 +374,7 @@ export async function draftStepWithAi(id: string, formData: FormData) {
   }
   const draft = parseStepDraft(text);
   if (!draft) back(id, "error", "The AI draft could not be read. Try again.");
+  if (unsupportedFigures(brief, [draft!]).length) back(id, "error", "The draft contains figures missing from your brief. Check the source and try again.");
   const { error } = await admin.from("ai_drafts").insert({ organization_id: org.id, kind: "step", campaign_id: id, brief, subject: draft!.subject, body: draft!.body, created_by: user.id });
   if (error) back(id, "error", "Could not save the AI draft.");
   revalidatePath(`/app/campaigns/${id}`);

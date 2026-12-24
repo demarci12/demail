@@ -1,3 +1,4 @@
+import { figures } from "./ai/claims";
 // Reads email text the way a recipient gets it. Kept short on purpose, as in Warmbly (internal/app/advisor/detect_copy.go): advice that fires on good writing gets ignored.
 import { renderTemplate, SAMPLE_CONTACT, TOKEN } from "./merge";
 
@@ -21,6 +22,7 @@ export function placeholders(...texts: (string | null | undefined)[]): string[] 
 }
 
 export type CopyIssue =
+  | { kind: "figures"; found: string }
   | { kind: "code"; found: string }
   | { kind: "placeholder"; found: string }
   | { kind: "phrases"; found: string }
@@ -45,6 +47,8 @@ const filled = (text: string) => {
 
 export function copyIssues(email: { subject: string | null; body: string | null; first: boolean }): CopyIssue[] {
   const issues: CopyIssue[] = [];
+  const claims = figures(email.subject, email.body);
+  if (claims.length) issues.push({ kind: "figures", found: claims.slice(0, 5).join(", ") });
   const codes = brokenCodes(email.subject, email.body);
   if (codes.length > 0) issues.push({ kind: "code", found: codes.slice(0, 3).join(", ") });
   const blanks = placeholders(email.subject, email.body);

@@ -66,3 +66,13 @@ The current `/app/leads` page and `src/lib/leads` implement provider searches an
 ## Release and rollback
 
 Ship read-only planning first. Gate each provider independently. No production purchase, DNS update, external test mail or campaign launch belongs to deployment verification without explicit authorization. For provider incidents disable new jobs and preserve reconciliation, existing inbox access and customer export. Reconcile outstanding charges and affected customers before resuming. For the planning release revert the application commit only. It adds no tables or workers.
+
+## Read-only seat estimates · Dec 24
+
+The dashboard, REST, MCP and CLI show workspace inventory per requested address. A configured address may be inactive. An unconfigured address could still exist at the provider. Any unknown lookup suppresses pricing. Only unconfigured seats enter the estimate. The server accepts an optional DEMAIL_HOSTING_PREVIEW value with this illustrative format.
+
+```json
+{"provider":"Example","monthly_seat_cents":500,"setup_cents":1000,"currency":"USD","valid_until":"2027-01-01T00:00:00Z"}
+```
+
+Use a reviewed quote only. Amounts are hundredths of USD, EUR or HUF. Setup applies once. Missing, invalid and expired terms suppress the estimate. purchase_enabled stays false. Before enabling any provider, complete the written review in [pilot operations](PILOT_OPERATIONS.md) and the controlled checks above.

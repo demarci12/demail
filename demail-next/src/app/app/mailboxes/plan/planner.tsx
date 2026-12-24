@@ -40,7 +40,14 @@ export function Planner({ workspace, action }: { workspace: string; action: (pre
         {!edited && !pending && result === "invalid" && <Alert>{t("plan.invalid")}</Alert>}
         {plan && <Card className="grid min-w-0 gap-4 [overflow-wrap:anywhere]">
           <SectionLabel>{t("plan.addresses")}</SectionLabel>
-          <ul className="grid gap-1">{plan.addresses.map(email => <li key={email}>{email}</li>)}</ul>
+          <ul className="grid gap-1">{plan.inventory.map(({ address, state }) => <li key={address} className="flex flex-wrap justify-between gap-2">
+            <span>{address}</span><span className="text-slate-600">{t(`plan.seat.${state}`)}</span>
+          </li>)}</ul>
+          {plan.estimate && <div className="rounded-md border border-slate-200 p-3">
+            <strong>{plan.estimate.provider} · {t("plan.estimate", { n: plan.estimate.seats })}</strong>
+            <p>{t("plan.price", { first: (plan.estimate.first_month_cents / 100).toFixed(2), monthly: (plan.estimate.recurring_cents / 100).toFixed(2), currency: plan.estimate.currency })}</p>
+          </div>}
+          <p className="text-xs text-slate-600">{t("plan.noPurchase")}</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {(["mx", "spf", "dkim", "dmarc"] as const).map(key => (
               <div key={key} className="rounded-md bg-slate-50 p-3">

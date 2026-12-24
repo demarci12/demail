@@ -7,14 +7,16 @@ import { Planner, type State } from "./planner";
 
 async function preview(_: State, form: FormData): Promise<State> {
   "use server";
-  const { canManage, org } = await getOrgContext();
+  const { supabase, canManage, org } = await getOrgContext();
   if (!canManage || form.get("workspace") !== org.id) redirect("/app/mailboxes");
   const input = planInput.safeParse({
     domain: form.get("domain"),
     names: String(form.get("names") ?? "").trim().split(/[,\s]+/),
     selector: String(form.get("selector") ?? "").trim() || undefined,
   });
-  return input.success ? await planMailboxes(org.id, input.data) : "invalid";
+  return input.success ? await planMailboxes(org.id, input.data,
+    pattern => supabase.from("mailboxes").select("id").eq("organization_id", org.id).ilike("email", pattern).limit(1),
+  ) : "invalid";
 }
 
 export default async function MailboxPlan() {

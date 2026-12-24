@@ -1,6 +1,7 @@
 import type { MessageKey } from "./en";
 // Formal register (Ön). A missing key falls back to English.
 export const hu: Partial<Record<MessageKey, string>> = {
+  "cc.figures": "Küldés előtt ellenőrizze ezeket a számokat a forrás alapján: {found}.",
   "pc.title": "Kampányküldés szabályai",
   "pc.error": "Ellenőrizze az adatokat, majd töltse újra az oldalt.",
   "pc.saved": "Mentve.",
@@ -1696,6 +1697,12 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "st.disconnected": "leválasztva",
   "hb.watch": "figyelendő",
   "mb.intro": "Kampányokhoz csatlakoztasson Google-, Microsoft- vagy SMTP- és IMAP-postafiókot. Ellenőrizze, hogy a szolgáltató engedélyezi-e a tervezett felhasználást. A Resend csak tranzakciós levelekhez használható.",
+  "plan.seat.unknown": "A munkaterület nem ellenőrizhető",
+  "plan.seat.configured": "Már a munkaterületen van",
+  "plan.seat.unconfigured": "Nincs a munkaterületen",
+  "plan.estimate": "Becsült ár {n} új postafiókra",
+  "plan.price": "Első hónap {first} {currency}, majd havonta {monthly} {currency}, adó nélkül.",
+  "plan.noPurchase": "Az ellenőrzés csak a munkaterületre vonatkozik. A szolgáltatói elérhetőség ismeretlen. Nem jön létre fiók és nincs fizetés.",
   "plan.title": "Postafiókok tervezése",
   "plan.intro": "Tervezze meg a címeket a saját domainjén, és ellenőrizze a DNS-t. A csatlakoztatás előtt hozza létre a postafiókokat a levelezőszolgáltatónál. Az ellenőrzés nem módosít semmit.",
   "plan.domain": "Saját domain",

@@ -32,8 +32,27 @@ async function mxStatus(domain: string): Promise<"pass" | "missing" | "unknown">
   }
 }
 
+const previewRates = z.strictObject({
+  provider: z.string().trim().min(1).max(64),
+  monthly_seat_cents: z.number().int().positive().max(1000000),
+  setup_cents: z.number().int().nonnegative().max(1000000),
+  currency: z.enum(["USD", "EUR", "HUF"]),
+  valid_until: z.iso.datetime(),
+});
+
+function costPreview(seats: number) {
+  try {
+    const rates = previewRates.parse(JSON.parse(process.env.DEMAIL_HOSTING_PREVIEW ?? ""));
+    if (Date.parse(rates.valid_until) <= Date.now()) return null;
+    const recurring = seats * rates.monthly_seat_cents;
+    return { ...rates, seats, recurring_cents: recurring, first_month_cents: recurring + rates.setup_cents };
+  } catch {
+    return null;
+  }
+}
+
 // Read-only. A plan must never authorize a purchase or a provider mutation.
-export async function planMailboxes(orgId: string, input: z.infer<typeof planInput>) {
+export async function planMailboxes(orgId: string, input: z.infer<typeof planInput>, lookup: (pattern: string) => PromiseLike<{ data: unknown[] | null; error: unknown }>) {
   const domain = normalize(input.domain);
   const key = mailEnv().MAILBOX_ENCRYPTION_KEY;
   const token = key ? createHmac("sha256", key).update("demail-mail-domain-v1\0" + orgId + "|" + domain).digest("hex") : null;
@@ -42,10 +61,20 @@ export async function planMailboxes(orgId: string, input: z.infer<typeof planInp
     mxStatus(domain),
     checkDomain(domain, "other", input.selector ?? null, true),
   ]);
+  const addresses = input.names.map(name => name.toLowerCase() + "@" + domain);
+  // Escape ILIKE wildcards. The only other local-part punctuation allowed is dot and hyphen.
+  const inventory = await Promise.all(addresses.map(async (address) => {
+    const { data, error } = await lookup(address.replaceAll("_", "\\_"));
+    return { address, state: error || !data ? "unknown" : data.length ? "configured" : "unconfigured" } as const;
+  }));
+  const newSeats = inventory.filter(item => item.state === "unconfigured").length;
   const checks = { mx, spf: signals.spf.status, dkim: signals.dkim.status, dmarc: signals.dmarc.status };
   return {
     domain,
-    addresses: input.names.map(name => name.toLowerCase() + "@" + domain),
+    addresses,
+    inventory,
+    purchase_enabled: false,
+    estimate: newSeats && inventory.every(item => item.state !== "unknown") ? costPreview(newSeats) : null,
     ownership: { status: proof, host: "_demail." + domain, value: token ? "demail-verify=" + token : null },
     checks,
     next_action: proof === "unconfigured" ? "contact_operator" : proof === "error" ? "retry_dns"

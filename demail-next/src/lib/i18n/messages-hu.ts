@@ -48,6 +48,7 @@ export const messagesHu: Record<string, string> = {
   "This automation does not use an inbound webhook": "Ez az automatizálás nem használ bejövő webhookot.",
   "Could not create the URL": "Az URL-t nem sikerült létrehozni.",
   "Check the source and permission details": "Ellenőrizze a forrás és az engedély adatait.",
+  "The draft contains figures missing from your brief. Check the source and try again": "A piszkozatban olyan számadatok szerepelnek, amelyek hiányoznak a leírásból. Ellenőrizze a forrást, és próbálja újra.",
   "Check campaign controls and sender domains before launch": "Indítás előtt ellenőrizze a kampány szabályait és a feladók domainjeit.",
   "Check the name, timezone and send window": "Ellenőrizze a nevet, az időzónát és a küldési időszakot.",
   "Could not create the campaign": "A kampányt nem sikerült létrehozni.",

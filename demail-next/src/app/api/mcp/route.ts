@@ -376,7 +376,7 @@ const handle = api(null, async ({ body, db, orgId, keyId, scopes, runWrite, requ
         if (toolRequest.name === "lead_provider_readiness") {
           result = await readLeadProviderReadiness(db);
         } else if (toolRequest.name === "plan_mailboxes") {
-          result = await planMailboxes(orgId, toolRequest.arguments);
+          result = await planMailboxes(orgId, toolRequest.arguments, pattern => db.select("mailboxes", "id").ilike("email", pattern).limit(1));
         } else if (toolRequest.name === "mailbox_readiness") {
           result = await readMailboxReadiness(db, orgId);
         } else if (toolRequest.name === "inspect_campaign_launch") {

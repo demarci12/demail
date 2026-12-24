@@ -1,3 +1,4 @@
+import { figures } from "@/lib/ai/claims";
 import { ACTIVE_SENDER_FIELDS, launchSenderProblem } from "@/lib/send/provider-policy";
 import { campaignLaunchProblems, type GraphStep } from "@/lib/send/branch";
 import { requiredEmailFields } from "@/lib/merge";
@@ -44,20 +45,22 @@ export async function readCampaignPersonalization(db: ScopedDb, id: string) {
   const steps = (data ?? []) as unknown as ReviewStep[];
   if (count !== steps.length) return null;
   const checks = steps.flatMap((step) => [
-    { step_id: step.id, variant: "A", fields: requiredEmailFields(step.subject, step.body_plain, step.body_html) },
+    { step_id: step.id, variant: "A", figures: figures(step.subject, step.body_plain), fields: requiredEmailFields(step.subject, step.body_plain, step.body_html) },
     ...step.campaign_step_variants.filter((variant) => variant.active).map((variant) => ({
-      step_id: step.id, variant: variant.label, fields: requiredEmailFields(variant.subject, variant.body_plain),
+      step_id: step.id, variant: variant.label, figures: figures(variant.subject, variant.body_plain), fields: requiredEmailFields(variant.subject, variant.body_plain),
     })),
-  ]).filter(({ fields }) => fields.length > 0);
+  ]);
+  const claims = checks.filter(c => c.figures.length).map(c => ({ step_id: c.step_id, variant: c.variant, figure_count: c.figures.length }));
+  const mergeChecks = checks.filter(c => c.fields.length);
 
   const warnings: { step_id: string; variant: string; enrollments_with_missing_fields: number }[] = [];
-  for (let offset = 0; offset < checks.length; offset += 5) {
-    const batch = await Promise.all(checks.slice(offset, offset + 5).map(async ({ step_id, variant, fields }) => {
+  for (let offset = 0; offset < mergeChecks.length; offset += 5) {
+    const batch = await Promise.all(mergeChecks.slice(offset, offset + 5).map(async ({ step_id, variant, fields }) => {
       const { data, error } = await db.campaignMissingMergeFields(id, fields);
       if (error) dbFail(error);
       return { step_id, variant, enrollments_with_missing_fields: Number(data?.[0]?.total ?? 0) };
     }));
     warnings.push(...batch.filter((item) => item.enrollments_with_missing_fields > 0));
   }
-  return warnings;
+  return { warnings, claims };
 }

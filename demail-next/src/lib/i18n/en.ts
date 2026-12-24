@@ -1,5 +1,6 @@
 // English is the source catalog: every key lives here, other locales may omit keys and fall back to it.
 export const en = {
+  "cc.figures": "Verify these figures against your source before sending: {found}.",
   "pc.title": "Campaign controls",
   "pc.error": "Check the details and reload before trying again.",
   "pc.saved": "Saved.",
@@ -1695,6 +1696,12 @@ export const en = {
   "st.disconnected": "disconnected",
   "hb.watch": "watch",
   "mb.intro": "Connect a Google, Microsoft or SMTP and IMAP mailbox for campaigns. Check that your provider permits your intended use. Resend is for transactional email only.",
+  "plan.seat.unknown": "Could not check workspace",
+  "plan.seat.configured": "Already in workspace",
+  "plan.seat.unconfigured": "Not in workspace",
+  "plan.estimate": "Estimate for {n} new mailboxes",
+  "plan.price": "First month {first} {currency}, then {monthly} {currency} per month before tax.",
+  "plan.noPurchase": "This checks your workspace only. Provider availability is unverified. No account is created or charged.",
   "plan.title": "Plan mailboxes",
   "plan.intro": "Preview addresses on your domain and check DNS. Create the inboxes with your email provider before connecting them. This check changes nothing.",
   "plan.domain": "Your domain",

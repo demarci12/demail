@@ -118,7 +118,8 @@ export async function inspectCampaignLaunch(db: ScopedDb, id: string, orgId: str
     active_enrollments: audience.active,
     blocked_active_enrollments: audience.blocked_active,
     eligible_active_enrollments: eligible,
-    personalization_warnings: personalization,
+    personalization_warnings: personalization.warnings,
+    figures_to_verify: personalization.claims,
     launch_handoff: problems.length || campaignStatus === "active" ? null : {
       action: "review_and_approve_in_dashboard",
       path: `/app/campaigns/${id}/review`,

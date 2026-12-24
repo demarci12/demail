@@ -1,4 +1,5 @@
 {
+  "ignoreCommand": "git log -1 --format=%s | grep -Fxq 'chore: defer Demail pilot rollout pending migrations 009600 through 009900'",
   "regions": ["dub1"],
   "crons": [
     { "path": "/api/cron/send", "schedule": "0 8 * * *" },

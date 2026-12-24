@@ -1,6 +1,6 @@
 "use server";
 
-import { ACTIVE_SENDER_FIELDS, campaignProviderProblem } from "@/lib/send/provider-policy";
+import { ACTIVE_SENDER_FIELDS, assignmentProblem, campaignProviderProblem, SENDER_PROVIDER_FIELDS, supportsCampaigns } from "@/lib/send/provider-policy";
 import { parseStepFields, stepFields } from "@/lib/campaign-step-fields";
 import { readRules } from "@/lib/segments/rules";
 import { revalidatePath } from "next/cache";
@@ -50,8 +50,8 @@ export async function createCampaign(formData: FormData) {
   const { data, error } = await supabase.from("campaigns").insert({ ...parsed.data, organization_id: org.id }).select("id").single();
   if (error || !data) redirect("/app/campaigns/new?error=" + encodeURIComponent("Could not create the campaign."));
   // With exactly one active mailbox there is nothing to choose, so it starts as the sender.
-  const { data: active } = await supabase.from("mailboxes").select("id").eq("organization_id", org.id).eq("status", "active").limit(2);
-  if (active?.length === 1) {
+  const { data: active } = await supabase.from("mailboxes").select(SENDER_PROVIDER_FIELDS).eq("organization_id", org.id).eq("status", "active").limit(2);
+  if (active?.length === 1 && supportsCampaigns(active[0])) {
     const { error: senderError } = await supabase.rpc("replace_campaign_senders", { p_org: org.id, p_campaign: data.id, p_mailbox_ids: [active[0].id] });
     if (senderError) console.error("default campaign sender failed", senderError.code);
   }
@@ -81,6 +81,8 @@ export async function createGuidedCampaign(formData: FormData) {
   });
   if (!input.success) fail("Pick a sender, an audience and fill in every email.");
   const g = input.data!;
+  const problem = await checkSenders(supabase, org.id, g.mailboxes);
+  if (problem) fail(problem);
   const parsed = campaignSettings.safeParse({
     name: g.name, timezone: g.timezone, send_days: 62, send_start: "08:00", send_end: "18:00",
     track_opens: true, track_clicks: true, stop_on_reply: true, skip_holidays: false, esp_matching: false, lead_local_time: false,
@@ -151,9 +153,16 @@ export async function updateCampaign(id: string, formData: FormData) {
   revalidatePath(`/app/campaigns/${id}`);
   back(id, "msg", "Settings saved.");
 }
+function checkSenders(supabase: OrgSupabase, orgId: string, ids: string[]) {
+  return assignmentProblem(ids, (batch) => supabase.from("mailboxes").select(SENDER_PROVIDER_FIELDS)
+    .eq("organization_id", orgId).in("id", batch));
+}
+
 export async function saveSenders(id: string, formData: FormData) {
   const { supabase, org } = await editableCampaign(id);
   const ids = formData.getAll("mailbox").map(String).filter((v) => uuid.safeParse(v).success);
+  const problem = await checkSenders(supabase, org.id, ids);
+  if (problem) back(id, "error", problem);
   const { error } = await supabase.rpc("replace_campaign_senders", { p_org: org.id, p_campaign: id, p_mailbox_ids: ids });
   if (error) back(id, "error", "Could not save the senders.");
   revalidatePath(`/app/campaigns/${id}`);

@@ -155,13 +155,13 @@ const tools = [
   },
   {
     name: "mailbox_readiness",
-    description: "Check stored mailbox configuration and get the next setup action for this workspace.",
+    description: "Check campaign_sender_available and follow connection_handoff if false. Stored configuration only.",
     inputSchema: z.toJSONSchema(readinessArgs),
     annotations: { readOnlyHint: true },
   },
   {
     name: "list_mailboxes",
-    description: "List configured mailboxes and their stored status. Pass pagination.next_cursor unchanged to continue.",
+    description: "List mailboxes. For campaigns choose only rows with campaign_sender_available true and verify provider terms. Pass pagination.next_cursor unchanged to continue.",
     inputSchema: z.toJSONSchema(listArgs),
     annotations: { readOnlyHint: true },
   },

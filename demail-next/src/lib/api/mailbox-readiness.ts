@@ -1,3 +1,4 @@
+import { supportsCampaigns } from "@/lib/send/provider-policy";
 import { mailEnv, oauthProviders } from "@/lib/env";
 import { describeReplyTransport } from "@/lib/mail/reply-transport";
 import { dbFail } from "./handler";
@@ -16,8 +17,7 @@ export async function readMailboxReadiness(db: ScopedDb, orgId: string) {
   const [existing, active, connected] = await Promise.all([
     db.select("mailboxes", "id").limit(1),
     db.select("mailboxes", "id").eq("status", "active").limit(1),
-    db.select("mailboxes", "id, email, reply_to, provider, last_synced_at, mailbox_servers(smtp_host, imap_host)").eq("status", "active").in("provider", ["google", "microsoft", "smtp"])
-      .order("last_synced_at", { ascending: false, nullsFirst: false }).order("id").limit(1),
+    readConnected(db),
   ]);
   const error = existing.error ?? active.error ?? connected.error;
   if (error) dbFail(error);
@@ -28,20 +28,13 @@ export async function readMailboxReadiness(db: ScopedDb, orgId: string) {
     ...(oauth.microsoft ? [{ provider: "microsoft", user_action: "provider_consent" }] : []),
     ...(mailEnv().MAILBOX_ENCRYPTION_KEY ? [{ provider: "smtp", user_action: "enter_credentials_in_dashboard" }] : []),
   ];
-  const [connectedMailbox] = (connected.data ?? []) as unknown as {
-    id: string;
-    provider: "google" | "microsoft" | "smtp";
-    last_synced_at: string | null;
-    email: string;
-    reply_to: string | null;
-    mailbox_servers: MailboxServers | MailboxServers[] | null;
-  }[];
+  const connectedMailbox = connected.candidate ?? connected.first;
   const reply = connectedMailbox ? describeReplyTransport(connectedMailbox) : null;
-  const connectedMailboxAvailable = Boolean(connectedMailbox);
   return {
     ...mailboxReadiness(Boolean(active.data?.length), Boolean(existing.data?.length)),
     workspace_id: orgId,
-    active_connected_mailbox_available: connectedMailboxAvailable,
+    active_connected_mailbox_available: Boolean(connectedMailbox),
+    campaign_sender_available: Boolean(connected.candidate),
     reply_sync_evidence: connectedMailbox && reply ? {
       mailbox_id: connectedMailbox.id,
       provider: connectedMailbox.provider,
@@ -51,7 +44,7 @@ export async function readMailboxReadiness(db: ScopedDb, orgId: string) {
       ...(reply.resendSetupIssue ? { resend_setup_issue: reply.resendSetupIssue } : {}),
     } : null,
     connection_methods: methods,
-    connection_handoff: connectedMailboxAvailable ? null : {
+    connection_handoff: connected.candidate ? null : {
       action: methods.length ? "open_mailbox_settings_in_workspace" : "ask_instance_operator_to_enable_mailbox_connections",
       path: methods.length ? "/app/mailboxes" : null,
       required_workspace_role: "owner_or_admin",
@@ -59,4 +52,28 @@ export async function readMailboxReadiness(db: ScopedDb, orgId: string) {
       resume_with: "mailbox_readiness",
     },
   };
+}
+
+type Connected = {
+    id: string;
+    provider: "google" | "microsoft" | "smtp";
+    last_synced_at: string | null;
+    email: string;
+    reply_to: string | null;
+    mailbox_servers: MailboxServers | MailboxServers[] | null;
+  };
+
+// A recently synced transactional sender must not hide a campaign mailbox.
+async function readConnected(db: ScopedDb) {
+  let first: Connected | undefined;
+  const size = 100;
+  for (let offset = 0; ; offset += size) {
+    const { data, error } = await db.select("mailboxes", "id, email, reply_to, provider, last_synced_at, mailbox_servers(smtp_host, imap_host)")
+      .eq("status", "active").in("provider", ["google", "microsoft", "smtp"])
+      .order("last_synced_at", { ascending: false, nullsFirst: false }).order("id").range(offset, offset + size - 1);
+    const rows = (data ?? []) as unknown as Connected[];
+    first ??= rows[0];
+    const candidate = rows.find(supportsCampaigns);
+    if (error || candidate || rows.length < size) return { error, first, candidate };
+  }
 }

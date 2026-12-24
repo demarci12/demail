@@ -32,3 +32,22 @@ export function campaignProviderProblem(rows: unknown, count: number | null) {
   }
   return null;
 }
+
+export const SENDER_PROVIDER_FIELDS = "id, provider, mailbox_servers(smtp_host)";
+
+export function supportsCampaigns(mailbox: unknown) {
+  return campaignProviderProblem([{ mailboxes: mailbox }], 1) === null;
+}
+
+// Bound PostgREST URL length even when an agent replaces 1,000 assignments.
+export async function assignmentProblem(ids: string[], read: (batch: string[]) => PromiseLike<{ data: unknown[] | null; error: unknown }>) {
+  const unique = [...new Set(ids)];
+  for (let offset = 0; offset < unique.length; offset += 100) {
+    const batch = unique.slice(offset, offset + 100);
+    const { data, error } = await read(batch);
+    if (error || !data || data.length !== batch.length) return "Could not verify every selected mailbox in this workspace.";
+    const problem = campaignProviderProblem(data.map((mailboxes) => ({ mailboxes })), batch.length);
+    if (problem) return problem;
+  }
+  return null;
+}

@@ -1,3 +1,4 @@
+import { assignmentProblem, SENDER_PROVIDER_FIELDS } from "@/lib/send/provider-policy";
 import { CAMPAIGN_SEND_REVIEW_DELAY_MS, UNKNOWN_CAMPAIGN_SEND } from "@/lib/send/recovery";
 import { ApiError } from "./errors";
 import { parseStepFields } from "@/lib/campaign-step-fields";
@@ -212,6 +213,8 @@ export async function enrollCampaignDraft(db: ScopedDb, id: string, contactIds: 
 }
 
 export async function replaceCampaignSenders(db: ScopedDb, id: string, mailboxIds: string[]) {
+  const problem = await assignmentProblem(mailboxIds, (batch) => db.select("mailboxes", SENDER_PROVIDER_FIELDS).in("id", batch));
+  if (problem) throw new ApiError(409, "conflict", problem);
   const { data, error } = await db.replaceCampaignSenders(id, mailboxIds);
   if (error?.code === "PT404") throw new ApiError(404, "not_found", "Campaign or mailbox not found.");
   if (error?.code === "PT409") throw new ApiError(409, "conflict", "Only draft or paused campaigns can change senders through MCP.");

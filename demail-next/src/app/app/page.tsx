@@ -1,3 +1,4 @@
+import { supportsCampaigns } from "@/lib/send/provider-policy";
 import { canOrder } from "@/lib/sales";
 import { billingPath } from "@/lib/outreach-plan";
 import Link from "next/link";
@@ -133,7 +134,7 @@ async function HomeChecklist() {
       text: t(canManage ? "home.mailbox.text" : "home.mailbox.memberText"),
       href: "/app/mailboxes",
       cta: t(canManage ? "home.mailbox.cta" : "nav.mailboxes"),
-      done: (mailboxes.data ?? []).length > 0,
+      done: (mailboxes.data ?? []).some((m) => supportsCampaigns({ ...m, mailbox_servers: serverOf.get(m.id) ?? null })),
     },
     ...(canManage && unread
       ? [{ key: "inbox", title: t("home.inbox.title"), text: t(serverOf.get(unread.id)?.smtp_host === "smtp.resend.com" ? "home.inbox.textResend" : "home.inbox.text", { email: unread.email }), href: `/app/mailboxes/inbox/${unread.id}`, cta: t("home.inbox.cta"), done: false } satisfies Step]

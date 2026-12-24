@@ -1,3 +1,4 @@
+import { supportsCampaigns } from "@/lib/send/provider-policy";
 import Link from "next/link";
 import { placeholders } from "@/lib/copy-check";
 import { notFound } from "next/navigation";
@@ -251,7 +252,7 @@ export default async function CampaignPage({
   if (!campaign) notFound();
   const [{ data: steps }, { data: mailboxes }, { data: selected }, { data: labels }, enrollments, { data: sample }, { data: engagement, error: engagementError }, { data: messageStats, error: statsError }, { data: aiSettings }, { data: aiDrafts }, { data: trackerRows }, { data: branchRows }, { data: templateRows }, { data: zoneRows }] = await Promise.all([
     supabase.from("campaign_steps").select("*").eq("campaign_id", id).eq("organization_id", org.id).order("position"),
-    supabase.from("mailboxes").select("id, email, from_name, status").eq("organization_id", org.id).order("email"),
+    supabase.from("mailboxes").select("id, email, from_name, status, provider, mailbox_servers(smtp_host)").eq("organization_id", org.id).order("email"),
     supabase.from("campaign_mailboxes").select("mailbox_id").eq("campaign_id", id).eq("organization_id", org.id),
     supabase.from("labels").select("id, name").eq("organization_id", org.id).order("name"),
     Promise.all((["active", "completed", "stopped", "failed"] as const).map(async (status) => {
@@ -369,7 +370,8 @@ export default async function CampaignPage({
   const nothingLeft = campaign.status === "active" && enrollments.some((e) => e.status === "active" && e.n === 0);
   const sampleData = sample ? contactData(sample) : SAMPLE_CONTACT;
   const locked = campaign.status === "active" || !canWrite;
-  const testMailboxes = (mailboxes ?? []).filter((m) => m.status === "active").sort((a, b) => Number(chosen.has(b.id)) - Number(chosen.has(a.id)));
+  const candidates = (mailboxes ?? []).filter(supportsCampaigns);
+  const testMailboxes = candidates.filter((m) => m.status === "active").sort((a, b) => Number(chosen.has(b.id)) - Number(chosen.has(a.id)));
   const SECTION = "scroll-mt-24 border-b border-slate-200 px-4 py-6 sm:px-6 lg:px-8";
   const statusTone: Record<string, string> = { active: "text-emerald-700 bg-emerald-50 border-emerald-200", paused: "text-amber-700 bg-amber-50 border-amber-200", draft: "text-slate-600 bg-slate-50 border-slate-200", completed: "text-sky-700 bg-sky-50 border-sky-200" };
   const metrics = [
@@ -737,8 +739,11 @@ export default async function CampaignPage({
       <section className={SECTION}>
         <SectionLabel className="mb-4"><span id="campaign-senders" tabIndex={-1}>{t("cm.senders")}</span></SectionLabel>
         <form action={saveSenders.bind(null, id)} className="flex max-w-2xl flex-col gap-2 text-[13px]">
-          {chosen.size === 0 && (mailboxes ?? []).length > 0 && <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">{t("cm.pickSender")}</p>}
-          {(mailboxes ?? []).map((m) => (
+          {(mailboxes ?? []).some((m) => chosen.has(m.id) && !supportsCampaigns(m)) && (
+            <p className="text-amber-800">{t("cm.removeUnsupported")}</p>
+          )}
+          {chosen.size === 0 && candidates.length > 0 && <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">{t("cm.pickSender")}</p>}
+          {candidates.map((m) => (
             <label key={m.id} className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 hover:bg-slate-50 has-checked:border-sky-200 has-checked:bg-sky-50/60">
               <input type="checkbox" name="mailbox" value={m.id} defaultChecked={chosen.has(m.id)} className="wb-check" />
               {m.from_name ? `${m.from_name} ` : ""}
@@ -746,7 +751,7 @@ export default async function CampaignPage({
               {m.status !== "active" && <span className="text-xs text-amber-700">({tLabel(t, "st", m.status)})</span>}
             </label>
           ))}
-          {(mailboxes ?? []).length === 0 && (
+          {candidates.length === 0 && (
             <p className="text-slate-500">
               {t("cm.noSenders")} <Link href="/app/mailboxes" className="text-sky-700">{t("cm.addOne")}</Link>.
             </p>

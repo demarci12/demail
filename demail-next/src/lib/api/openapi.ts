@@ -84,7 +84,7 @@ export function openApiDocument(serverUrl: string) {
         get: list("List suppressed addresses", "suppression:read"),
         post: { summary: "Suppress an address", "x-scope": "suppression:write", parameters: [idem], requestBody: body(suppressionCreate), responses: { "201": { description: "Created" }, ...errors("400", "401", "403", "409", "422", "429") } },
       },
-      "/api/v1/mailboxes": { get: list("List mailboxes (read only)", "mailboxes:read") },
+      "/api/v1/mailboxes": { get: list("List mailboxes with stored campaign_sender_available flags", "mailboxes:read") },
       "/api/v1/leads/readiness": {
         get: {
           summary: "Check lead provider configuration and search limits",
@@ -96,7 +96,7 @@ export function openApiDocument(serverUrl: string) {
         },
       },
       "/api/v1/mailboxes/plan": { post: { summary: "Preview mailbox addresses and check domain ownership and DNS without creating accounts", "x-scope": "mailboxes:read", requestBody: body(planInput), responses: { "200": { description: "Addresses, TXT proof instructions, DNS signals and next action. Recheck without an idempotency key to get fresh DNS results." }, ...errors("400", "401", "403", "429", "500") } } },
-      "/api/v1/mailboxes/readiness": { get: { summary: "Check mailbox configuration readiness", "x-scope": "mailboxes:read", responses: { "200": { description: "Stored mailbox state, configured connection methods and the workspace-specific setup handoff." }, ...errors("401", "403", "429", "500") } } },
+      "/api/v1/mailboxes/readiness": { get: { summary: "Check mailbox configuration readiness", "x-scope": "mailboxes:read", responses: { "200": { description: "Stored mailbox state, campaign_sender_available and setup handoff. Provider configuration alone does not establish permission to send." }, ...errors("401", "403", "429", "500") } } },
     },
     components: {
       securitySchemes: { bearer: { type: "http", scheme: "bearer", description: `Scopes: ${SCOPES.join(", ")}. A write scope includes the read of the same resource.` } },

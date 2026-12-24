@@ -84,7 +84,7 @@ REST clients can use `GET /api/v1/campaigns/{id}/reply-threads` with `campaigns:
 1. Production was verified at `d470708dc` on December 4, 2026. Supabase had 78 migrations through `20260101007400`, fresh successful send and reply-sync heartbeats, and campaign dispatch enabled.
 2. The production SMTP test accepted three sends and an inbox owner confirmed receipt. The production MCP run covered 29 tools, including workspace isolation, import and export, sender assignment, enrollment, and operator-confirmed recovery with disposable records.
 3. Review the Warmbly-inspired design build and new preview tool in a signed-in workspace. Exercise owner and read-only views. The Vercel Preview build is ready, and the production tool verification applies to its earlier production revision.
-4. Configure the Resend inbound API key and signing secret before the controlled live reply test. Verify one-click unsubscribe from a delivered message, provider bounce handling and a provider-side interruption. The database and synthetic HTTP recovery checks are recorded in the [release checklist](RELEASE_QUALITY.md).
+4. Use an active campaign-compatible mailbox with a working reply path for the controlled reply test. Check Resend inbound separately for transactional mail. Verify one-click unsubscribe from a delivered message, provider bounce handling and a provider-side interruption. The database and synthetic HTTP recovery checks are recorded in the [release checklist](RELEASE_QUALITY.md).
 5. Agree the price, sending limits and support with the first buyer. Verify workspace access and provisioning, then record the invoice and customer outcome.
 
 Use the [first-sale release run](FIRST_SALE_RELEASE_RUN.md) to collect the deployed workflow evidence and carry out the pilot.

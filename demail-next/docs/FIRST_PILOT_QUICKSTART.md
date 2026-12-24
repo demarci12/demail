@@ -18,7 +18,7 @@ Use the workspace invitation, supported mailbox provider, sending limit, and sup
 
 Use a Streamable HTTP MCP client with custom authorization headers. An owner or administrator can create a scoped key under **Settings → API**. Configure the client URL as `https://<your-pilot-host>/api/mcp` and store the key in the client's credential settings as the bearer token. Typical setup uses `mailboxes:read`, `campaigns:write`, and `contacts:read`. Add contact or suppression write access only if the workflow needs those mutations.
 
-Start with `mailbox_readiness` and confirm the workspace matches. If it returns a connection handoff, complete that step in Demail or at the provider, then run readiness again. The agent can help prepare the draft, assign senders, enroll contacts, and run `inspect_campaign_launch`. Use the same idempotency key and arguments when retrying the same write.
+Start with `mailbox_readiness` and confirm the workspace matches. Look for `campaign_sender_available` on readiness and on the selected mailbox in `list_mailboxes`. Resend cannot send campaigns, including through SMTP. If readiness returns a connection handoff, complete that step in Demail or at the provider, then run readiness again. The agent can help prepare the draft, assign senders, enroll contacts, and run `inspect_campaign_launch`. Use the same idempotency key and arguments when retrying the same write.
 
 ## Verify the run
 

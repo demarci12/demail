@@ -11,7 +11,7 @@ import { submitSmtp, type SmtpFormState } from "./actions";
 export function SmtpForm() {
   const t = useT();
   const [state, action, pending] = useActionState<SmtpFormState, FormData>(submitSmtp, {});
-  const [preset, setPreset] = useState(PRESETS[0].id);
+  const [preset, setPreset] = useState("generic");
   const p = presetById(preset) ?? PRESETS[0];
   // Keyed on the preset so choosing one refills the server fields.
   return (
@@ -33,6 +33,7 @@ export function SmtpForm() {
           </Select>
         </Field>
       </div>
+      {p.id === "resend" && <p className="text-sm text-amber-800">{t("mb.transactionalOnly")}</p>}
       {APP_PASSWORDS.has(p.id) && (
         <p className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[12.5px] text-slate-700">
           <AppPasswordNote provider={p.id} />

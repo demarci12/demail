@@ -108,3 +108,9 @@ Local production build, TypeScript and 1,088 existing tests passed. Source lint 
 The expanded production read-only check found two active campaigns with incompatible assignments and one with no active sender. None of the three had an active, compatible, unpaused replacement in its workspace. There were zero active enrollments and no queued or uncertain attempts. No production settings changed. Resolve assignments, verify hosted recovery and run the [controlled delivery checks](FIRST_SALE_RELEASE_RUN.md#reconcile-a-dedicated-delivery-run) before approving release.
 
 The dashboard, REST and MCP now identify sender issues and unfinished copy. The owner pause is separate from other settings. Local checks covered the three-migration restore, stale hold release, simulated delivery stops, duplicate detection and campaign inspection with mocked workspace reads. These changes use the existing campaign, mailbox, delivery and workspace tables. No fourth migration is required.
+
+### Dec 24 · Scheduler observation
+
+From 11:24:06 to 11:26:17 UTC the production send counter advanced from 37,205 to 37,207, sync from 37,194 to 37,196 and warmup from 37,177 to 37,179. The last run of each worker succeeded at both observations. The active Demail job names and schedules matched the 11 entries in supabase/setup/schedule.sql. Dispatch was open at both samples. Repeat [the scheduler check](FIRST_SALE_RELEASE_RUN.md#verify-the-scheduler-while-dispatch-is-held) under the release hold. No jobs were triggered manually.
+
+The [Hungarian pilot guide](../FIRST_PILOT_QUICKSTART.hu.md) and [English guide](../FIRST_PILOT_QUICKSTART.md) cover mailbox setup, draft inspection, recipient permissions and pausing. The inspection CLI rejected a different workspace and distinguished an actionable handoff from an already active campaign in simulated responses.

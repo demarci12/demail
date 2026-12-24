@@ -48,7 +48,16 @@ Wait for prior send calls to finish, including requests that started before the 
 
 ### Verify the scheduler while dispatch is held
 
-Record a baseline from the linked database, then repeat this query after two scheduled minutes without triggering either route manually:
+Use the same project and candidate for both samples. With the dispatch hold in place, run the first command and save its JSON output privately. The readiness check can exit 2 while issues remain. Run the second command between two and ten minutes later. Keep the two outputs separate.
+
+```sh
+node scripts/pilot-readiness.mjs PROJECT_REF > /private/path/baseline.json
+node scripts/pilot-readiness.mjs PROJECT_REF /private/path/baseline.json
+```
+
+Check that all three counters advanced, the latest successful runs occurred after the baseline and both samples show the hold. Confirm the hold stayed in place between observations using the operator change record. The comparison checks the scheduled expressions in supabase/setup/schedule.sql against active jobs. It does not expose job commands, secrets or callback URLs. Investigate extra jobs, timing differences or stale workers before releasing the hold.
+
+To inspect the counters directly, record a baseline from the linked database and repeat this query after two scheduled minutes without triggering either route manually.
 
 ```sql
 select job, runs, last_run_at, last_ok_at, last_ok
@@ -73,7 +82,7 @@ Both job counters should advance and both latest runs should report success. The
 3. With a controlled test campaign and sender, interrupt only that send between provider submission and result persistence. Confirm there is one reservation, a retry cannot dispatch the same step again, and the enrollment appears in `list_campaign_sends_needing_review`. Pause the campaign. Obtain provider confirmation before recording a resolution with the documented send-review endpoint. Confirm the audit entry and verify that already-stopped enrollments stay stopped.
 4. Run `get_campaign_outcomes` for the same UTC window and reconcile recorded sends, unique human replies, and bounce events against observed provider and inbox events. Open Campaign replies from the results page and compare thread IDs and status with `list_campaign_reply_threads`. Open a thread, return through its Campaign replies link, and confirm the same campaign is selected. Verify that a key from the independent workspace receives a not-found response for the campaign. Compare the current unsubscribed-audience snapshot separately. Export the controlled contacts and verify their workspace and expected fields.
 
-Give the pilot operator the [customer quickstart](../FIRST_PILOT_QUICKSTART.md) with the signed scope, workspace invitation, and support contact after the controlled run passes.
+Give the pilot operator the customer quickstart in [English](../FIRST_PILOT_QUICKSTART.md) or [Hungarian](../FIRST_PILOT_QUICKSTART.hu.md) with the signed scope, workspace invitation, and support contact after the controlled run passes.
 
 The local MCP route probe for Preview commit `9beeab7bb` observed tool discovery with `campaigns:read`, two pages of equal-timestamp thread metadata, a tool-level error for a foreign campaign, and a JSON-RPC permission error for a key without the required scope. The probe used a mock database response. Record signed-in and provider-backed results separately during the controlled run.
 

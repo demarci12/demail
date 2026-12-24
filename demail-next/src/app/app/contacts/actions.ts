@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { contactOrigin, type ContactOrigin } from "@/lib/contact-origin";
 import { z } from "zod";
 import { getT } from "@/lib/i18n/server";
 import { getOrgContext } from "@/lib/org";
@@ -167,10 +168,12 @@ export async function blockUnsubscribed(emails: unknown): Promise<{ blocked: num
   return failed ? { blocked, error: "Could not block the unsubscribed people. Nobody was imported." } : { blocked };
 }
 
-export async function importContacts(rows: unknown, labelId?: string): Promise<ImportResult> {
+export async function importContacts(rows: unknown, labelId?: string, origin?: ContactOrigin): Promise<ImportResult> {
   const result: ImportResult = { created: 0, updated: 0, skipped: 0, invalid: 0 };
   const { supabase, org, canWrite } = await getOrgContext();
   if (!canWrite) return { ...result, error: VIEW_ONLY };
+  const record = contactOrigin.optional().safeParse(origin);
+  if (!record.success) return { ...result, error: "Check the source and permission details." };
   const parsed = importSchema.safeParse(rows);
   if (!parsed.success) return { ...result, error: "The file could not be read. Check the column mapping." };
   if (labelId !== undefined && !z.string().uuid().safeParse(labelId).success) return { ...result, error: "Could not create the label." };
@@ -191,7 +194,9 @@ export async function importContacts(rows: unknown, labelId?: string): Promise<I
   });
 
   for (const part of chunks(audience, BATCH)) {
-    const { data, error } = await supabase.rpc("import_contact_batch", { p_org: org.id, p_rows: part });
+    const { data, error } = record.data
+      ? await supabase.rpc("import_contact_batch_with_origin", { p_org: org.id, p_rows: part, p_origin: record.data })
+      : await supabase.rpc("import_contact_batch", { p_org: org.id, p_rows: part });
     const batch = data?.[0];
     if (error || !batch) return { ...result, error: "Import stopped after a database error. Counts so far are shown." };
     result.created += batch.created;

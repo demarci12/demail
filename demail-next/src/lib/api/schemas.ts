@@ -37,7 +37,7 @@ export const campaignUpdate = mutableCampaignSettings
 export const listQuery = z.object({ limit: z.string().optional(), cursor: z.string().optional() });
 export const contactListQuery = listQuery.extend({ email: z.string().max(320).optional() });
 
-export const CONTACT_COLUMNS = "id, email, first_name, last_name, company, phone, timezone, timezone_guess, custom_fields, subscribed, created_at, updated_at";
+export const CONTACT_COLUMNS = "id, email, first_name, last_name, company, phone, timezone, timezone_guess, custom_fields, subscribed, import_origin, created_at, updated_at";
 export const LABEL_COLUMNS = "id, name, color, created_at";
 export const CAMPAIGN_COLUMNS = "id, name, status, stop_on_reply, daily_limit, timezone, send_days, send_start, send_end, created_at, updated_at";
 export const CAMPAIGN_METADATA_COLUMNS = `${CAMPAIGN_COLUMNS}, track_opens, track_clicks, skip_holidays, esp_matching, lead_local_time`;

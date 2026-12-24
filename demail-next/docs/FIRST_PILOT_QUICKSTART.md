@@ -27,3 +27,22 @@ Start with `mailbox_readiness` and confirm the workspace matches. Look for `camp
 - Compare the campaign's sent, reply, and bounce results with the events you observed. The MCP `get_campaign_outcomes` tool uses an explicit UTC date window. Currently unsubscribed contacts are shown separately as a snapshot of the audience.
 - Pause the campaign if delivery, personalization, or stop behavior differs from what you expected. If a send needs review, keep the campaign paused and contact your pilot support lead with the campaign ID and approximate time. Keep credentials, bearer tokens, and message bodies out of the report.
 - Use the contacts export when you need a copy of the workspace's contact list.
+
+## Keep a list out of campaigns while reviewing its source
+
+In the CSV or Excel review step, enable **Record the source and email permission for new contacts**. Enter the source and select **Keep unsubscribed pending review**. Existing contacts retain their current subscription. To stop sending to an existing address, use Suppression.
+
+For MCP, provide the following optional argument alongside the CSV and idempotency key in `import_contacts_csv`.
+
+```json
+{
+  "origin": {
+    "source": "Budapest event registration",
+    "collected_on": "2026-12-01",
+    "country": "HU",
+    "permission": "review"
+  }
+}
+```
+
+Retry with identical arguments. For a different batch use a fresh key. Check `import_origin` and `subscribed` with `get_contact` or the contact page. Only use `consent` or `other` when you have documented permission for the entire batch. Include a short `reference` pointing to evidence held separately. Keep personal notes and credentials out of these fields.

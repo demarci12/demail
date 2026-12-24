@@ -1,3 +1,4 @@
+import { contactOrigin } from "@/lib/contact-origin";
 import { loadCustomFields } from "../../campaigns/email-fields";
 import { Field, Input } from "@/components/ui/input";
 import { CUSTOM_PREFIX, editableCustomFields } from "@/lib/custom-fields";
@@ -37,6 +38,7 @@ export default async function ContactPage({
   const locale = await getLocale();
   const { data: contact } = await supabase.from("contacts").select("*").eq("id", id).eq("organization_id", org.id).maybeSingle();
   if (!contact) notFound();
+  const origin = contactOrigin.safeParse(contact.import_origin).data;
   const blockQuery = findBlock(supabase, org.id, contact.email);
   const [{ data: labels }, { data: links }, { data: sentMessages }, { data: events }, { data: threadRows }, { data: crmLink }, { data: crmConn }, { data: visitorRows }, { data: deals }, { data: openCampaigns }, { data: enrolled }] = await Promise.all([
     supabase.from("labels").select("id, name").eq("organization_id", org.id).order("name"),
@@ -144,6 +146,19 @@ export default async function ContactPage({
             <ConfirmRemove action={allowEmails.bind(null, id)} variant="secondary" className="flex flex-col items-start" label={t("cd.allow")}
               warning={t(block?.source === "bounce" ? "cd.allowBounce" : "cd.allowSure")} confirm={t("sp.sureYes")} />
           ))}
+        </Card>
+      )}
+      {origin && (
+        <Card className="space-y-2 text-sm">
+          <h2 className="font-semibold">{t("origin.title")}</h2>
+          <dl className="grid gap-x-4 gap-y-1 break-words sm:grid-cols-[auto_1fr]">
+            <dt>{t("origin.source")}</dt><dd>{origin.source}</dd>
+            {origin.collected_on && <><dt>{t("origin.day")}</dt><dd>{origin.collected_on}</dd></>}
+            {origin.country && <><dt>{t("origin.country")}</dt><dd>{origin.country}</dd></>}
+            <dt>{t("origin.permission")}</dt><dd>{t(`origin.${origin.permission}`)}</dd>
+            {origin.reference && <><dt>{t("origin.reference")}</dt><dd>{origin.reference}</dd></>}
+          </dl>
+          <p className="text-xs text-slate-600">{t("origin.history")}</p>
         </Card>
       )}
       <ResearchCard id={id} custom={contact.custom_fields} error={sp.rs_error} message={sp.rs_msg} />

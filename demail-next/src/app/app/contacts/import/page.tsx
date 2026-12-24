@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Card, PageFrame } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
-import { Field, Select } from "@/components/ui/input";
+import { contactOrigin, type ContactOrigin } from "@/lib/contact-origin";
+import { Field, Input, Select } from "@/components/ui/input";
 import { applyMapping, decodeCsvBytes, guessMapping, importEmail, leaveOutUnsubscribed, mergeDuplicateContacts, parseCsvText, readTimezones, type ColumnTarget } from "@/lib/csv";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n";
@@ -45,6 +46,7 @@ export default function ImportPage() {
   const [left, setLeft] = useState<string[]>([]);
   const [block, setBlock] = useState(true);
   const [blocked, setBlocked] = useState(0);
+  const [origin, setOrigin] = useState<ContactOrigin | null>(null);
   const [labelName, setLabelName] = useState("");
   const [labelId, setLabelId] = useState<string | null>(null);
   const [verify, setVerify] = useState<{ checked: number; invalid: number; remaining: number } | null>(null);
@@ -57,6 +59,7 @@ export default function ImportPage() {
     setPreview(null);
     setVerify(null);
     setLabelId(null);
+    setOrigin(null);
     setLabelName(file ? file.name.replace(/\.[^.]+$/, "").slice(0, 60) : "");
     setHeaders([]);
     setRows([]);
@@ -86,6 +89,11 @@ export default function ImportPage() {
 
   async function run() {
     if (!preview) return;
+    const record = contactOrigin.optional().safeParse(valid.length ? origin ?? undefined : undefined);
+    if (!record.success) {
+      setError(t("origin.invalid"));
+      return;
+    }
     setBusy(true);
     setError("");
     const { rows: mapped, skipped } = preview;
@@ -109,7 +117,7 @@ export default function ImportPage() {
       setLabelId(label.id ?? null);
       // Send in slices so each request stays well under the body size limit.
       for (let i = 0; i < mapped.length; i += 2000) {
-        const part = await importContacts(mapped.slice(i, i + 2000), label.id);
+        const part = await importContacts(mapped.slice(i, i + 2000), label.id, record.data);
         total.created += part.created;
         total.updated += part.updated;
         total.skipped += part.skipped;
@@ -223,6 +231,39 @@ export default function ImportPage() {
               ))}
             </ul>
           )}
+          {valid.length > 0 && (
+            <fieldset disabled={busy} className="space-y-3 rounded-lg border border-slate-200 p-4">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input type="checkbox" className="wb-check" checked={!!origin}
+                  onChange={(e) => setOrigin(e.target.checked ? { source: "", permission: "review" } : null)} />
+                {t("origin.record")}
+              </label>
+              <p className="text-xs text-slate-600">{t("origin.scope")}</p>
+              {origin && <>
+                <Field label={t("origin.source")}>
+                  <Input maxLength={160} value={origin.source} onChange={(e) => setOrigin({ ...origin, source: e.target.value })} />
+                </Field>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label={t("origin.day")}>
+                    <Input type="date" value={origin.collected_on ?? ""} onChange={(e) => setOrigin({ ...origin, collected_on: e.target.value || undefined })} />
+                  </Field>
+                  <Field label={t("origin.country")}>
+                    <Input maxLength={2} placeholder="HU" value={origin.country ?? ""} onChange={(e) => setOrigin({ ...origin, country: e.target.value || undefined })} />
+                  </Field>
+                </div>
+                <Field label={t("origin.permission")}>
+                  <Select value={origin.permission} onChange={(e) => setOrigin({ ...origin, permission: e.target.value as ContactOrigin["permission"], reference: undefined })}>
+                    <option value="review">{t("origin.review")}</option>
+                    <option value="consent">{t("origin.consent")}</option>
+                    <option value="other">{t("origin.other")}</option>
+                  </Select>
+                </Field>
+                {origin.permission !== "review" && <Field label={t("origin.reference")}>
+                  <Input value={origin.reference ?? ""} maxLength={160} onChange={(e) => setOrigin({ ...origin, reference: e.target.value })} />
+                </Field>}
+              </>}
+            </fieldset>
+          )}
           <Field label={t("ci.label")}>
             <input value={labelName} maxLength={60} disabled={busy} onChange={(e) => setLabelName(e.target.value)}
               className="h-9 w-full rounded-md border border-slate-300 px-3 text-sm" />
@@ -239,9 +280,10 @@ export default function ImportPage() {
         <Card className="flex flex-col gap-3">
           <h2 ref={stageHeading} tabIndex={-1} className="font-semibold outline-none">{t("ci.summary")}</h2>
           <p className="text-sm text-slate-700">{t("ci.result", { created: result.created, updated: result.updated, skipped: result.skipped, invalid: result.invalid })}</p>
+          {origin?.permission === "review" && result.created > 0 && <Alert tone="info">{t("origin.held")}</Alert>}
           {blocked > 0 && <p className="text-sm text-slate-700">{t("ci.blocked", { n: blocked })}</p>}
           <div className="flex flex-wrap items-center gap-3">
-            {result.created + result.updated > 0 && <Link href={labelId ? `/app/campaigns/guided?audience=label:${labelId}` : "/app/campaigns/guided"} className={buttonClass()}>{t("ci.next")}</Link>}
+            {origin?.permission !== "review" && result.created + result.updated > 0 && <Link href={labelId ? `/app/campaigns/guided?audience=label:${labelId}` : "/app/campaigns/guided"} className={buttonClass()}>{t("ci.next")}</Link>}
             <Link href={labelId ? `/app/contacts?label=${labelId}` : "/app/contacts"} className="text-sm font-medium text-sky-700 underline">{t("nav.contacts")}</Link>
           </div>
         </Card>

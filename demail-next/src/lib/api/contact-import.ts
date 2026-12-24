@@ -1,3 +1,4 @@
+import type { ContactOrigin } from "@/lib/contact-origin";
 import { applyMapping, guessMapping, guessTarget, importEmail, leaveOutUnsubscribed, mergeDuplicateContacts, parseCsvText, readTimezones, type ImportRow } from "@/lib/csv";
 import { validateDisplayName } from "@/lib/input";
 import { ApiError } from "./errors";
@@ -41,10 +42,10 @@ export function prepareContactCsv(csv: string) {
   return { rows: accepted, unsubscribed: mailable.left.length, invalid, duplicates: merged.skipped, unreadable_timezones: zones.unreadable };
 }
 
-export async function importContactCsv(db: ScopedDb, prepared: ReturnType<typeof prepareContactCsv>) {
+export async function importContactCsv(db: ScopedDb, prepared: ReturnType<typeof prepareContactCsv>, origin?: ContactOrigin) {
   const { rows, unsubscribed, invalid, duplicates, unreadable_timezones } = prepared;
   if (!rows.length) return { created: 0, updated: 0, suppressed: unsubscribed, invalid, duplicates, unreadable_timezones };
-  const { data, error } = await db.importContactBatch(rows);
+  const { data, error } = await db.importContactBatch(rows, origin);
   if (error || !data?.[0]) dbFail(error ?? {});
   const { created, updated, skipped } = data[0];
   return { created, updated, suppressed: skipped + unsubscribed, invalid, duplicates, unreadable_timezones };

@@ -121,6 +121,7 @@ export type Database = {
           timezone: string | null;
           timezone_guess: string | null;
           custom_fields: Json;
+          import_origin: Json | null;
           subscribed: boolean;
           created_by: string | null;
           created_at: string;
@@ -145,6 +146,7 @@ export type Database = {
           phone?: string | null;
           timezone?: string | null;
           custom_fields?: Json;
+          import_origin?: Json | null;
           subscribed?: boolean;
           created_by?: string | null;
           created_at?: string;
@@ -169,6 +171,7 @@ export type Database = {
           phone?: string | null;
           timezone?: string | null;
           custom_fields?: Json;
+          import_origin?: Json | null;
           subscribed?: boolean;
           created_by?: string | null;
           created_at?: string;
@@ -2834,6 +2837,10 @@ export type Database = {
         Returns: boolean;
       };
       apply_contact_unsubscribe: { Args: { p_org: string; p_contact: string }; Returns: boolean };
+      import_contact_batch_with_origin: {
+        Args: { p_org: string; p_rows: Json; p_origin: Json };
+        Returns: { created: number; updated: number; skipped: number }[];
+      };
       import_contact_batch: {
         Args: { p_org: string; p_rows: Json };
         Returns: { created: number; updated: number; skipped: number }[];

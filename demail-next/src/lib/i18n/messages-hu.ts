@@ -47,6 +47,7 @@ export const messagesHu: Record<string, string> = {
   "Not allowed": "Ez a művelet nem engedélyezett.",
   "This automation does not use an inbound webhook": "Ez az automatizálás nem használ bejövő webhookot.",
   "Could not create the URL": "Az URL-t nem sikerült létrehozni.",
+  "Check the source and permission details": "Ellenőrizze a forrás és az engedély adatait.",
   "Check the name, timezone and send window": "Ellenőrizze a nevet, az időzónát és a küldési időszakot.",
   "Could not create the campaign": "A kampányt nem sikerült létrehozni.",
   "Check the emails": "Ellenőrizze az e-maileket.",

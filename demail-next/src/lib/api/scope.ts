@@ -2,6 +2,7 @@ import type { z } from "zod";
 import type { campaignSendResolution } from "./schemas";
 import type { Database } from "@/lib/database.types";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ContactOrigin } from "@/lib/contact-origin";
 import type { ImportRow } from "@/lib/csv";
 import { readGooglePlacesKey } from "@/lib/leads/providers";
 
@@ -20,8 +21,9 @@ export function scopedDb(client: SupabaseClient, orgId: string) {
     hasUsableGooglePlacesKey: async () => Boolean(await readGooglePlacesKey(client, orgId)),
     leadSettings: () => client.from("lead_settings")
       .select("google_enabled, daily_search_limit, google_daily_limit").eq("organization_id", orgId).maybeSingle(),
-    importContactBatch: (rows: ImportRow[]) =>
-      client.rpc("import_contact_batch", { p_org: orgId, p_rows: rows }),
+    importContactBatch: (rows: ImportRow[], origin?: ContactOrigin) => origin
+      ? client.rpc("import_contact_batch_with_origin", { p_org: orgId, p_rows: rows, p_origin: origin })
+      : client.rpc("import_contact_batch", { p_org: orgId, p_rows: rows }),
     campaignAudienceReadiness: (campaignId: string) =>
       client.rpc("campaign_audience_readiness", { p_org: orgId, p_campaign: campaignId }),
     campaignMissingMergeFields: (campaignId: string, fields: string[]) =>

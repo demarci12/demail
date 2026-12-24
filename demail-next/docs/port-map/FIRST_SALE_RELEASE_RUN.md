@@ -5,9 +5,15 @@ Use the existing Demail Supabase project, a disposable workspace and inboxes tha
 ## Prepare and deploy
 
 1. Confirm the Vercel project uses `demail-next` as its root. Verify that the deployment and Supabase project are the intended environment. Compare the entire migration ledger to the candidate tree, including 005600 through 007400 for MCP, onboarding, recovery, reporting, send admission and CSV import.
-2. Apply pending migrations in order. Keep the candidate app deployment pending until the schema is ready. Set the database dispatch hold and drain existing sends using the procedure below. Leave compatible migrations installed on rollback.
+2. Verify a restorable backup and rehearse recovery in isolation. Review affected sender assignments. On the existing project with migration 006900 installed, set the database dispatch hold and drain sends **before applying migrations**. Run the [pilot readiness check](PILOT_OPERATIONS.md#release-and-reporting). Confirm the hold, zero queued or uncertain attempts and the expected migration difference. Resolve unexpected differences and unhealthy jobs first. Apply the reviewed migrations in order. Repeat readiness checks before deploying the candidate. Keep the hold through signed-in review and sender reconciliation. Leave compatible migrations installed on rollback.
 3. Use a protected Vercel Preview for signed-in checks once its Supabase connection is available. Verify the served SHA and sign-in redirect. Keep scheduled traffic pointed at the existing production URL when Preview shares the Supabase project. Use [Setup and upgrade](../../README.md#setup) for the production promotion, then verify the scheduler while dispatch is held.
 4. Sign in as the pilot workspace owner or administrator and connect one Google, Microsoft, or SMTP mailbox. Save the verified connection method and test delivery outcome. Add an independent workspace and read-only key for isolation checks.
+
+## Local upgrade rehearsal · 24 December 2026
+
+At candidate 644695ce6, a disposable PGlite database built through 009500 contained an active campaign, mailbox, step and enrolled contact. Using the fixtures from tests/db/lead-timezone.test.ts, dispatch claimed nothing while held before and after applying 009600, 009700 and 009800 in sequence. The existing subscription remained enabled with no invented import origin. After lifting the local dispatch hold, the original enrollment was claimed. Workspace pause and then missing country approval each rejected reservation. A manager decision for HU permitted one reservation. Retrying the same lease failed and exactly one queued row existed. No provider was called.
+
+This covers a synthetic upgrade only. Hosted lock timing, restore, delivery and provider retry remain open. After replacing incompatible senders in the dashboard or through replace_campaign_senders, repeat mailbox_readiness and inspect_campaign_launch before human review. Keep unresolved campaigns paused.
 
 ## Verify the signed-in design
 

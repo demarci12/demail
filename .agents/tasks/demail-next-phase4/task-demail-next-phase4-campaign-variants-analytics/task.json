@@ -1,0 +1,7 @@
+{
+  "task_id": "task-demail-next-phase4-campaign-variants-analytics",
+  "task_description": "demail-next run 4: (Part 1) vary the warmup library openers with previousKeys aliases so in-flight threads continue; (Part 2) roadmap Phase 2 part 1, the next unfinished phase per docs/ROADMAP.md: A/B variants for email steps, analytics per step, variant and mailbox, a pre-launch review and test send of a saved step, README and ROADMAP. AI, CRM sync, forms and agencies are deferred to Phase 5 part 1 with decisions recorded. Plan: /Users/martondeak/Developer/demail/demail/.agents/tasks/demail-next-phase4/plan.md",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004"],
+  "blocked_reason": null
+}

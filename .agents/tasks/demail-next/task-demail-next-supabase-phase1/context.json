@@ -1,0 +1,21 @@
+{
+  "project_type": "New standalone Next.js (App Router) + Supabase project in /Users/martondeak/Developer/demail/demail/demail-next, next to the untouched Go monorepo. Full design, table list, RLS rules, sending flow, README outline in /Users/martondeak/Developer/demail/demail/.agents/tasks/demail-next/plan.md",
+  "language": "TypeScript (strict), SQL (Postgres 15, Supabase)",
+  "build_system": "pnpm (own lockfile, no root workspace), Next.js latest stable, Tailwind, ESLint flat config. Use `eslint .` for lint (next lint is removed in newer Next).",
+  "test_framework": "None. Tests are opt-in per AGENTS.md; do not add any.",
+  "build_command": "cd demail-next && pnpm install",
+  "test_command": "cd demail-next && pnpm typecheck && pnpm lint",
+  "verification_instructions": "1) pnpm install, pnpm typecheck, pnpm lint in demail-next. 2) docker and psql are NOT installed, so supabase start/db reset are unavailable: apply supabase/migrations/*.sql in order to an in-memory @electric-sql/pglite (via pnpm dlx / a throwaway script outside the repo) with a stub auth schema (auth.users, auth.uid(), auth.jwt(), roles anon/authenticated/service_role), then check every public table with an organization_id column has relrowsecurity=true. If pglite cannot run it, hand-review and note it in findings. 3) Do not run Go checks; Go is untouched.",
+  "snapshot_or_generated_files": "src/lib/database.types.ts is checked in (hand-written or from `supabase gen types typescript` if a DB is available). pnpm-lock.yaml checked in.",
+  "environment_constraints": "Work in main checkout /Users/martondeak/Developer/demail/demail, no worktree. Root git shows a pre-existing ' D LICENSE': never stage or restore it; `git add demail-next` only. Never push. node v24, pnpm 12.4.2, supabase CLI at ~/.local/bin/supabase, no docker, no psql. No secrets committed; only .env.example.",
+  "contribution_requirements": "Never write the prior product name (the Go fork origin) in new code, UI, docs or commits; product is Demail. No em dashes in prose/docs. Comments one line. Commit subject `feat: <long specific one line>`, no body, no Co-Authored-By or AI attribution. Document every env var in README and .env.example. Org-owned tables need RLS on organization_id. No tests unless trivially needed.",
+  "key_patterns": "Go reference schema: internal/infrastructure/db/migrations/000001_baseline.up.sql (campaigns l.567, contacts l.672, email_accounts l.942, sequences l.1615, suppressed_recipients l.1713); later migrations 000124 unsubscribe_opt_out, 000165 unsubscribe_link_tickets, 000044 member_multi_roles for reference. Ported tables: organization_id NOT NULL, user_id becomes created_by (attribution only), access via RLS helper fns is_org_member/has_org_role, composite FKs (id, organization_id) block cross-tenant refs. Server Actions never take organization_id from the client. Service role key only in src/lib/supabase/admin.ts with server-only. Scheduling: pg_cron every minute -> pg_net POST /api/cron/send with Bearer CRON_SECRET (set in supabase/setup/schedule.sql via Vault, not in migrations); vercel.json daily cron fallback; claim_due_enrollments with FOR UPDATE SKIP LOCKED. IMAP/long-lived connections: documented limitation only.",
+  "relevant_files": [
+    "/Users/martondeak/Developer/demail/demail/.agents/tasks/demail-next/plan.md",
+    "/Users/martondeak/Developer/demail/demail/.kiro/steering/features.md",
+    "internal/infrastructure/db/migrations/000001_baseline.up.sql",
+    "internal/infrastructure/db/migrations/000124_unsubscribe_opt_out.up.sql",
+    "internal/infrastructure/db/migrations/000044_member_multi_roles.up.sql"
+  ],
+  "directory_structure": "demail-next/{src/app,src/lib,src/components,supabase/{migrations,setup},docs}. Full layout in plan.md."
+}

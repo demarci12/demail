@@ -1,0 +1,11 @@
+{
+  "task_id": "task-demail-next-supabase-phase1",
+  "task_description": "Build demail-next: a Next.js + Supabase + Resend implementation of Demail (phase 1 and start of phase 2: scaffold, migrations with RLS, auth/orgs, contacts with CSV import, campaign and sequence builder, Resend sending via pg_cron to a Next route, unsubscribe and suppression, README and roadmap). Go code untouched.",
+  "status": "pending",
+  "feature_order": [
+    "FEAT-001",
+    "FEAT-002",
+    "FEAT-003"
+  ],
+  "blocked_reason": null
+}

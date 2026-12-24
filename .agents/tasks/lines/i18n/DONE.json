@@ -1,0 +1,1 @@
+{"line":"i18n","branch":"line/i18n","commit":"e8a7fb310","checks":"npx tsc --noEmit clean; npx eslint . clean; npm run i18n:check ok (129 keys en and hu, placeholders match, no dashes); no migration; not run in browser"}

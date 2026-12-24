@@ -1,0 +1,11 @@
+{
+  "verdict": "APPROVED",
+  "summary": "Second pass over Phase 5 part 1 (HEAD 1ee32dd51, base b10244424). The fix commit closes all five first-pass findings. HubSpot push relinks once by email and then skips a reply HubSpot refuses with 400, 404 or 422, while auth, scope, rate and network errors still fail the tick. pull_cursor is saved before push runs. Sync now is gated on the last attempt, including failed ones. isPrivateAddress maps IPv4-compatible, NAT64, local-use NAT64 and 6to4 addresses to their embedded IPv4, and the README documents the DNS rebinding limit. applyAiDraftAsStep claims the draft before inserting the step. The brief's checks still hold: RLS on all eight new org tables, service-only credential tables and functions, migrations 001800 to 002100 added with no applied migration edited, additive schema, no AI send without a member's click, AI and classification off by default and bounded by daily limits, fixed-message errors with no secret leaks, org-scoped Server Actions, env vars in README and .env.example, README and ROADMAP updated, no em dash or fork-origin name, only demail-next changed, and one-line feat: subjects with no body. pnpm typecheck, pnpm lint and node phase5.mjs (92 ok, OK) pass. One minor, non-blocking item remains: the skipped-reply notice is cleared by the next clean sync.",
+  "findings": [
+    {
+      "severity": "minor",
+      "file": "demail-next/src/lib/crm/run.ts",
+      "detail": "The success update sets last_error to SKIPPED_REPLIES_ERROR only for the tick that skipped and back to null on the next clean tick, so the settings page shows the notice for at most about 15 minutes, and the skipped message ids exist only in the server log. Keep the notice until it is dismissed, or store a skipped count and the time of the last skip on crm_connections and show them on /app/settings/crm."
+    }
+  ]
+}

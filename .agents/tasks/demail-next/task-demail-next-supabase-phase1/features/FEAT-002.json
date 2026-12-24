@@ -1,0 +1,23 @@
+{
+  "id": "FEAT-002",
+  "type": "feat",
+  "description": "Supabase Auth, organizations, invitations, app shell, and contacts (list, edit, labels, CSV import with field mapping). Depends on FEAT-001.",
+  "status": "completed",
+  "steps": [
+    "Add src/app/(auth)/login and signup pages with Server Actions, src/app/auth/callback/route.ts, src/app/onboarding/page.tsx calling rpc create_organization, src/lib/org.ts (current org from cookie demail_org, validated against membership), src/app/app/layout.tsx shell with nav and org switcher, sign out.",
+    "Add src/app/app/settings/members/page.tsx: list members, change role (admin/owner), create invitation via rpc create_invitation and show copyable link /invite/<token>; src/app/invite/[token]/page.tsx calling rpc accept_invitation.",
+    "Add src/app/app/contacts: paginated searchable list (query by organization via RLS), [id] edit page, label create/assign, delete (admin). Add src/lib/csv.ts and src/app/app/contacts/import/page.tsx: parse in browser with papaparse, map columns to email/first_name/last_name/company/phone/custom fields, server action upserts in batches of 500 on (organization_id, lower(email)), skips invalid emails and suppressed addresses, returns created/updated/skipped/invalid counts.",
+    "Add small Tailwind UI primitives in src/components/ui used by these pages."
+  ],
+  "acceptance_criteria": [
+    "Typecheck and lint pass",
+    "No Server Action accepts organization_id from form data; org is resolved server-side",
+    "Signup, onboarding, invite creation and acceptance are wired to the RPCs from FEAT-001",
+    "CSV import page maps columns and reports counts"
+  ],
+  "verification": [
+    "cd /Users/martondeak/Developer/demail/demail/demail-next && pnpm typecheck && pnpm lint"
+  ],
+  "blocked_reason": null,
+  "findings": "Added auth (login/signup actions in src/app/(auth), auth/callback, onboarding via rpc create_organization), src/lib/org.ts (getOrgContext cached: user, org, orgs, role, canManage; setOrgCookie; safeNext), /app shell with org switcher and sign out, members page (changeRole updates role column under RLS, InviteForm via rpc create_invitation shows /invite/<token> once), invite/[token] page (rpc accept_invitation), contacts list (search, label filter, 25/page), new, [id] edit with labels and admin delete, import page (papaparse in browser, mapping, src/lib/csv.ts) with importContacts server action. Import: lowercases emails, inserts new and upserts existing by id in batches of 500 (functional unique index lower(email) cannot be an onConflict target), skips suppressed and invalid, returns created/updated/skipped/invalid. Only organization_id input from the client is the workspace switcher cookie value (demail_org, httpOnly hint) which getOrgContext revalidates against membership on every request; no action reads organization_id from form data. Members page shows user ids (emails of other users are not readable without the service role). Auth emails redirect to NEXT_PUBLIC_APP_URL/auth/callback; add that URL to Supabase Auth redirect allow list. Helpers reusable: src/components/ui/{button,input,card}.tsx, getOrgContext. /app redirects to /app/contacts. Verification: pnpm typecheck and pnpm lint pass. No migrations changed in this feature, so no new DB verification."
+}

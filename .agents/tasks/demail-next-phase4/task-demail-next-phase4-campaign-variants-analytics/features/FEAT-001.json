@@ -1,0 +1,28 @@
+{
+  "id": "FEAT-001",
+  "type": "fix",
+  "description": "Part 1: vary the opening greeting of the 48 hand-written warmup threads in demail-next/src/lib/warmup/library so no greeting form dominates (today turns[0] opens with 'Hi' in 18 threads, a bare '{{to_first}},' in 16 and 'Hello' in 11). Editing turns[0] changes the derived key (first 12 hex of sha256(theme + subject + turns[0]) in library/index.ts keyOf). warmup_threads.library_key stores that key, doReply in src/lib/warmup/run.ts looks the entry up by it and closes the thread when it is gone, and the 60-day repeat window in doStart is keyed on it. To keep in-flight threads continuing and repeat history intact, each edited thread lists its old key in a new optional previousKeys field, and lookups and seen-history honour it. Independent of FEAT-002 to FEAT-004.",
+  "status": "completed",
+  "steps": [
+    "If /tmp/demail-check/keys-before.json is missing and `git -C /Users/martondeak/Developer/demail/demail diff --quiet c506e7ba -- demail-next/src/lib/warmup/library` succeeds, run `node /tmp/demail-check/openers.mjs snapshot` BEFORE any library edit. It maps `theme|subject` to the current key.",
+    "src/lib/warmup/types.ts: add `previousKeys?: string[];` to WarmupThread with a one-line comment: keys this thread had before an edit, so threads in flight continue and repeat history holds.",
+    "src/lib/warmup/library/index.ts: add `export function findThread(key: string): LibraryThread | null` returning the library thread whose key equals key or whose previousKeys includes it. In pickThread, treat a thread as seen recently when its key or any previousKeys entry is in seenRecently, and use the latest seenEver timestamp across key and previousKeys for the least-recently-seen fallback. In build(), keep the wording check and additionally console.error and skip a thread whose previousKeys contains a live key of another thread (cannot happen with correct data, it only guards future edits).",
+    "src/lib/warmup/run.ts doReply: replace `library.find((t) => t.key === thread.library_key)` with `findThread(thread.library_key)`; drop the `library` import if it becomes unused. New threads keep storing picked.key (the new key). Nothing else in run.ts changes.",
+    "Edit turns[0] of threads in the six files library/{work-planning,scheduling,vendors-and-orders,events-and-travel,creative-and-craft,everyday-life}.ts. Change only the greeting (and, for a no-greeting opener, the first clause so it reads naturally). Never change theme or subject, and leave turns[1..3] as they are. Target spread over the 48 openers (counted by the script as the text before {{to_first}} when it is at most 20 characters, '(name only)' when empty, '(no greeting)' otherwise): 'Hi' 8, '(name only)' 7 plus the existing '{{to_first}}!' 1, '(no greeting)' 8 (starts straight into the first sentence; the name may appear later or not at all), 'Hey' 5, 'Hello' 4, 'Morning' 2, 'Good morning' 2, 'Good afternoon' 2, 'Dear' 2 (vendors-and-orders only), 'Evening' 2, 'Hi again' 2, 'Quick one,' 2 or similar ordinary forms. Hard rules: no greeting form above 8, at least 7 forms, each theme mixes at least 4 forms, no new fixed phrase repeated across threads, nothing that describes the mail itself.",
+    "For every thread whose key changed, add `previousKeys: [\"<old key from keys-before.json>\"]` right after its subject. Do not add previousKeys to unchanged threads.",
+    "Run `node /tmp/demail-check/openers.mjs` until it prints OK, then `pnpm typecheck && pnpm lint` in demail-next.",
+    "gofmt does not apply. Stage with `git add demail-next` only and commit: `feat: vary warmup library openers across a dozen greeting forms with previousKeys aliases so threads in flight and the 60 day repeat window survive the edit in demail-next`."
+  ],
+  "acceptance_criteria": [
+    "`node /tmp/demail-check/openers.mjs` prints OK: 48 threads, 0 refused by validateWarmupWording, 48 unique keys, no greeting form above 8, at least 7 forms, every edited thread carries its old key in previousKeys and no previous key equals a live key",
+    "doReply resolves a warmup_threads.library_key that is an old key to the edited thread, so a thread in flight sends its next turn instead of closing",
+    "pickThread treats a thread seen under its old key within 60 days as seen",
+    "pnpm typecheck and pnpm lint pass in demail-next"
+  ],
+  "verification": [
+    "node /tmp/demail-check/openers.mjs",
+    "cd /Users/martondeak/Developer/demail/demail/demail-next && pnpm typecheck && pnpm lint"
+  ],
+  "blocked_reason": null,
+  "findings": "Commit 193292538. Files: demail-next/src/lib/warmup/types.ts (optional previousKeys), library/index.ts (findThread, pickThread honours previousKeys for seenRecently and latest seenEver, build() skips a thread whose previousKeys holds a live key), run.ts doReply uses findThread (library import dropped), and turns[0] greetings in all six library files. 27 of 48 threads edited, each with previousKeys [old key from /tmp/demail-check/keys-before.json]; theme, subject and turns[1..3] unchanged. Spread: Hi 8, (name only) 8 incl the existing {{to_first}}!, (no greeting) 8, Hey 5, Hello 4, Morning 2, Good morning 2, Good afternoon 2, Dear 2 (vendors only), Evening 2, Hi again 2, Small favor 1, Quick one 1, Hiya 1. Deviation: Quick one used once and Small favor/Hiya added as the similar ordinary forms instead of Quick one twice. Edits applied by throwaway /tmp/demail-check/edit-openers.mjs. Verification: node /tmp/demail-check/openers.mjs -> edited threads 27, OK; pnpm typecheck (tsc --noEmit) pass; pnpm lint (eslint .) pass. No em dashes in diff."
+}

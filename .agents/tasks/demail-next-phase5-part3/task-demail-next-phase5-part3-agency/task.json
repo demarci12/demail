@@ -1,0 +1,7 @@
+{
+  "task_id": "task-demail-next-phase5-part3-agency",
+  "task_description": "demail-next Phase 5 part 3, agency completion: attach an existing workspace to an agency with its owner's consent (migration 002700), a shared monthly send pool and a shared AI balance with per-client caps and an opt-in shared agency AI key (migration 002800), a branded unsubscribe page with shared public brand components, and client connect links so clients connect Google or Microsoft mailboxes without an account (migration 002900). README and ROADMAP updated; forms extras, website tracking, a custom portal domain and a branded sign-in page move to a new 'Part 4 plan'. Full scope and decisions: /Users/martondeak/Developer/demail/demail/.agents/tasks/demail-next-phase5-part3/plan.md",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004"],
+  "blocked_reason": null
+}

@@ -1,0 +1,1 @@
+{"commit":"605408ad6ddf41fc6c11ac4c71fef4facf407bc7","migrations":["20260101004400_api_keys_webhooks.sql","20260101004500_viewer_role.sql","20260101004510_security_audit.sql"],"new_cron_jobs":["demail-webhooks"],"checks":"npm test 503 passed, 34 todo; tsc clean; eslint clean"}

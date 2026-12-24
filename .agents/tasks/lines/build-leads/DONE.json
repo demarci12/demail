@@ -1,0 +1,1 @@
+{"line":"line/build-leads","branch":"line/build-leads","commit":"de625593793285e59f818201e81207112f4fa698","migrations":["20260101004700_leads.sql"],"checks":{"npm test":"26 files, 527 passed","tsc --noEmit":"clean","eslint .":"clean"}}

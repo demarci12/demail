@@ -1,0 +1,1 @@
+{"verdict": "APPROVED", "findings": ["Vary repeated Hello openers and sign-offs in warmup library (non-blocking)", "Own-read cookie is the same for all members (non-blocking)", "Smoke-test warmup executor, webhook and DNS checks with real providers (non-blocking)"]}

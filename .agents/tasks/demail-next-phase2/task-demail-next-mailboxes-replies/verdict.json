@@ -1,0 +1,1 @@
+{"verdict": "CHANGES_REQUESTED", "findings": ["LICENSE is deleted in the working tree (confirmed, uncommitted): restore it with git checkout -- LICENSE before merge; the Apache-2.0 license must be kept."]}

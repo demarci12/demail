@@ -1,0 +1,30 @@
+{
+  "line": "map-g4",
+  "branch": "line/map-g4",
+  "commit": "4c95dbf20c72f1ff13b7b41a8d70f18e3f3198d1",
+  "areas_covered": [
+    "internal/scheduler",
+    "internal/tasks (warmup content, partner selection, reconcilers)",
+    "internal/app/warmupramp",
+    "internal/app/warmup (health bands)",
+    "internal/app/behavior",
+    "internal/app/consumer sweeps (warmup)",
+    "internal/jobs",
+    "internal/jobrun",
+    "internal/events",
+    "internal/notify",
+    "internal/client (overview only, smtpimap not read)",
+    "internal/infrastructure",
+    "internal/sandbox",
+    "internal/cli",
+    "cmd/*",
+    "web/src (dashboard routes)",
+    "admin/ (page names)",
+    "forms/",
+    "portal/",
+    "site/ (pages and free tools)",
+    "demail-next/docs/ROADMAP.md and current warmup/send code"
+  ],
+  "screens_listed": 156,
+  "test_cases_listed": 30
+}

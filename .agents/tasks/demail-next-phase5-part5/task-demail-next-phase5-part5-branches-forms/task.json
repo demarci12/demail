@@ -1,0 +1,7 @@
+{
+  "task_id": "task-demail-next-phase5-part5-branches-forms",
+  "task_description": "Build demail-next ROADMAP Phase 5 part 5 subset: campaign condition steps (opened, clicked, replied, visited site, end of path) with forward-only targets, recorded decisions and rollback-safe claiming, plus hosted form extras (page breaks, focus mode, themes, redirect after submit). File fields, submission notifications and double opt-in move to a new ROADMAP 'Part 6 plan'. Scope, decisions and migration numbers are in /Users/martondeak/Developer/demail/demail/.agents/tasks/demail-next-phase5-part5/plan.md.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002"],
+  "blocked_reason": null
+}

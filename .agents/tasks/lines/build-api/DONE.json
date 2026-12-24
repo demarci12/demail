@@ -1,0 +1,1 @@
+{"line":"line/build-api","branch":"line/build-api","commit":"8220f67a2e92aca7a1581a25f4a39d56274ddacf","migrations":["20260101004400_api_keys_webhooks.sql"],"new_cron_jobs":["demail-webhooks (POST /api/cron/webhooks, every minute)"],"checks":{"npm test":"14 files, 305 tests passed","tsc":"clean","eslint":"clean"}}

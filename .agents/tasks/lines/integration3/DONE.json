@@ -1,0 +1,15 @@
+{
+  "commit": "6bf2e97665c8eb36659b8edf10750f72ff1c62f1",
+  "migrations": ["20260101004100_dnsbl.sql", "20260101004200_sending_ramp_holidays_esp.sql", "20260101004300_enrichment.sql"],
+  "new_cron_jobs": ["demail-dnsbl (every 30 minutes, HTTP /api/cron/dnsbl, heartbeat job dnsbl)"],
+  "checks": {
+    "tsc": "pass",
+    "eslint": "pass",
+    "i18n:check": "pass (135 keys)",
+    "enrichment:check": "pass",
+    "pglite": "46 migrations applied in order; 39 assertions pass (RLS, grants, tenant isolation, opt-in defaults, daily cap, consensus forgery, ramp stamp)",
+    "not_tested": "DNSBL verdicts, ramp, holidays, ESP choice units; browser UI; hosted Supabase"
+  },
+  "review": ".agents/tasks/lines/integration3/review.md",
+  "pushed": false
+}

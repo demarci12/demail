@@ -1,0 +1,33 @@
+{
+  "line": "map-g3",
+  "branch": "line/map-g3",
+  "commit": "6708458ed23951c9ab1a5c60ff04c7845142c4df",
+  "packages_covered": [
+    "internal/api",
+    "internal/api/middleware",
+    "internal/models",
+    "internal/repository",
+    "internal/pkg",
+    "internal/errx",
+    "internal/config",
+    "internal/utils/paging",
+    "internal/app/apikey",
+    "internal/app/idempotency",
+    "internal/app/webhook (docs and constants only)",
+    "internal/app/apicatalog",
+    "internal/app/orgtransfer (table registry only)",
+    "docs/public/openapi.json",
+    "docs/content/docs/api",
+    "integrations/zapier",
+    "integrations/make",
+    "skills"
+  ],
+  "routes_listed": 932,
+  "test_cases_listed": 169,
+  "files": [
+    "demail-next/docs/port-map/g3-api-models-pkg.md",
+    "demail-next/docs/port-map/api-surface.md"
+  ],
+  "worktree": ".worktrees/line-map-g3",
+  "notes": "Docs only. Nothing pushed or merged. work_brief and work_report were not available, so the dispatch message was the whole task. Gaps are marked in section 0 and section 11 of g3-api-models-pkg.md."
+}

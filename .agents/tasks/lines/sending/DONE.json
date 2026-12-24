@@ -1,0 +1,1 @@
+{"line":"sending","branch":"line/sending","commit":"9ea01bd858c7d5c34e59168167886a57e7da9436","checks":"tsc, eslint, pglite run of all 44 migrations with assertions (legacy rows keep ramp off, new rows ramp on, RLS, constraints), node checks of ramp, holiday lookup, next working day and ESP choice pass"}

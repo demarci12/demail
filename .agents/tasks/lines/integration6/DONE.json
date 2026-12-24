@@ -1,0 +1,1 @@
+{"commit":"56fb5cc01","migrations":["20260101004600_smtp_imap_mailboxes.sql","20260101004700_leads.sql","20260101004800_automations.sql"],"new_cron_jobs":["demail-automations"],"new_env":["IMAP_TICK_FETCH","POLLER_TOKEN"],"new_dependencies":["nodemailer","@types/nodemailer"],"checks":"npm test 569 passed, 3 expected fail, 34 todo; tsc and eslint clean"}

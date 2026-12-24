@@ -1,0 +1,1 @@
+{"line":"campaigns","branch":"line/campaigns","commit":"a760eacbcde49428215d17a73b68e73485a46509","checks":"tsc --noEmit and eslint . clean; PGlite run of all migrations plus 50 assertions (RLS, grants, trigger functions not callable, loop guard, 3-moves cap, suppression, same-campaign jump, z-test winner, undo, forgery blocked) pass"}

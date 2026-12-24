@@ -52,12 +52,22 @@ export function openApiDocument(serverUrl: string) {
         post: { summary: "Create a label", "x-scope": "labels:write", parameters: [idem], requestBody: body(labelCreate), responses: { "201": { description: "Created" }, ...errors("400", "401", "403", "409", "422", "429") } },
       },
       "/api/v1/campaigns": {
-        get: list("List campaigns", "campaigns:read"),
+        get: list("List campaigns with sender_issue for unfinished campaigns (no_active_sender, replace_provider, health_paused, check_settings or null). This is not launch approval.", "campaigns:read"),
         post: { summary: "Create a draft campaign", "x-scope": "campaigns:write", parameters: [idem], requestBody: body(campaignCreate), responses: { "201": { description: "The draft campaign" }, ...errors("400", "401", "403", "409", "422", "429") } },
       },
       "/api/v1/campaigns/{id}": {
         get: { summary: "Get a campaign", "x-scope": "campaigns:read", parameters: [idParam], responses: { "200": { description: "The campaign" }, ...errors("401", "403", "404", "429") } },
         patch: { summary: "Update campaign settings", "x-scope": "campaigns:write", parameters: [idParam, idem], requestBody: body(campaignUpdate), responses: { "200": { description: "The updated campaign" }, ...errors("400", "401", "403", "404", "409", "422", "429") } },
+      },
+      "/api/v1/campaigns/{id}/readiness": {
+        get: {
+          summary: "Inspect campaign readiness before human approval",
+          "x-scope": "campaigns:read", parameters: [idParam],
+          responses: {
+            "200": { description: "Status (blocked, incomplete or checks_passed), problems, audience and sender counts, copy warnings and optional dashboard launch_handoff. No sends or approvals." },
+            ...errors("401", "403", "404", "429", "500"),
+          },
+        },
       },
       "/api/v1/campaigns/{id}/reply-threads": {
         get: {

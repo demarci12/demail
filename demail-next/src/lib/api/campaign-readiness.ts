@@ -1,3 +1,4 @@
+import { placeholders } from "@/lib/copy-check";
 import { figures } from "@/lib/ai/claims";
 import { ACTIVE_SENDER_FIELDS, launchSenderProblem } from "@/lib/send/provider-policy";
 import { campaignLaunchProblems, type GraphStep } from "@/lib/send/branch";
@@ -19,8 +20,7 @@ export async function readCampaignStructure(db: ScopedDb, id: string) {
   const graph = (steps.data ?? []) as unknown as GraphStep[];
   if (steps.count !== graph.length || senders.count === null || activeSenders.count === null) return null;
   const problems = campaignLaunchProblems(graph, graph.filter((step) => step.type === "email").length, senders.count);
-  if (senders.count > 0 && activeSenders.count === 0) problems.push("Activate at least one assigned sender before sending.");
-  const providerProblem = launchSenderProblem(activeSenders.data, activeSenders.count);
+  const providerProblem = senders.count ? launchSenderProblem(activeSenders.data, activeSenders.count) : null;
   if (policy.data) problems.push(policy.data === "workspace_paused" ? "Campaign sending is paused for this workspace." : "Check SPF, DKIM and DMARC for every active sender in Deliverability.");
   if (providerProblem) problems.push(providerProblem);
   return { problems, assigned_senders: senders.count, active_assigned_senders: activeSenders.count };
@@ -44,12 +44,17 @@ export async function readCampaignPersonalization(db: ScopedDb, id: string) {
   if (error) dbFail(error);
   const steps = (data ?? []) as unknown as ReviewStep[];
   if (count !== steps.length) return null;
-  const checks = steps.flatMap((step) => [
-    { step_id: step.id, variant: "A", figures: figures(step.subject, step.body_plain), fields: requiredEmailFields(step.subject, step.body_plain, step.body_html) },
-    ...step.campaign_step_variants.filter((variant) => variant.active).map((variant) => ({
-      step_id: step.id, variant: variant.label, figures: figures(variant.subject, variant.body_plain), fields: requiredEmailFields(variant.subject, variant.body_plain),
-    })),
+  function inspect(step_id: string, variant: string, subject: string | null, body: string | null, html: string | null = null) {
+    return {
+      step_id, variant, fields: requiredEmailFields(subject, body, html),
+      figures: figures(subject, body), blanks: placeholders(subject, body).length,
+    };
+  }
+  const checks = steps.flatMap(step => [
+    inspect(step.id, "A", step.subject, step.body_plain, step.body_html),
+    ...step.campaign_step_variants.filter(v => v.active).map(v => inspect(step.id, v.label, v.subject, v.body_plain)),
   ]);
+  const blanks = checks.filter(c => c.blanks).map(c => ({ step_id: c.step_id, variant: c.variant, placeholder_count: c.blanks }));
   const claims = checks.filter(c => c.figures.length).map(c => ({ step_id: c.step_id, variant: c.variant, figure_count: c.figures.length }));
   const mergeChecks = checks.filter(c => c.fields.length);
 
@@ -62,5 +67,5 @@ export async function readCampaignPersonalization(db: ScopedDb, id: string) {
     }));
     warnings.push(...batch.filter((item) => item.enrollments_with_missing_fields > 0));
   }
-  return { warnings, claims };
+  return { warnings, claims, blanks };
 }

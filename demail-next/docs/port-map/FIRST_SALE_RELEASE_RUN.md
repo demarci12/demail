@@ -80,3 +80,42 @@ The local MCP route probe for Preview commit `9beeab7bb` observed tool discovery
 ## Release decision
 
 Proceed when each step has recorded evidence, database and scheduler checks are green, and the customer has a verified mailbox, agreed price and scope, and support contact. Invoice and provision the pilot only with the agreed customer terms. Use the [release checklist](RELEASE_QUALITY.md) for known open cases and [development plan](FIRST_SALE_DEV_PLAN.md) for the corresponding Warmbly source paths.
+
+## Find blocked senders before rollout
+
+The read-only pilot-readiness script now includes active campaigns without an active sender, assignments with a provider conflict, campaigns where all compatible senders are health-paused, and campaigns without a compatible, active, unpaused mailbox in the same workspace. The last count can overlap the others. It measures configuration only.
+
+In Campaigns, look for the warning under the campaign name. REST campaign lists and MCP list_campaigns include sender_issue. For no_active_sender or replace_provider, pause affected campaigns and use mailbox_readiness and list_mailboxes to identify a permitted replacement. Check health_paused in Deliverability. For check_settings, verify SMTP configuration and retry the lookup. A partial batch produces check_settings. Completed campaigns skip inspection. An empty issue does not establish launch readiness.
+
+Check the workspace selection before connecting a mailbox. Use the dashboard to edit paused campaigns. MCP replace_campaign_senders accepts drafts and paused campaigns. Recheck the campaign after any assignment change. Use a fresh idempotency key for changed inputs. Workspace owners can pause reservations immediately under Settings → Security. The separate release action requires the version of settings shown to that owner. Saving DNS or country settings never clears a hold. The instance dispatch hold remains independent.
+
+## Inspect without launching
+
+Use MCP inspect_campaign_launch or GET /api/v1/campaigns/{id}/readiness with campaigns:read. Both use the same inspection. For the CLI, supply DEMAIL_API_KEY through the secret manager and set DEMAIL_URL to the intended HTTPS deployment.
+
+```sh
+node scripts/inspect-campaign.mjs WORKSPACE_UUID CAMPAIGN_UUID
+```
+
+The CLI verifies the returned workspace and campaign. Exit 2 means the result has no actionable handoff or checks did not pass. Fix problems and inspect again. unfinished_copy identifies the email step and variant with placeholders. Review figures_to_verify and personalization_warnings even when structural checks pass. Only a person approves launch. REST resume now checks the email graph, active senders, workspace policy and unfinished copy before updating a paused campaign. The worker reads sender health with the assignment, checks domain pauses by workspace and defers on incomplete thread history.
+
+## Reconcile a dedicated delivery run
+
+Use one new disposable campaign for the three scenarios below. Use a separate campaign for interruption and recovery. Install the reviewed migrations first. Enable stop on reply. Provide enough time between the first and second email for evidence to arrive. Use only controlled fixtures and keep mock events out of production. Confirm the provider supports the intended test. Place the following values in a private JSON file outside Git. Each scenario value is a distinct Demail contact UUID.
+
+```json
+{
+  "project":"PROJECT_REF",
+  "workspace":"WORKSPACE_UUID",
+  "campaign":"CAMPAIGN_UUID",
+  "reply":"REPLY_CONTACT_UUID",
+  "unsubscribe":"OPT_OUT_CONTACT_UUID",
+  "bounce":"HARD_BOUNCE_CONTACT_UUID"
+}
+```
+
+Run `node scripts/pilot-delivery.mjs /private/path/run.json` after the initial events and again after the follow-up window. The Supabase CLI reads the entire campaign in one snapshot. Exit 2 indicates incomplete evidence or a failed check. Require three enrollments, at least two email steps, one recorded send per contact, and no queued or failed attempts, duplicate sent steps or recorded complaints. Each recipient must be stopped with no next send. The reply requires a linked inbound reply. The unsubscribe and confirmed hard bounce require permanent suppression and a disabled subscription. Review the provider log independently for actual receipt, duplicates and delivery timing. A clean database alone cannot establish those facts.
+
+### Rehearsal evidence · Dec 24
+
+In isolated PGlite, the source database at 009500 was closed and its data archive restored into a separate instance. The active campaign, enrollment and hold survived. All three upgrades and reservation checks passed after restore. A stale release matched zero rows and a current release preserved the DNS requirement. A separate three-recipient simulation exercised the inbound reply trigger and apply_contact_unsubscribe from 006200 and commit_inbound_bounce from 009600. The report rejected missing events, passed all three simulated stops and rejected an injected repeated send. No live inbox, production restore or signed-in preview was used.

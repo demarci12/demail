@@ -84,6 +84,7 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
   const activeSenders = boxes.data.filter((m) => m.status === "active" && senderIds.includes(m.id));
   const allPaused = activeSenders.length > 0 && activeSenders.every((m) => healthPaused(m.mailbox_health));
   const hasResend = boxes.data.some((m) => m.status === "active" && senderIds.includes(m.id) && isResendSender(m.provider, serverOf.get(m.id)?.smtp_host));
+  const missingServer = activeSenders.some(m => m.provider === "smtp" && !serverOf.get(m.id)?.smtp_host?.trim());
   const deaf = deafMailboxes(boxes.data.map((m) => ({ ...m, mailbox_servers: serverOf.get(m.id) ?? null })));
   const deafSenders = boxes.data.filter((m) => m.status === "active" && senderIds.includes(m.id) && deaf.has(m.id));
   const weakDomains = failingDomains(domains.data, (senders ?? []).filter((m) => m.status === "active").map((m) => m.email));
@@ -232,11 +233,12 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
           <p className="text-sm text-slate-700">{t("ub.status")}: {tLabel(t, "st", campaign.status)}</p>
           {policy.data && <Link className="block text-sm text-amber-800 underline" href={policy.data === "workspace_paused" ? "/app/settings/security" : "/app/deliverability"}>{t(policy.data === "workspace_paused" ? "pc.paused" : "pc.dns")}</Link>}
           {allPaused && <a className="block text-sm text-amber-800 underline" href="/app/deliverability">{t("rv.healthPaused")}</a>}
+          {missingServer && <p className="text-sm text-amber-800">{t("cp.sender.check_settings")}</p>}
           {hasResend && <p className="text-sm text-amber-800">{t("rv.resendBlocked")}</p>}
           {canWrite && campaign.status !== "active" && (
             <form action={launchCampaign.bind(null, id)}>
               {/* The database refuses these two anyway; the button says so before the click. */}
-              <Button type="submit" className="w-full" disabled={!!policy.data || allPaused || hasResend || emailSteps.length === 0 || blanksFound.length > 0 || !senders?.some((sender) => sender.status === "active")}>
+              <Button type="submit" className="w-full" disabled={!!policy.data || allPaused || missingServer || hasResend || emailSteps.length === 0 || blanksFound.length > 0 || !senders?.some((sender) => sender.status === "active")}>
                 {campaign.status === "paused" ? t("cm.resume") : t("cm.launch")}
               </Button>
             </form>

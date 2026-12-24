@@ -1,4 +1,4 @@
-import { assignmentProblem, SENDER_PROVIDER_FIELDS } from "@/lib/send/provider-policy";
+import { CAMPAIGN_ASSIGNMENT_FIELDS, campaignSenderIssues, assignmentProblem, SENDER_PROVIDER_FIELDS } from "@/lib/send/provider-policy";
 import { CAMPAIGN_SEND_REVIEW_DELAY_MS, UNKNOWN_CAMPAIGN_SEND } from "@/lib/send/recovery";
 import { ApiError } from "./errors";
 import { parseStepFields } from "@/lib/campaign-step-fields";
@@ -23,7 +23,11 @@ export async function listCampaigns(db: ScopedDb, limit: number, cursor?: string
   if (cursor) query = query.or(afterCursorFilter(decodeCursor(cursor)));
   const { data, error } = await query;
   if (error) dbFail(error);
-  return pageOf((data ?? []) as unknown as { created_at: string; id: string }[], limit);
+  const page = pageOf((data ?? []) as unknown as { created_at: string; id: string; status: string }[], limit);
+  const issues = await campaignSenderIssues(page.data.filter(c => c.status !== "completed").map(c => c.id),
+    batch => db.select("campaign_mailboxes", CAMPAIGN_ASSIGNMENT_FIELDS, { count: "exact" })
+      .in("campaign_id", batch).eq("mailboxes.status", "active"));
+  return { ...page, data: page.data.map(c => ({ ...c, sender_issue: issues.get(c.id) ?? null })) };
 }
 
 export async function listCampaignReplyThreads(db: ScopedDb, id: string, limit: number, cursor?: string) {
@@ -98,16 +102,18 @@ export async function inspectCampaignLaunch(db: ScopedDb, id: string, orgId: str
   const audience = audienceRead.data?.[0] as { enrolled: number; active: number; blocked_active: number } | undefined;
   if (!structure || !audience || personalization === null) {
     return {
-      campaign_id: id, campaign_status: campaignStatus, status: "incomplete",
+      workspace_id: orgId, campaign_id: id, campaign_status: campaignStatus, status: "incomplete",
       problems: ["The full campaign configuration could not be inspected."], launch_handoff: null,
     };
   }
   const { problems } = structure;
+  if (personalization.blanks.length) problems.push("Fill in the blanks in every active email before sending.");
   const eligible = audience.active - audience.blocked_active;
   if (audience.enrolled === 0) problems.push("Enroll at least one contact before sending.");
   else if (audience.active === 0) problems.push("No enrolled contact is active.");
   else if (eligible === 0) problems.push("No active enrollment has an eligible recipient.");
   return {
+    workspace_id: orgId,
     campaign_id: id,
     campaign_status: campaignStatus,
     status: problems.length ? "blocked" : "checks_passed",
@@ -119,6 +125,7 @@ export async function inspectCampaignLaunch(db: ScopedDb, id: string, orgId: str
     blocked_active_enrollments: audience.blocked_active,
     eligible_active_enrollments: eligible,
     personalization_warnings: personalization.warnings,
+    unfinished_copy: personalization.blanks,
     figures_to_verify: personalization.claims,
     launch_handoff: problems.length || campaignStatus === "active" ? null : {
       action: "review_and_approve_in_dashboard",

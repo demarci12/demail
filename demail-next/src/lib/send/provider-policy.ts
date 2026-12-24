@@ -57,11 +57,43 @@ export function healthPaused(health: unknown) {
   return Boolean(row && typeof row === "object" && "band" in row && row.band === "paused");
 }
 
+export const NO_ACTIVE_SENDER = "Activate at least one assigned sender before sending.";
+const PAUSED_SENDERS = "All active campaign senders are paused. Review Deliverability before launch.";
+
 export function launchSenderProblem(rows: unknown, count: number | null) {
   const problem = campaignProviderProblem(rows, count);
   if (problem) return problem;
+  if (count === 0) return NO_ACTIVE_SENDER;
   if (Array.isArray(rows) && rows.length && rows.every((r) => healthPaused(r.mailboxes.mailbox_health))) {
-    return "All active campaign senders are paused. Review Deliverability before launch.";
+    return PAUSED_SENDERS;
   }
   return null;
+}
+
+export const CAMPAIGN_ASSIGNMENT_FIELDS = `campaign_id, ${ACTIVE_SENDER_FIELDS}`;
+type SenderIssue = "no_active_sender" | "replace_provider" | "health_paused" | "check_settings";
+
+// Include only the reason in campaign reads. Server details stay in the workspace.
+export async function campaignSenderIssues(
+  ids: string[],
+  read: (batch: string[]) => PromiseLike<{ data: unknown[] | null; error: unknown; count: number | null }>,
+) {
+  const issues = new Map<string, SenderIssue>();
+  for (let offset = 0; offset < ids.length; offset += 100) {
+    const batch = ids.slice(offset, offset + 100);
+    const { data, error, count } = await read(batch);
+    const rows = z.array(z.looseObject({ campaign_id: z.string() })).safeParse(data);
+    if (error || !rows.success || rows.data.length !== count || rows.data.some(r => !batch.includes(r.campaign_id))) {
+      for (const id of batch) issues.set(id, "check_settings");
+      continue;
+    }
+    for (const id of batch) {
+      const links = rows.data.filter(r => r.campaign_id === id);
+      const problem = launchSenderProblem(links, links.length);
+      if (problem) issues.set(id, problem === NO_ACTIVE_SENDER ? "no_active_sender"
+        : problem === CAMPAIGN_PROVIDER_ERROR ? "replace_provider"
+        : problem === PAUSED_SENDERS ? "health_paused" : "check_settings");
+    }
+  }
+  return issues;
 }

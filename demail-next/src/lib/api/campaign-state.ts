@@ -1,3 +1,4 @@
+import { readCampaignPersonalization, readCampaignStructure } from "./campaign-readiness";
 import { ApiError } from "./errors";
 import { dbFail, notFound, ok } from "./handler";
 import { isUuid } from "./pagination";
@@ -15,9 +16,18 @@ export function campaignMetadataWriteFail(error: { code?: string }): never {
 export async function transition(db: ScopedDb, id: string, from: "active" | "paused", to: "active" | "paused") {
   if (!isUuid(id)) throw new ApiError(404, "not_found", "Campaign not found.");
   if (to === "active") {
-    const policy = await db.campaignPolicyIssue(id);
-    if (policy.error) dbFail(policy.error);
-    if (policy.data) throw new ApiError(409, "conflict", "Check workspace campaign controls and sender domains before resuming.");
+    const current = await db.select("campaigns", "status").eq("id", id).maybeSingle();
+    if (current.error) dbFail(current.error);
+    if (!current.data) return notFound("Campaign");
+    if ((current.data as unknown as { status: string }).status !== "paused") {
+      throw new ApiError(409, "conflict", "Only a paused campaign can be resumed.");
+    }
+    const [structure, copy] = await Promise.all([
+      readCampaignStructure(db, id), readCampaignPersonalization(db, id),
+    ]);
+    if (!structure || !copy) throw new ApiError(409, "conflict", "Campaign inspection was incomplete.");
+    if (structure.problems.length) throw new ApiError(409, "conflict", structure.problems[0]);
+    if (copy.blanks.length) throw new ApiError(409, "conflict", "Fill in the blanks in every active email before sending.");
   }
   const { data, error } = await db.update("campaigns", { status: to }).eq("id", id).eq("status", from).select(CAMPAIGN_COLUMNS).maybeSingle();
   if (error?.code === "PT409") throw new ApiError(409, "conflict", error.message);

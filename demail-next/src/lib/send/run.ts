@@ -70,40 +70,41 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
   const poolState = new Map<string, { agency: string; capLeft: number | null } | null>();
   const agencyPoolLeft = new Map<string, number | null>();
   const espMemo = new Map<string, Esp | null>();
-  // A mailbox with no row counts as healthy.
+  // Read health only for assigned senders. A global PostgREST result can be truncated.
   const bands = new Map<string, string>();
-  {
-    const { data: health, error: healthError } = await admin.from("mailbox_health").select("mailbox_id, band");
-    if (healthError) throw new Error("Could not read mailbox health");
-    for (const h of health ?? []) bands.set(h.mailbox_id, h.band);
-  }
-  // An unavailable blocklist read cannot establish that sending is allowed.
   const listedDomains = new Set<string>();
-  {
-    const { data: pauses, error: pausesError } = await admin.from("dnsbl_pauses").select("organization_id, domain").eq("active", true);
-    if (pausesError) throw new Error("Could not read sending domain pauses");
-    for (const p of pauses ?? []) listedDomains.add(`${p.organization_id}|${p.domain}`);
-  }
+  const checkedOrgs = new Set<string>();
   async function loadCampaign(id: string, orgId: string) {
     if (campaigns.has(id)) return campaigns.get(id)!;
     const { data: campaign, error } = await admin.from("campaigns").select("*").eq("id", id).eq("organization_id", orgId).maybeSingle();
     if (error) throw new Error("Could not read the campaign");
     let entry = null;
     if (campaign) {
-      const [{ data: steps, error: stepsError }, { data: links, error: linksError }] = await Promise.all([
-        admin.from("campaign_steps").select("*").eq("campaign_id", id).eq("organization_id", orgId).order("position"),
-        admin.from("campaign_mailboxes").select("mailbox_id").eq("campaign_id", id).eq("organization_id", orgId),
+      if (!checkedOrgs.has(orgId)) {
+        const { data, error, count } = await admin.from("dnsbl_pauses")
+          .select("domain", { count: "exact" }).eq("organization_id", orgId).eq("active", true);
+        if (error || !data || count !== data.length) throw new Error("Could not read all sending domain pauses");
+        for (const p of data) listedDomains.add(`${orgId}|${p.domain}`);
+        checkedOrgs.add(orgId);
+      }
+      const [stepResult, senderResult, policy] = await Promise.all([
+        admin.from("campaign_steps").select("*", { count: "exact" }).eq("campaign_id", id).eq("organization_id", orgId).order("position"),
+        admin.from("campaign_mailboxes").select("mailboxes!inner(*, mailbox_servers(smtp_host), mailbox_health(band))", { count: "exact" })
+          .eq("campaign_id", id).eq("organization_id", orgId).eq("mailboxes.status", "active"),
+        admin.rpc("campaign_policy_issue", { p_org: orgId, p_campaign: id }),
       ]);
-      if (stepsError || linksError) throw new Error("Could not read campaign steps or senders");
-      const ids = (links ?? []).map((l) => l.mailbox_id);
-      const { data: boxes, error: boxesError, count: senderCount } = ids.length
-        ? await admin.from("mailboxes").select("*, mailbox_servers(smtp_host)", { count: "exact" }).in("id", ids).eq("organization_id", orgId).eq("status", "active")
-        : { data: [], count: 0, error: null };
-      if (boxesError) throw new Error("Could not read sender mailboxes");
-      const policy = await admin.rpc("campaign_policy_issue", { p_org: orgId, p_campaign: id });
+      const steps = stepResult.data;
+      if (stepResult.error || !steps || stepResult.count !== steps.length) throw new Error("Could not read all campaign steps");
+      if (senderResult.error || !senderResult.data) throw new Error("Could not read sender mailboxes");
       if (policy.error) throw new Error("Could not verify campaign policy");
-      const providerProblem = policy.data ?? campaignProviderProblem((boxes ?? []).map((mailboxes) => ({ mailboxes })), senderCount);
-      const unchecked = (boxes ?? []).filter((mailbox) => !coldCeilings.has(mailbox.id));
+      const providerProblem = policy.data ?? campaignProviderProblem(senderResult.data, senderResult.count);
+      const rows = senderResult.data as unknown as { mailboxes: Mailbox & { mailbox_health: { band: string } | { band: string }[] | null } }[];
+      const boxes = rows.map(({ mailboxes: m }) => {
+        const health = Array.isArray(m.mailbox_health) ? m.mailbox_health[0] : m.mailbox_health;
+        if (health) bands.set(m.id, health.band);
+        return m;
+      });
+      const unchecked = boxes.filter((mailbox) => !coldCeilings.has(mailbox.id));
       for (const [mailboxId, ceiling] of await readColdCeilings(admin, campaign.organization_id, unchecked, now)) {
         coldCeilings.set(mailboxId, ceiling);
       }
@@ -114,7 +115,7 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
       if (variantsError) throw new Error("Could not read campaign variants");
       const variants = new Map<string, Variant[]>();
       for (const v of variantRows ?? []) variants.set(v.step_id, [...(variants.get(v.step_id) ?? []), v]);
-      entry = { campaign, providerProblem, steps: steps ?? [], mailboxes: boxes ?? [], variants };
+      entry = { campaign, providerProblem, steps, mailboxes: boxes, variants };
     }
     campaigns.set(id, entry);
     return entry;
@@ -365,16 +366,20 @@ export async function runSendTick(now = new Date()): Promise<TickResult> {
     }
     // Keep the enrollment on its mailbox while it is usable, otherwise pick the least used one.
     // A follow-up from a Gmail or Microsoft mailbox stays on that mailbox and thread.
-    const { data: sentRows } = await admin
+    const { data: sentRows, count: historyCount, error: historyError } = await admin
       .from("messages")
-      .select("mailbox_id, subject, provider_thread_id, rfc_message_id")
+      .select("mailbox_id, subject, provider_thread_id, rfc_message_id", { count: "exact" })
       .eq("organization_id", e.organization_id)
       .eq("campaign_id", e.campaign_id)
       .eq("contact_id", e.contact_id)
       .eq("status", "sent")
       .not("provider_thread_id", "is", null)
       .order("sent_at", { ascending: true });
-    const history = sentRows ?? [];
+    if (historyError || !sentRows || historyCount !== sentRows.length) {
+      await defer(e, plus(now, DEFER_MS));
+      continue;
+    }
+    const history = sentRows;
     const first = history[0];
     const last = history[history.length - 1];
     let thread: MailThread | undefined;

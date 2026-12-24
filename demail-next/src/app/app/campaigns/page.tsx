@@ -1,3 +1,4 @@
+import { CAMPAIGN_ASSIGNMENT_FIELDS, campaignSenderIssues } from "@/lib/send/provider-policy";
 import { TIME_MARK } from "@/lib/time-mark";
 import { LocalTime } from "@/components/ui/local-time";
 import Link from "next/link";
@@ -53,6 +54,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
     .select("id, name, status, created_at")
     .eq("organization_id", org.id)
     .order("created_at", { ascending: false });
+  const security = await supabase.from("workspace_security").select("campaign_hold").eq("organization_id", org.id).maybeSingle();
   const all = campaigns ?? [];
   // An active campaign whose people have all been through it sends nothing, so it says so. One it could not check stays plain "active".
   const { data: waiting, error: waitingError } = await supabase.from("campaigns").select("id, campaign_contacts!campaign_contacts_campaign_id_organization_id_fkey(id)")
@@ -76,6 +78,9 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
   const counts = Object.fromEntries(campaignStatuses.map((s) => [s, all.filter((c) => c.status === s).length])) as Record<CampaignStatus, number>;
   const needle = q.toLowerCase();
   const shown = all.filter((c) => (!selectedStatus || c.status === selectedStatus) && (!needle || c.name.toLowerCase().includes(needle)));
+  const issues = await campaignSenderIssues(shown.filter(c => c.status !== "completed").map(c => c.id),
+    batch => supabase.from("campaign_mailboxes").select(CAMPAIGN_ASSIGNMENT_FIELDS, { count: "exact" })
+      .eq("organization_id", org.id).in("campaign_id", batch).eq("mailboxes.status", "active"));
   const tiles = [
     { key: undefined, label: t("cp.all"), value: all.length, sub: t("cp.sub.all") },
     ...campaignStatuses.map((s) => ({ key: s, label: t(`st.${s}` as MessageKey), value: counts[s], sub: t(`cp.sub.${s}` as MessageKey) })),
@@ -142,6 +147,11 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
         </span>
       </form>
 
+      {(security.data?.campaign_hold || security.error) && (
+        <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 sm:px-6 lg:px-8">
+          <Link className="underline" href="/app/settings/security">{t(security.error ? "pc.error" : "pc.paused")}</Link>
+        </div>
+      )}
       {error ? (
         <div className="p-4 sm:px-6 lg:px-8"><Alert>{t("cp.loadError")}</Alert></div>
       ) : shown.length === 0 ? (
@@ -159,6 +169,7 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
           {shown.map((c) => {
             const style = statusStyle[c.status as CampaignStatus] ?? statusStyle.draft;
             const idle = nothingLeft.has(c.id);
+            const issue = issues.get(c.id);
             const Icon = idle ? CircleCheck : style.icon;
             return (
               <li key={c.id} className="border-b border-slate-100">
@@ -166,7 +177,10 @@ export default async function CampaignsPage({ searchParams }: { searchParams: Pr
                   <span aria-hidden="true" className={`grid size-4 shrink-0 place-items-center ${style.text}`}>
                     {Icon ? <Icon className="size-4" strokeWidth={1.75} /> : <span className="size-2 animate-pulse rounded-full bg-emerald-500" />}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-900">{c.name}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-medium text-slate-900">{c.name}</span>
+                    {issue && <span className="block text-xs text-amber-800">{t(`cp.sender.${issue}`)}</span>}
+                  </span>
                   {c.status === "active" && <Suspense fallback={null}><AdvisorFlag kind="campaign" id={c.id} /></Suspense>}
                   {blanked.has(c.id) && <span className="shrink-0 rounded-full bg-amber-50 px-1.5 py-px text-[11px] font-medium text-amber-800">{t("cp.blanks")}</span>}
                   {c.status !== "draft" && <Suspense fallback={null}><CampaignFigures id={c.id} /></Suspense>}

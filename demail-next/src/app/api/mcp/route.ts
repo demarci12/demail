@@ -168,7 +168,7 @@ const tools = [
   },
   {
     name: "list_campaigns",
-    description: "List workspace campaigns and their stored status. Pass pagination.next_cursor unchanged to continue.",
+    description: "List campaigns with sender_issue for unfinished campaigns. Check mailbox_readiness for no_active_sender or replace_provider. Resolve health_paused in Deliverability. Verify settings for check_settings. Always inspect_campaign_launch before review. Pass pagination.next_cursor unchanged to continue.",
     inputSchema: z.toJSONSchema(listArgs),
     annotations: { readOnlyHint: true },
   },

@@ -102,3 +102,9 @@ Production read-only snapshot on Dec 24 showed migration 009500, all 11 schedule
 Guided AI sequences and single-step drafts reject recognized numeric claims missing from the brief. Campaign review and agent inspection flag figures for human verification. This lexical check can miss wording, HTML and changed context. Verify sources manually. The mailbox planner now checks workspace inventory and shows optional time-limited estimates. No purchasing or provisioning is enabled.
 
 Local production build, TypeScript and 1,088 existing tests passed. Source lint had seven existing warnings. Synthetic checks covered unsupported figures, expired sample approvals, city accents, duplicates and exclusions. Real supplier coverage, live delivery, buyer demand and legal approval remain open.
+
+### Dec 24 · First-sale release checks
+
+The expanded production read-only check found two active campaigns with incompatible assignments and one with no active sender. None of the three had an active, compatible, unpaused replacement in its workspace. There were zero active enrollments and no queued or uncertain attempts. No production settings changed. Resolve assignments, verify hosted recovery and run the [controlled delivery checks](FIRST_SALE_RELEASE_RUN.md#reconcile-a-dedicated-delivery-run) before approving release.
+
+The dashboard, REST and MCP now identify sender issues and unfinished copy. The owner pause is separate from other settings. Local checks covered the three-migration restore, stale hold release, simulated delivery stops, duplicate detection and campaign inspection with mocked workspace reads. These changes use the existing campaign, mailbox, delivery and workspace tables. No fourth migration is required.

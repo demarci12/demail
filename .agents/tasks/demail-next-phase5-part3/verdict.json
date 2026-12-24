@@ -1,0 +1,31 @@
+{
+  "verdict": "APPROVED",
+  "summary": "The Phase 5 part 3 diff (migrations 002700 agency_attach, 002800 agency_pools, 002900 connect_links and the matching app code) meets plan.md and the FEAT-001 to FEAT-004 acceptance criteria. pnpm typecheck and pnpm lint in demail-next exit 0, and node /tmp/demail-check/phase5p3.mjs exits 0 with 291 ok lines and OK. Every new org-owned table has RLS with owner/admin or member predicates, and anon has no access. accept_agency_attach is the only code that sets demail.attach_org, so it is the only path that attaches an existing workspace. The member OAuth flow still requires a signed-in user who matches the cookie and has an owner or admin role, while connect links work without a session through a service-role lookup and an atomic consume. Tokens are stored only as sha256 and never logged. Names and labels are checked at write and cleaned at render. share_ai_key defaults to false. The previous release works on the new schema. The diff touches nothing outside demail-next, adds no em dash and no fork-origin name, and updates README and ROADMAP. The remaining findings are non-blocking: an inaccurate rollback note about AI pool enforcement, a prototype-key crash on the public connect page's error lookup, an undocumented migrations-before-deploy order, connect-link reconnects un-pausing a paused mailbox, and a README part 4 promise that the ROADMAP does not track.",
+  "findings": [
+    {
+      "severity": "non-blocking",
+      "file": "demail-next/docs/ROADMAP.md",
+      "detail": "The Part 3 'Rollout window' decision says pools and caps are not enforced after a rollback. Migrations are not reverted, so the redefined reserve_ai_call keeps refusing an agency's own workspace-key calls at monthly_ai_pool, and the old release reports that as the daily limit. Correct the note to say the agency AI pool still applies to the agency's own calls."
+    },
+    {
+      "severity": "non-blocking",
+      "file": "demail-next/src/app/connect/[token]/page.tsx",
+      "detail": "ERRORS[error] is a plain object lookup, so ?error=__proto__ returns Object.prototype. <Alert> cannot render it, and the public page for a valid link returns a server error. Use Object.hasOwn(ERRORS, error) or a Map."
+    },
+    {
+      "severity": "non-blocking",
+      "file": "demail-next/README.md",
+      "detail": "No upgrade order is documented. New code against the old schema fails send_pool_state for every workspace, so all campaign enrollments are deferred 60 minutes with an error log, and resolveAi throws provider for client workspaces without a key. State that migrations are applied before the new app deploys."
+    },
+    {
+      "severity": "non-blocking",
+      "file": "demail-next/src/lib/mail/connect.ts",
+      "detail": "storeConnectedMailbox sets status 'active' on an existing mailbox. Through a connect link, someone who is not a member and who controls the address can therefore resume a mailbox the workspace paused, and campaigns send from it again. Keep a paused status in the link flow, or document the behavior in the README Client connect links section."
+    },
+    {
+      "severity": "non-blocking",
+      "file": "demail-next/README.md",
+      "detail": "White-label 'Not changed yet' says sender names are planned for Phase 5 part 4, but the ROADMAP 'Part 4 plan' does not list sender names. Add the item to the ROADMAP or remove the promise from the README."
+    }
+  ]
+}

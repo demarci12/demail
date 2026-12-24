@@ -1,0 +1,1 @@
+{"line":"build-automations","branch":"line/build-automations","commit":"349c8dfb27e5a8f691c84a21ad7eeea27754296d","migrations":["20260101004800_automations.sql"],"new_cron_jobs":["demail-automations"],"checks":{"npm test":"527 passed (27 files)","tsc --noEmit":"clean","eslint .":"clean"}}

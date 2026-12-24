@@ -1,0 +1,24 @@
+{
+  "id": "FEAT-003",
+  "type": "feat",
+  "description": "Shared public brand components and a branded unsubscribe page. The logo and legal footer markup in src/app/f/[slug]/page.tsx moves to src/components/public-brand.tsx unchanged, and the unsubscribe page of a contact in an agency or client workspace shows the agency logo, privacy and terms links, the accent color on the button and the brand tab title and icon. No Powered by line is added there and the wording stays. No migration. Independent of FEAT-001 and FEAT-002; FEAT-004 reuses the components. Full spec: plan.md item 3.",
+  "status": "completed",
+  "steps": [
+    "New demail-next/src/components/public-brand.tsx (server components, `import type { Branding } from \"@/lib/branding\"`): BrandLogo({ brand }: { brand: Branding | null }) returns the exact `<img src={brand.logo_url} alt=\"\" referrerPolicy=\"no-referrer\" className=\"h-8 w-auto self-start\" />` with its eslint-disable comment when brand?.logo_url, else null; BrandFooter({ brand, poweredBy = true }) returns the exact footer div from the forms page (Privacy and Terms links with target _blank rel 'noopener noreferrer', then 'Powered by Demail' when poweredBy && !brand?.hide_powered_by), or null when there is nothing to show.",
+    "demail-next/src/app/f/[slug]/page.tsx: replace the inline logo and footer with <BrandLogo brand={brand} /> and <BrandFooter brand={brand} />; remove the now unused legal array; rendered markup must stay identical.",
+    "demail-next/src/app/unsubscribe/[token]/page.tsx: when verifyUnsubscribe(token) returns a value, const brand = await getPublicBranding(parsed.orgId), else null. Render <BrandLogo brand={brand} /> inside the Card above the h1, give the Unsubscribe Button style={{ backgroundColor: brand.accent_color }} only when brand is set, and render <BrandFooter brand={brand} poweredBy={false} /> after the Card inside main (switch main to a flex-col layout that keeps the card centered). Add generateMetadata({ params }) that verifies the token and returns { title: brand.brand_name, icons: brand.logo_url ? { icon: brand.logo_url } : undefined } when branded and {} otherwise (mirrors src/app/app/layout.tsx). Keep every sentence and the POST-only unsubscribe behavior unchanged.",
+    "demail-next/README.md White-label section: 'What it changes' adds that the unsubscribe page of contacts in these workspaces shows the logo, privacy and terms links and accent color, and the tab title and icon; 'Not changed yet' becomes: the sign-in page, a custom domain and sender names stay as they are, planned for Phase 5 part 4."
+  ],
+  "acceptance_criteria": [
+    "`cd demail-next && pnpm typecheck && pnpm lint` exit 0",
+    "`cd /tmp/demail-check && node phase5p3.mjs` still exits 0 with OK",
+    "src/app/f/[slug]/page.tsx renders the same logo and footer markup as before (same classes, attributes and text)",
+    "The unsubscribe page for a workspace without branding renders the same text and structure as before, with no Powered by line"
+  ],
+  "verification": [
+    "cd /Users/martondeak/Developer/demail/demail/demail-next && pnpm typecheck && pnpm lint",
+    "cd /tmp/demail-check && node phase5p3.mjs"
+  ],
+  "blocked_reason": null,
+  "findings": "src/components/public-brand.tsx exports BrandLogo({ brand }) and BrandFooter({ brand, poweredBy = true }), both take Branding | null and return null when empty; import { BrandFooter, BrandLogo } from \"@/components/public-brand\". Forms page uses both with unchanged markup (legal array removed). Unsubscribe page: main is now 'mx-auto flex min-h-screen max-w-md flex-col justify-center p-6', BrandLogo first in the Card, button accent only when branded, BrandFooter poweredBy={false} after the Card, generateMetadata via verifyUnsubscribe + getPublicBranding. No migration and no check-script section added; phase5p3.mjs unchanged and still prints OK (261 ok lines). README White-label: unsubscribe sentence appended to 'What it changes'; 'Not changed yet' now lists sign-in page, custom domain, sender names, planned for Phase 5 part 4. Release line in README still says part 3 is next and 'Not included yet' still lists branded unsubscribe pages: FEAT-004 owns those edits."
+}

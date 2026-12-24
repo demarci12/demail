@@ -1,0 +1,11 @@
+{
+  "line": "forms",
+  "branch": "line/forms",
+  "commit": "4931a79cddddbf67be6da946f95f7e2c954ee36b",
+  "checks": {
+    "tsc": "npx tsc --noEmit clean",
+    "eslint": "npx eslint . clean",
+    "pglite": "all 41 migrations applied; 96 assertions pass (RLS, grants, guard trigger, quotas, double opt-in, notifications, claim caps, file deletion queue)",
+    "not_run": "no browser or live Supabase/Resend/Storage test; upload and signed-URL code paths are untested end to end"
+  }
+}

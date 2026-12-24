@@ -1,0 +1,25 @@
+{
+  "verdict": "APPROVED",
+  "findings": [
+    {
+      "severity": "non-blocking",
+      "file": "demail-next/src/lib/forms/token.ts",
+      "summary": "clientIp trusts X-Real-IP and the first X-Forwarded-For entry, which a client can forge on a self-host without an overwriting proxy (or behind nginx appending to X-Forwarded-For), so one sender can rotate past the 5 per hour per-IP limit; the README only describes the no-header case. Document that the limit relies on a proxy that overwrites these headers (Vercel does), or add an optional trusted-proxy setting."
+    },
+    {
+      "severity": "non-blocking",
+      "file": "demail-next/src/lib/input.ts",
+      "summary": "validateSubmission applies isSafeName/isSafeCompany to name and company answers but not to text answers mapped to a custom field; those merge into contacts.custom_fields and become merge fields (linkified in plain-text mail), so with enrollment on and a template using that key anyone can send their own link from the customer's mailbox to any address. Apply a link/address check to custom-mapped text answers or keep form-sourced custom fields out of merge data."
+    },
+    {
+      "severity": "non-blocking",
+      "file": "demail-next/supabase/migrations/20260101002400_agencies.sql",
+      "summary": "Names now shown across tenants (agency name to client members, client names to agency staff, brand name as client sidebar label and tab title) are checked with isSafeName only in Server Actions; create_client_workspace, the organizations.name column grant, org_branding RLS writes and create_organization accept any text within the length check. Add a database check against control and bidi characters, or run cleanText at render for names read from another tenant."
+    },
+    {
+      "severity": "non-blocking",
+      "file": "demail-next/src/lib/crm/run.ts",
+      "summary": "retrySkipped runs only when conn.push_replies is on, but Settings, CRM shows Retry regardless and reports a retry within 5 minutes, so flagged rows wait silently while push is off. Hide or disable Retry when push is off, or run retrySkipped independently of push_replies, or say so in the message."
+    }
+  ]
+}

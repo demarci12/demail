@@ -1,0 +1,14 @@
+{
+  "line": "build-smtp",
+  "branch": "line/build-smtp",
+  "commit": "a708b29005207c7506cf25644975b2852afe1793",
+  "migrations": ["20260101004600_smtp_imap_mailboxes.sql"],
+  "new_env": ["IMAP_TICK_FETCH", "POLLER_TOKEN"],
+  "checks": {
+    "npm test": "26 files passed, 521 tests passed (17 new in tests/unit/smtp-imap.test.ts)",
+    "npx tsc --noEmit": "clean",
+    "npx eslint .": "clean"
+  },
+  "notes": "New dependencies: nodemailer, @types/nodemailer (dev). IMAP client is in-house (no imapflow). Not pushed, not merged, not deployed. Untested against real servers.",
+  "rollback": "Previous release ignores provider smtp in sync claims, but its send tick would route an smtp mailbox through Resend. Do not create smtp mailboxes before every instance runs this release."
+}

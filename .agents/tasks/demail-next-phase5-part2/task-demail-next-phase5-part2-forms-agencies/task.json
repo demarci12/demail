@@ -1,0 +1,7 @@
+{
+  "task_id": "task-demail-next-phase5-part2-forms-agencies",
+  "task_description": "demail-next Phase 5 part 2: persist HubSpot skipped replies until retried or dismissed (review carry-over), hosted lead-capture forms (builder, public page, embed, spam protection, rate limits, label and optional campaign enrollment), agencies with client workspaces that agency staff reach with their agency role, and agency white-label (brand name, logo, accent, support and legal links, Powered by toggle) applied to the dashboard and hosted forms. README and ROADMAP updated; the rest of part 2 moves to a Phase 5 part 3 entry. Full scope and decisions: /Users/martondeak/Developer/demail/demail/.agents/tasks/demail-next-phase5-part2/plan.md",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004", "FEAT-005"],
+  "blocked_reason": null
+}

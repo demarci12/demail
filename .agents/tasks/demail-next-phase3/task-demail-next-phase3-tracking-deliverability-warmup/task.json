@@ -1,0 +1,7 @@
+{
+  "task_id": "task-demail-next-phase3-tracking-deliverability-warmup",
+  "task_description": "Roadmap Phase 4 (part 1) for demail-next: open and click tracking, deliverability basics (bounce and complaint rates, SPF/DKIM/DMARC checks, health bands with auto throttle and pause, dashboard) and warmup between an organization's own Gmail and Microsoft mailboxes. Plan: /Users/martondeak/Developer/demail/demail/.agents/tasks/demail-next-phase3/plan.md",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004"],
+  "blocked_reason": null
+}

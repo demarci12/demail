@@ -1,0 +1,7 @@
+{
+  "task_id": "task-demail-next-phase5-part4-site-portal",
+  "task_description": "demail-next Phase 5 part 4: website tracking (snippet with ask and record consent modes, GPC honored, public collect endpoint through service-only record_site_view, visitor to contact matching through counted email clicks, Website page, visits on the contact timeline, bounded retention, no IP stored; migration 20260101003100) and a custom portal domain with a branded sign-in page (portal_domains with DNS TXT verification, branded login and signup on a verified agency host, auth callback and confirmation link kept on that host, operator steps documented; migration 20260101003200). Forms extras and the visited-site condition move to a new ROADMAP 'Part 5 plan'. Full spec: /Users/martondeak/Developer/demail/demail/.agents/tasks/demail-next-phase5-part4/plan.md.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002"],
+  "blocked_reason": null
+}

@@ -1,0 +1,15 @@
+{
+  "line": "i18n2",
+  "branch": "line/i18n2",
+  "commit": "0bc4cfc2b6622461fc4bd7d59d77e418f38401ca",
+  "checks": {"tsc": "clean", "eslint": "clean", "i18n:check": "ok, 1000 keys in en and hu", "browser": "not tested"},
+  "untranslated": [
+    "error and success messages that server actions put in the page address (validation, provider errors)",
+    "setup health check labels and hints (src/lib/health/setup.ts) and scheduler job labels (src/lib/health/jobs.ts)",
+    "DNS record notes on the deliverability page (src/lib/deliverability/dns.ts)",
+    "browser tab titles set through page metadata (connect link, confirm email)",
+    "FIELD_LABELS and similar English constants left in src/lib (segments rules, send rules, branch, ai shared) now unused by pages",
+    "emails sent by the app",
+    "form consent text and field labels (written by the form owner)"
+  ]
+}

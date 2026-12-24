@@ -1,0 +1,7 @@
+{
+  "task_id": "task-demail-next-phase5-ai-hubspot",
+  "task_description": "demail-next run 5: roadmap Phase 5 part 1 subset. AI foundation (OpenAI-compatible adapter, per-workspace settings off by default, sealed workspace keys, optional instance key, daily limits), AI step drafts and reply drafts that only send on a member's click, opt-in AI reply classification with a per-minute job, and HubSpot sync (private app token, contact pull, reply notes push). Hosted forms, agencies and white-label move to a new ROADMAP entry Phase 5 part 2. Plan and decisions: /Users/martondeak/Developer/demail/demail/.agents/tasks/demail-next-phase5/plan.md",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004"],
+  "blocked_reason": null
+}

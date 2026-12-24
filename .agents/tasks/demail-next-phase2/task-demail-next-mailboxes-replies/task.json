@@ -1,0 +1,7 @@
+{
+  "task_id": "task-demail-next-mailboxes-replies",
+  "task_description": "In demail-next (Next.js + Supabase): connect Gmail (Google OAuth) and Microsoft 365 (Graph OAuth) mailboxes with app-level AES-256-GCM encrypted tokens, send campaign mail through them with threading, per-mailbox cap and gap, sync replies by pg_cron-driven polling (Gmail history, Graph delta), stop campaigns on reply, and add an org-scoped unibox with Supabase Realtime plus reply and compose. Resend stays the default path. This is ROADMAP 'Phase 3: more mailboxes and replies' (the user's 'start phase 2' = next phase to build; ROADMAP 'Phase 2: richer campaigns' is deferred because it depends on this). SMTP/IMAP out of scope.",
+  "status": "pending",
+  "feature_order": ["FEAT-001", "FEAT-002", "FEAT-003", "FEAT-004"],
+  "blocked_reason": null
+}

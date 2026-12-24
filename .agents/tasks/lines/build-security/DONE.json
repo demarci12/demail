@@ -1,0 +1,1 @@
+{"line":"build-security","branch":"line/build-security","commit":"d82b88d869a5627ece15d5a7b1a273aea557293c","migrations":["20260101004500_viewer_role.sql","20260101004510_security_audit.sql"],"checks":"npm test 289 passed (pglite, 7 new db tests, 3 two-factor, 4 audit-meta); npx tsc --noEmit clean; npx eslint . clean. Not browser tested; MFA UI untested against a live Supabase."}

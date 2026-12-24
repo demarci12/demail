@@ -1,0 +1,29 @@
+{
+  "id": "FEAT-003",
+  "type": "feat",
+  "description": "Mailboxes, suppression page, campaigns with email/wait step builder and merge fields, Resend sending through /api/cron/send, unsubscribe link and page, README and ROADMAP. Depends on FEAT-001 and FEAT-002.",
+  "status": "completed",
+  "steps": [
+    "Add src/app/app/mailboxes (list, add sender identity: email, name, daily_limit, min_gap_seconds, status) and src/app/app/suppression (list, add manual, remove for admins).",
+    "Add src/app/app/campaigns: list, new, [id] page with steps builder (add/reorder/delete email and wait steps, merge field insert, preview against a sample contact), sender mailbox selection, enroll contacts (all or by label via rpc enroll_contacts), launch and pause (status change).",
+    "Add src/lib/merge.ts ({{first_name}}, {{company|fallback}}, no eval, missing field without fallback is an error), src/lib/unsubscribe.ts (HMAC sign/verify with UNSUBSCRIBE_SECRET), src/lib/email/resend.ts (Idempotency-Key, List-Unsubscribe and List-Unsubscribe-Post headers), src/lib/send/schedule.ts (timezone window, send_days bitmask) and src/lib/send/run.ts runSendTick following plan.md 'Sending flow'.",
+    "Add src/app/api/cron/send/route.ts (constant-time Bearer CRON_SECRET check, maxDuration 60), src/app/unsubscribe/[token]/page.tsx and src/app/api/unsubscribe/[token]/route.ts (POST one-click) writing suppressed_recipients and contacts.subscribed=false via the admin client.",
+    "Write demail-next/README.md following the outline in plan.md (free-tier setup end to end for Supabase, Vercel root directory demail-next, Resend, schedule.sql, env var table, design decisions: directory name, scheduling split, long-lived connection limitation) and demail-next/docs/ROADMAP.md. No em dashes, no prior product name; link to the root NOTICE instead of repeating it.",
+    "Run `rg -n -i 'warmbly' demail-next` and `rg -n '—' demail-next` (excluding node_modules, .next) and fix any hit. Commit: `git add demail-next` then one-line `feat: ...` commit, no body, no attribution; do not push; do not stage LICENSE."
+  ],
+  "acceptance_criteria": [
+    "Typecheck and lint pass",
+    "An unsubscribed or suppressed contact is never sent to and its enrollment is stopped",
+    "Every sent mail carries an unsubscribe link and List-Unsubscribe headers",
+    "Cron route returns 401 without the correct secret",
+    "README lets a new user go from zero to a running free-tier instance and records the three open-point decisions",
+    "ROADMAP.md lists later phases"
+  ],
+  "verification": [
+    "cd /Users/martondeak/Developer/demail/demail/demail-next && pnpm typecheck && pnpm lint",
+    "rg -n -i 'warmbly' demail-next --glob '!node_modules' --glob '!.next' prints nothing",
+    "git -C /Users/martondeak/Developer/demail/demail status --short shows only demail-next changes committed and the pre-existing LICENSE deletion untouched"
+  ],
+  "blocked_reason": null,
+  "findings": "Added mailboxes and suppression pages, campaigns (list, new, [id] with step builder up/down/delete, merge insert, preview against first org contact or built-in sample, sender selection, enroll all or by label via rpc enroll_contacts, launch/pause), src/lib/{merge,unsubscribe,unsubscribe-apply}.ts, src/lib/email/resend.ts, src/lib/send/{schedule,run}.ts, /api/cron/send (GET and POST, sha256 + timingSafeEqual Bearer check, 401 otherwise, maxDuration 60), /unsubscribe/[token] (GET never unsubscribes, a server action confirms) and POST /api/unsubscribe/[token]. Unsubscribe token is orgId.contactId.hmac. Steps editable only while campaign is not active (positions shift under in-flight enrollments); reorder uses a temp position. Sender checks unsubscribed/suppressed first and stops the enrollment, logs a skipped message. No migrations changed, so no new DB verification (FEAT-001 pglite check stands). Verified: pnpm typecheck and pnpm lint pass; throwaway node smoke of schedule.ts and merge.ts outside the repo gave correct window, tz day start and fallback/missing results; grep for the prior product name and em dashes prints nothing (rg not installed, used grep). Not run against live Supabase/Resend. README and docs/ROADMAP.md written. Commit on current branch, not pushed; LICENSE deletion untouched."
+}

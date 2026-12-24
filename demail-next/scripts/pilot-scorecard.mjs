@@ -51,11 +51,29 @@ select c.organization_id,c.cash,c.eligible,c.renewed,
   (select coalesce(sum(calls),0) from public.enrichment_usage where organization_id=c.organization_id
      and day>='${start}' and day<'${end}') enrichment_calls
 from customers c,period order by c.organization_id`;
-const { rows, target } = JSON.parse(execFileSync("supabase",["db","query","--remote="+project,"--read-only",sql],{
-  encoding:"utf8",stdio:["ignore","pipe","inherit"],timeout:30000,
-}));
-if (target && target.project_ref !== project) throw Error("Unexpected project");
-if (!Array.isArray(rows)) throw Error("Missing operator report");
+function query(statement) {
+  const { rows, target } = JSON.parse(execFileSync("supabase",["db","query","--remote="+project,"--read-only",statement],{
+    encoding:"utf8",stdio:["ignore","pipe","inherit"],timeout:30000,
+  }));
+  if (target && target.project_ref !== project) throw Error("Unexpected project");
+  if (!Array.isArray(rows)) throw Error("Missing operator report");
+  return rows;
+}
+const rows = query(sql);
+const available = query("select to_regclass('public.pilot_feedback') is not null as enabled")[0]?.enabled;
+const feedback = available ? query(`with latest as (
+  select distinct on (f.order_id) f.answer
+  from public.pilot_feedback f join public.outreach_orders o
+    on o.id=f.order_id and o.organization_id=f.organization_id
+  where f.created_at>='${start}T00:00:00Z' and f.created_at<least(now(),'${end}T00:00:00Z'::timestamptz)
+    and o.status in ('paid','closed')
+  order by f.order_id,f.created_at desc,f.id desc
+)
+select count(*) as responses, count(*) filter(where answer='continue') as interested,
+  count(*) filter(where answer='undecided') as undecided,
+  count(*) filter(where answer='price') as price, count(*) filter(where answer='results') as results,
+  count(*) filter(where answer='setup') as setup, count(*) filter(where answer='timing') as timing,
+  count(*) filter(where answer='other') as other from latest`)[0] : null;
 const sum = field => rows.reduce((n,r)=>n+Number(r[field]??0),0);
 const missing = rows.filter(r=>!manual?.costs_cents[r.organization_id]).length;
 if (manual && Object.keys(manual.costs_cents).some(id=>!rows.some(r=>r.organization_id===id))) throw Error("Cost ledger contains a workspace outside the paid cohort");
@@ -79,6 +97,7 @@ console.log(JSON.stringify({start,end_exclusive:end,as_of:new Date().toISOString
   qualified_demos:manual?.qualified_demos??null,paying_workspaces:paid,cash_usd:cash/100,
   workspaces_with_sends:rows.filter(r=>Number(r.sent)>0).length,sent:sum("sent"),unique_repliers_per_workspace:sum("replied"),
   bounces:sum("bounces"),campaign_meetings:sum("meetings"),qualified_conversations:manual?.qualified_conversations??null,
+  owner_feedback:feedback,
   renewal_intentions:manual?.renewal_intentions??null,expired_orders:sum("eligible"),renewals:sum("renewed"),
   contribution_usd:contribution===null?null:contribution/100,margin_percent:margin===null?null:Math.round(margin*10000)/100,
   ai_calls:sum("ai_calls"),tokens:sum("tokens"),enrichment_calls:sum("enrichment_calls"),actions,

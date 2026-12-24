@@ -81,3 +81,11 @@ After rights review, run `node scripts/compare-hu-sources.mjs /private/path/comp
 ```
 
 Remove excluded IDs from the sample. Coverage includes ambiguous matches. A usable match requires a unique record, matching city, independent verification and a recent date. Inspect both regions separately. Zero usable records gives an undefined unit cost. Validate each source on the same business mix before a purchase. Comparison rights alone grant no outreach, import or resale approval.
+
+## Renewal review
+
+On day 27, ask the workspace owner to open Settings → Billing and compare the period’s sends, distinct replying contacts and campaign meetings with the agreed objective. A booking is counted when created during the paid window, excluding canceled meetings and no-shows. Confirm actual conversations and held meetings separately. Owners may update the answer during the paid period. If two owners disagree, a stale submission prompts a review. Repeating the current answer records no duplicate.
+
+The scorecard reports owner_feedback using the latest answer submitted per order inside the selected UTC window. Use a cumulative window for the pilot review. Do not add weekly answers together or combine them with interview-based renewal_intentions. The same owner can appear in both. Null means the feedback migration is unavailable. Zero responses means the feature is present and no answer was recorded in the window. Only settled follow-on orders count toward renewals. Review price, results, setup, timing and other objections before changing the offer.
+
+The owner export includes order references, answer history and timestamps through workspace row policies. It omits the author ID. Responses are separate from invoices and never start a second paid period.

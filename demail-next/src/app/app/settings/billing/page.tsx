@@ -1,3 +1,4 @@
+import { PilotFeedback } from "./pilot-feedback";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
@@ -26,13 +27,13 @@ async function requestInvoice(data: FormData) {
   redirect(billingPath);
 }
 
-export default async function Billing({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function Billing({ searchParams }: { searchParams: Promise<{ error?: string; feedback?: string }> }) {
   if (!(await canOrder())) redirect("/app");
   const { supabase, org, user } = await getOrgContext();
   const locale = await getLocale();
   const t = await getT();
   const contact = salesContact();
-  const { error: issue } = await searchParams;
+  const { error: issue, feedback } = await searchParams;
   const { data: order, error } = await supabase
     .from("outreach_orders")
     .select("*")
@@ -92,6 +93,9 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
           </a>
         )}
       </Card>
+      {order?.paid_at && period && (
+        <PilotFeedback order={order.id} active={period.status === "paid"} notice={feedback} />
+      )}
       <div>
         <Link href="/app" className={buttonClass("secondary")}>
           {t("sale.setup")} →

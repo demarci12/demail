@@ -38,3 +38,7 @@ A tulajdonos vagy a rendszergazda a **Beállítások → API** menüben hozhat l
 Ellenőrzéshez elegendő a `mailboxes:read` és a `campaigns:read` jogosultság. Piszkozat készítéséhez használja a `campaigns:write` jogosultságot. A névjegyekhez csak a feladathoz szükséges hozzáférést adja meg.
 
 Először futtassa a `mailbox_readiness` műveletet, és ellenőrizze a munkaterületet. A `list_mailboxes` eredményében keresse a `campaign_sender_available` jelölést. A `list_campaigns` eredményében a `sender_issue` mutatja a feladóval kapcsolatos problémát. Javítás után ismételje meg az `inspect_campaign_launch` ellenőrzést. Az indítást ember hagyja jóvá. Ha ugyanazt a mentést meg kell ismételni, használja az eredeti adatokat és az eredeti idempotenciakulcsot.
+
+## A fizetett időszak értékelése
+
+A **Beállítások → Számlázás** oldalon ellenőrizheti, hány levelet küldtek, hányan válaszoltak és hány találkozót foglaltak a fizetett időszakban. A munkaterület tulajdonosa jelezheti, hogy szeretné-e folytatni, és az időszak végéig módosíthatja válaszát. A visszajelzés nem változtatja meg a számlázást vagy a küldést. Új időszakra az előző megrendelés lezárása után kérhet számlát.

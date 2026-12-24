@@ -12,6 +12,7 @@ const t = (table: string, columns: string, order = "id", scope?: ExportScope): E
 });
 
 export const EXPORT_TABLES: readonly ExportTable[] = [
+  t("pilot_feedback", "id,organization_id,order_id,answer,created_at"),
   t("outreach_orders", "id,organization_id,created_at,amount_usd,days,status,paid_at"),
   t("organizations", "id,name,is_agency,agency_id,created_at,updated_at", "id", "self"),
   t("organization_members", "organization_id,user_id,role,created_at", "user_id"),

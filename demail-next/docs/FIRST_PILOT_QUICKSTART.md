@@ -54,3 +54,7 @@ For MCP, provide the following optional argument alongside the CSV and idempoten
 ```
 
 Retry with identical arguments. For a different batch use a fresh key. Check `import_origin` and `subscribed` with `get_contact` or the contact page. Only use `consent` or `other` when you have documented permission for the entire batch. Include a short `reference` pointing to evidence held separately. Keep personal notes and credentials out of these fields.
+
+## Review your paid period
+
+In **Settings → Billing**, review the messages sent, contacts who replied and meetings booked during your paid period. A workspace owner can indicate whether they want to continue and update that answer until the period ends. Feedback has no effect on billing or sending. To purchase another period, request a new invoice once the previous order has been closed.

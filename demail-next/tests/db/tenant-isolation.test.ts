@@ -71,6 +71,7 @@ const calls: Record<string, () => [string, unknown[]] | null> = {
   my_workspaces: () => ["", []],
   readable_org_ids: () => ["", []],
   queue_contact_research: () => ["$1, $2::uuid[], 'en', true", [org, `{${contact}}`]],
+  save_pilot_feedback: () => ["$1, $2, null, 'continue'", [org, randomUUID()]],
   set_agency_mode: () => ["$1, true", [org]],
   undo_promotion: () => ["$1", [step]],
   workspace_agency: () => ["$1", [org]],

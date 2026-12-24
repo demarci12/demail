@@ -1,4 +1,4 @@
-import { supportsCampaigns } from "@/lib/send/provider-policy";
+import { campaignSenderAvailable, healthPaused, supportsCampaigns } from "@/lib/send/provider-policy";
 import { canOrder } from "@/lib/sales";
 import { billingPath } from "@/lib/outreach-plan";
 import Link from "next/link";
@@ -111,7 +111,7 @@ async function HomeChecklist() {
   const { supabase, org, canManage } = await getOrgContext();
   const t = await getT();
   const [mailboxes, servers, contacts, campaigns, launched, beat] = await Promise.all([
-    supabase.from("mailboxes").select("id, email, provider, status, warmup_enabled, reply_to, last_synced_at").eq("organization_id", org.id).eq("status", "active").in("provider", ["google", "microsoft", "smtp"]),
+    supabase.from("mailboxes").select("id, email, provider, status, warmup_enabled, reply_to, last_synced_at, mailbox_health(band)").eq("organization_id", org.id).eq("status", "active").in("provider", ["google", "microsoft", "smtp"]),
     supabase.from("mailbox_servers").select("mailbox_id, smtp_host, imap_host").eq("organization_id", org.id),
     supabase.from("contacts").select("id", { count: "exact", head: true }).eq("organization_id", org.id),
     supabase.from("campaigns").select("id", { count: "exact", head: true }).eq("organization_id", org.id),
@@ -127,14 +127,17 @@ async function HomeChecklist() {
   // Shown only while a sending mailbox cannot be read, so replies are never silently missed.
   const unread = (mailboxes.data ?? []).find((m) => m.provider === "smtp" && deaf.has(m.id));
   const warmup = warmupSetup((mailboxes.data ?? []).filter((m) => canWarm(m.provider, imap.has(m.id))));
+  const senders = (mailboxes.data ?? []).map(m => ({ ...m, mailbox_servers: serverOf.get(m.id) ?? null }));
+  const ready = senders.some(campaignSenderAvailable);
+  const reviewHealth = !ready && senders.some(m => supportsCampaigns(m) && healthPaused(m.mailbox_health));
   const steps: Step[] = [
     {
       key: "mailbox",
       title: t("home.mailbox.title"),
-      text: t(canManage ? "home.mailbox.text" : "home.mailbox.memberText"),
-      href: "/app/mailboxes",
-      cta: t(canManage ? "home.mailbox.cta" : "nav.mailboxes"),
-      done: (mailboxes.data ?? []).some((m) => supportsCampaigns({ ...m, mailbox_servers: serverOf.get(m.id) ?? null })),
+      text: t(reviewHealth ? "rv.healthPaused" : canManage ? "home.mailbox.text" : "home.mailbox.memberText"),
+      href: reviewHealth ? "/app/deliverability" : "/app/mailboxes",
+      cta: t(reviewHealth ? "nav.deliverability" : canManage ? "home.mailbox.cta" : "nav.mailboxes"),
+      done: ready,
     },
     ...(canManage && unread
       ? [{ key: "inbox", title: t("home.inbox.title"), text: t(serverOf.get(unread.id)?.smtp_host === "smtp.resend.com" ? "home.inbox.textResend" : "home.inbox.text", { email: unread.email }), href: `/app/mailboxes/inbox/${unread.id}`, cta: t("home.inbox.cta"), done: false } satisfies Step]

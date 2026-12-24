@@ -1,7 +1,7 @@
 "use server";
 
 import { unsupportedFigures } from "@/lib/ai/claims";
-import { ACTIVE_SENDER_FIELDS, assignmentProblem, launchSenderProblem, SENDER_PROVIDER_FIELDS, supportsCampaigns } from "@/lib/send/provider-policy";
+import { ACTIVE_SENDER_FIELDS, assignmentProblem, launchSenderProblem, SENDER_PROVIDER_FIELDS, campaignSenderAvailable } from "@/lib/send/provider-policy";
 import { parseStepFields, stepFields } from "@/lib/campaign-step-fields";
 import { readRules } from "@/lib/segments/rules";
 import { revalidatePath } from "next/cache";
@@ -51,8 +51,8 @@ export async function createCampaign(formData: FormData) {
   const { data, error } = await supabase.from("campaigns").insert({ ...parsed.data, organization_id: org.id }).select("id").single();
   if (error || !data) redirect("/app/campaigns/new?error=" + encodeURIComponent("Could not create the campaign."));
   // With exactly one active mailbox there is nothing to choose, so it starts as the sender.
-  const { data: active } = await supabase.from("mailboxes").select(SENDER_PROVIDER_FIELDS).eq("organization_id", org.id).eq("status", "active").limit(2);
-  if (active?.length === 1 && supportsCampaigns(active[0])) {
+  const { data: active } = await supabase.from("mailboxes").select("id, status, provider, mailbox_servers(smtp_host), mailbox_health(band)").eq("organization_id", org.id).eq("status", "active").limit(2);
+  if (active?.length === 1 && campaignSenderAvailable(active[0])) {
     const { error: senderError } = await supabase.rpc("replace_campaign_senders", { p_org: org.id, p_campaign: data.id, p_mailbox_ids: [active[0].id] });
     if (senderError) console.error("default campaign sender failed", senderError.code);
   }

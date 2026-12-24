@@ -9,7 +9,7 @@ import { matchInbound } from "@/lib/sync/match";
 import type { Inbound } from "@/lib/sync/types";
 
 type Row = Record<string, unknown>;
-// Answers eq and in filters from plain rows, which is all these two functions ask for.
+// Answers eq, escaped literal ilike and in filters from plain rows, which is all these two functions ask for.
 function fake(tables: Record<string, Row[]>) {
   const from = (table: string) => {
     let rows = tables[table] ?? [];
@@ -17,6 +17,11 @@ function fake(tables: Record<string, Row[]>) {
       select: () => query,
       limit: () => query,
       eq: (column: string, value: unknown) => { rows = rows.filter((r) => r[column] === value); return query; },
+      ilike: (column: string, value: string) => {
+        const literal = value.replace(/\\([\\%_])/g, "$1").toLowerCase();
+        rows = rows.filter(r => String(r[column]).toLowerCase() === literal);
+        return query;
+      },
       in: (column: string, values: unknown[]) => { rows = rows.filter((r) => values.includes(r[column])); return query; },
       maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
       then: (done: (r: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(done),

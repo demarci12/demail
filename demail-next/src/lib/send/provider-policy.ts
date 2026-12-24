@@ -60,6 +60,11 @@ export function healthPaused(health: unknown) {
 export const NO_ACTIVE_SENDER = "Activate at least one assigned sender before sending.";
 const PAUSED_SENDERS = "All active campaign senders are paused. Review Deliverability before launch.";
 
+// Draft assignments may be preserved while a mailbox recovers. Never recommend it during a pause.
+export function campaignSenderAvailable(mailbox: { status: string; mailbox_health: unknown; mailbox_servers: unknown }) {
+  return mailbox.status === "active" && !healthPaused(mailbox.mailbox_health) && supportsCampaigns(mailbox);
+}
+
 export function launchSenderProblem(rows: unknown, count: number | null) {
   const problem = campaignProviderProblem(rows, count);
   if (problem) return problem;

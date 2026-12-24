@@ -156,7 +156,7 @@ const tools = [
   },
   {
     name: "mailbox_readiness",
-    description: "Check campaign_sender_available and follow connection_handoff if false. Stored configuration only.",
+    description: "Check campaign_sender_id and campaign_sender_available. For health_paused review Deliverability. Follow connection_handoff, then repeat this check. Stored configuration and health only.",
     inputSchema: z.toJSONSchema(readinessArgs),
     annotations: { readOnlyHint: true },
   },

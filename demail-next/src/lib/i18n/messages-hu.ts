@@ -488,6 +488,8 @@ export const messagesHu: Record<string, string> = {
   "The base URL must not contain a query or fragment": "Az alap-URL nem tartalmazhat lekérdezést vagy töredéket.",
   "The base URL must point at a public host": "Az alap-URL nyilvános címre mutasson.",
   "Only Google, Microsoft and SMTP mailboxes can send from the unibox": "A közös postaládából csak Google-, Microsoft- és SMTP-postafiók küldhet.",
+  "Could not check sender health": "Nem sikerült ellenőrizni a feladó állapotát.",
+  "Sending is paused for this mailbox. Check Deliverability": "A postafiók küldése szünetel. Ellenőrizze a kézbesíthetőséget.",
   "This mailbox is not active": "Ez a postafiók nem aktív.",
   "Could not check the suppression list": "A tiltólistát nem sikerült ellenőrizni.",
   "That address is on the suppression list": "Ez a cím szerepel a tiltólistán.",

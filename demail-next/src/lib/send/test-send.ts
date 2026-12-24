@@ -1,3 +1,4 @@
+import { recipientBlock } from "@/lib/mail/recipient-block";
 import "server-only";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -16,8 +17,14 @@ export async function sendStepTest(
 ): Promise<SendOutcome> {
   if (mailbox.status !== "active") return { ok: false, retryable: false, message: "This mailbox is not active" };
   const to = input.to.trim().toLowerCase();
-  const { data: suppressed } = await admin.from("suppressed_recipients").select("id, expires_at").eq("organization_id", mailbox.organization_id).eq("email", to);
-  if ((suppressed ?? []).some((s) => !s.expires_at || new Date(s.expires_at) > new Date())) return { ok: false, retryable: false, message: "That address is on the suppression list" };
+  const [health, block] = await Promise.all([
+    admin.from("mailbox_health").select("band").eq("organization_id", mailbox.organization_id)
+      .eq("mailbox_id", mailbox.id).maybeSingle(),
+    recipientBlock(admin, mailbox.organization_id, to),
+  ]);
+  if (block) return block;
+  if (health.error) return { ok: false, retryable: true, message: "Could not check sender health" };
+  if (health.data?.band === "paused") return { ok: false, retryable: false, message: "Sending is paused for this mailbox. Check Deliverability" };
   const base = input.baseUrl.replace(/\/$/, "");
   const link = `${base}/unsubscribe/preview`;
   const sigPlain = mailbox.signature_plain ? `\n\n${mailbox.signature_plain}` : "";

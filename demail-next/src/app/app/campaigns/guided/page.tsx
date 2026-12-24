@@ -1,4 +1,4 @@
-import { supportsCampaigns } from "@/lib/send/provider-policy";
+import { campaignSenderAvailable, healthPaused, supportsCampaigns } from "@/lib/send/provider-policy";
 import { redirect } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -16,7 +16,7 @@ export default async function GuidedCampaign({ searchParams }: { searchParams: P
   if (!canWrite) redirect("/app/campaigns");
   const [t, locale] = await Promise.all([getT(), getLocale()]);
   const [mailboxes, labels, segments, contacts, saved, customFields] = await Promise.all([
-    supabase.from("mailboxes").select("id, email, from_name, status, provider, mailbox_servers(smtp_host)").eq("organization_id", org.id).order("email"),
+    supabase.from("mailboxes").select("id, email, from_name, status, provider, mailbox_servers(smtp_host), mailbox_health(band)").eq("organization_id", org.id).order("email"),
     supabase.from("labels").select("id, name").eq("organization_id", org.id).order("name"),
     supabase.from("segments").select("id, name").eq("organization_id", org.id).order("name"),
     supabase.from("contacts").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("subscribed", true),
@@ -37,7 +37,7 @@ export default async function GuidedCampaign({ searchParams }: { searchParams: P
         error={error ?? null}
         canManage={canManage}
         templates={campaignTemplates(locale)}
-        mailboxes={(mailboxes.data ?? []).filter(supportsCampaigns).map((m) => ({ id: m.id, email: m.email, name: m.from_name, active: m.status === "active" }))}
+        mailboxes={(mailboxes.data ?? []).filter(supportsCampaigns).map((m) => ({ id: m.id, email: m.email, name: m.from_name, active: campaignSenderAvailable(m), paused: healthPaused(m.mailbox_health) }))}
         labels={labels.data ?? []}
         segments={segments.data ?? []}
         contactCount={contacts.count ?? 0}

@@ -1,3 +1,4 @@
+import { recipientBlock } from "./recipient-block";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
@@ -14,14 +15,8 @@ export async function sendManual(
   if (mailbox.provider !== "google" && mailbox.provider !== "microsoft" && mailbox.provider !== "smtp") return { ok: false, retryable: false, message: "Only Google, Microsoft and SMTP mailboxes can send from the unibox" };
   if (mailbox.status !== "active") return { ok: false, retryable: false, message: "This mailbox is not active" };
   const to = input.to.trim().toLowerCase();
-  const [people, domains] = await Promise.all([
-    admin.from("suppressed_recipients").select("expires_at").eq("organization_id", mailbox.organization_id).eq("email", to),
-    admin.from("suppressed_domains").select("id").eq("organization_id", mailbox.organization_id).eq("domain", to.slice(to.lastIndexOf("@") + 1)).limit(1),
-  ]);
-  if (people.error || domains.error) return { ok: false, retryable: true, message: "Could not check the suppression list" };
-  // A block with an end date stops counting once it has passed, as in campaigns.
-  if (people.data.some((r) => !r.expires_at || new Date(r.expires_at) > new Date())) return { ok: false, retryable: false, message: "That address is on the suppression list" };
-  if (domains.data.length > 0) return { ok: false, retryable: false, message: "That domain is on the suppression list" };
+  const block = await recipientBlock(admin, mailbox.organization_id, to);
+  if (block) return block;
   const mail = {
     from: mailbox.from_name ? `${mailbox.from_name} <${mailbox.email}>` : mailbox.email,
     to,

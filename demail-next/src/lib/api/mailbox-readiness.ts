@@ -1,4 +1,4 @@
-import { supportsCampaigns } from "@/lib/send/provider-policy";
+import { campaignSenderAvailable, supportsCampaigns } from "@/lib/send/provider-policy";
 import { mailEnv, oauthProviders } from "@/lib/env";
 import { describeReplyTransport } from "@/lib/mail/reply-transport";
 import { dbFail } from "./handler";
@@ -28,13 +28,15 @@ export async function readMailboxReadiness(db: ScopedDb, orgId: string) {
     ...(oauth.microsoft ? [{ provider: "microsoft", user_action: "provider_consent" }] : []),
     ...(mailEnv().MAILBOX_ENCRYPTION_KEY ? [{ provider: "smtp", user_action: "enter_credentials_in_dashboard" }] : []),
   ];
-  const connectedMailbox = connected.candidate ?? connected.first;
+  const connectedMailbox = connected.candidate ?? connected.paused ?? connected.first;
   const reply = connectedMailbox ? describeReplyTransport(connectedMailbox) : null;
   return {
     ...mailboxReadiness(Boolean(active.data?.length), Boolean(existing.data?.length)),
     workspace_id: orgId,
     active_connected_mailbox_available: Boolean(connectedMailbox),
     campaign_sender_available: Boolean(connected.candidate),
+    campaign_sender_id: connected.candidate?.id ?? null,
+    campaign_sender_issue: connected.candidate ? null : connected.paused ? "health_paused" : "no_compatible_sender",
     reply_sync_evidence: connectedMailbox && reply ? {
       mailbox_id: connectedMailbox.id,
       provider: connectedMailbox.provider,
@@ -44,7 +46,12 @@ export async function readMailboxReadiness(db: ScopedDb, orgId: string) {
       ...(reply.resendSetupIssue ? { resend_setup_issue: reply.resendSetupIssue } : {}),
     } : null,
     connection_methods: methods,
-    connection_handoff: connected.candidate ? null : {
+    connection_handoff: connected.candidate ? null : connected.paused ? {
+      action: "review_sender_health",
+      path: "/app/deliverability",
+      select_workspace_id: orgId,
+      resume_with: "mailbox_readiness",
+    } : {
       action: methods.length ? "open_mailbox_settings_in_workspace" : "ask_instance_operator_to_enable_mailbox_connections",
       path: methods.length ? "/app/mailboxes" : null,
       required_workspace_role: "owner_or_admin",
@@ -57,6 +64,8 @@ export async function readMailboxReadiness(db: ScopedDb, orgId: string) {
 type Connected = {
     id: string;
     provider: "google" | "microsoft" | "smtp";
+    status: string;
+    mailbox_health: unknown;
     last_synced_at: string | null;
     email: string;
     reply_to: string | null;
@@ -66,14 +75,16 @@ type Connected = {
 // A recently synced transactional sender must not hide a campaign mailbox.
 async function readConnected(db: ScopedDb) {
   let first: Connected | undefined;
+  let paused: Connected | undefined;
   const size = 100;
   for (let offset = 0; ; offset += size) {
-    const { data, error } = await db.select("mailboxes", "id, email, reply_to, provider, last_synced_at, mailbox_servers(smtp_host, imap_host)")
+    const { data, error } = await db.select("mailboxes", "id, email, reply_to, provider, status, last_synced_at, mailbox_servers(smtp_host, imap_host), mailbox_health(band)")
       .eq("status", "active").in("provider", ["google", "microsoft", "smtp"])
       .order("last_synced_at", { ascending: false, nullsFirst: false }).order("id").range(offset, offset + size - 1);
     const rows = (data ?? []) as unknown as Connected[];
     first ??= rows[0];
-    const candidate = rows.find(supportsCampaigns);
-    if (error || candidate || rows.length < size) return { error, first, candidate };
+    const candidate = rows.find(campaignSenderAvailable);
+    if (!candidate) paused ??= rows.find(supportsCampaigns);
+    if (error || candidate || rows.length < size) return { error, first, paused, candidate };
   }
 }

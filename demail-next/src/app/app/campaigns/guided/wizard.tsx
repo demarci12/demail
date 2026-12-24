@@ -13,7 +13,7 @@ import { createGuidedCampaign, writeGuidedSequence } from "../actions";
 import { placeholders } from "@/lib/copy-check";
 import type { PickableTemplate } from "../template-picker";
 
-type Mailbox = { id: string; email: string; name: string | null; active: boolean };
+type Mailbox = { id: string; email: string; name: string | null; active: boolean; paused: boolean };
 type Option = { id: string; name: string };
 type Props = { error: string | null; customFields: string[]; canManage: boolean; templates: CampaignTemplate[]; mailboxes: Mailbox[]; labels: Option[]; segments: Option[]; contactCount: number; initialAudience?: string | null; ai: "ready" | "setup"; saved: PickableTemplate[] };
 const STEPS = ["goal", "sender", "audience", "emails", "review"] as const;
@@ -63,7 +63,7 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
   // Says why the current step cannot be left yet, or null when it can.
   function blocker(i: number): string | null {
     if (i === 0 && !name.trim()) return t("gd.need.name");
-    if (i === 1 && senders.length === 0) return t(mailboxes.some((m) => m.active) ? "gd.need.sender" : "gd.need.mailbox");
+    if (i === 1 && senders.length === 0) return t(mailboxes.some((m) => m.active) ? "gd.need.sender" : mailboxes.some(m => m.paused) ? "cp.sender.health_paused" : "gd.need.mailbox");
     if (i === 2 && !audience) return t(contactCount > 0 || labels.length || segments.length ? "gd.need.audience" : "gd.need.contacts");
     if (i === 3) {
       const bad = emails.findIndex((e) => !e.subject.trim() || !e.body.trim());
@@ -173,11 +173,12 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
                         onChange={(e) => setSenders((s) => (e.target.checked ? [...s, m.id] : s.filter((x) => x !== m.id)))} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-medium text-slate-900">{m.email}</span>
-                        <span className="block truncate text-[12px] text-slate-500">{m.active ? (m.name || t("gd.noName")) : t("gd.notActive")}</span>
+                        <span className="block truncate text-[12px] text-slate-500">{m.active ? (m.name || t("gd.noName")) : t(m.paused ? "hb.paused" : "gd.notActive")}</span>
                       </span>
                     </label>
                   </li>
                 ))}
+                {mailboxes.some(m => m.paused) && <li><Link href="/app/deliverability" className="text-sm text-amber-800 underline">{t("cp.sender.health_paused")}</Link></li>}
                 <li className="text-[12px] text-slate-500">{t("gd.senderHint")}</li>
               </ul>
             )

@@ -11,6 +11,21 @@ The December 24 pilot integration uses a one-time Vercel ignoreCommand matching 
 3. Use a protected Vercel Preview for signed-in checks once its Supabase connection is available. Verify the served SHA and sign-in redirect. Keep scheduled traffic pointed at the existing production URL when Preview shares the Supabase project. Use [Setup and upgrade](../../README.md#setup) for the production promotion, then verify the scheduler while dispatch is held.
 4. Sign in as the pilot workspace owner or administrator and connect one Google, Microsoft, or SMTP mailbox. Save the verified connection method and test delivery outcome. Add an independent workspace and read-only key for isolation checks.
 
+## Compare a backup with a recovery copy
+
+Capture the source report at the backup boundary. Keep this aggregate file private. The report contains a project reference, migration versions and counts. It cannot restore a database. The commands require a Supabase CLI session with read access to both projects.
+
+```sh
+node scripts/pilot-recovery.mjs capture SOURCE_REF > /private/path/baseline.json
+node scripts/pilot-recovery.mjs compare RESTORE_REF /private/path/baseline.json
+```
+
+Before restoring, isolate the destination from production networks, provider credentials and outbound requests. Prevent scheduled jobs from running at startup. Never attach the production app to the copy. Confirm the destination project independently, keep campaign dispatch held there, disable its Demail schedules and confirm the CLI target. The report is read-only. It cannot impose isolation.
+
+Compare **before** upgrading the copy. The tool requires the same migration history, matching aggregate counts, row-level security on the checked tables, no queued or uncertain messages, a held destination and no active Demail schedules. Exit 2 flags differences or outstanding checks. Exit 1 means evidence could not be collected. The tool expects Supabase migration and cron metadata, including cron.job. Exclude credentials and raw customer data from the release record.
+
+Counts can differ if production accepted writes between capture and backup. Reconcile differences against the exact recovery point. Matching counts cannot prove row contents or access rules. Independently document backup identity, recovery interval, restore duration, application access, encrypted credential usability, object storage and a controlled tenant isolation check. Only then proceed to the upgrade rehearsal.
+
 ## Check production schema compatibility
 
 For the December pilot, the reviewed baseline is 009500. Run the Supabase CLI from demail-next. Use the actual target project reference and confirm the environment in the output.

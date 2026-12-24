@@ -136,3 +136,7 @@ Local verification used simulated transports and workspace reads. A healthy cand
 ### Dec 24 · Prevent a build against the old schema
 
 The [production build check](FIRST_SALE_RELEASE_RUN.md#check-production-schema-compatibility) extends the one-commit deployment deferral on af5e7827f. No schema change or new MCP permission is needed. A metadata query confirmed production at 009500, and a dry run identified exactly 009600 through 009900. In a disposable restore, mocked REST requests backed by service-role SQL checks found six, four, three, one and zero missing projections respectively as the four migrations were applied. Simulated network failures and responses missing REST headers stopped verification. The live Vercel build with the migrated production project remains unverified.
+
+### Dec 24 · Recovery comparison
+
+The [recovery procedure](FIRST_SALE_RELEASE_RUN.md#compare-a-backup-with-a-recovery-copy) uses scripts/pilot-recovery.mjs to compare a source report against a different isolated project before an upgrade. It reads aggregate database state with the operator CLI and grants no MCP access. The production 009500 query returned 25 counts across 18 tables with RLS enabled on all 18. A synthetic archive restore passed and deliberate count drift, same-project comparison, enabled jobs and changed migration history were rejected. After 009900 the report covers 29 counts. A restorable production backup and actual recovery time remain unverified.

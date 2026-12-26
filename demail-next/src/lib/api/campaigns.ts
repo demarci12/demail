@@ -106,8 +106,10 @@ export async function inspectCampaignLaunch(db: ScopedDb, id: string, orgId: str
     readCampaignPersonalization(db, id),
   ]);
   if (audienceRead.error) dbFail(audienceRead.error);
-  const audience = audienceRead.data?.[0] as { enrolled: number; active: number; blocked_active: number } | undefined;
-  if (!structure || !audience || personalization === null) {
+  const audience = audienceRead.data?.length === 1 && audienceRead.data[0] as { enrolled: number; active: number; blocked_active: number } | undefined;
+  if (!structure || !audience || personalization === null ||
+      ![audience.enrolled, audience.active, audience.blocked_active].every(n => Number.isSafeInteger(n) && n >= 0) ||
+      audience.active > audience.enrolled || audience.blocked_active > audience.active) {
     return {
       workspace_id: orgId, campaign_id: id, campaign_status: campaignStatus, status: "incomplete",
       problems: ["The full campaign configuration could not be inspected."], launch_handoff: null,

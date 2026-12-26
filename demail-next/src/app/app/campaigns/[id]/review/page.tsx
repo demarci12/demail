@@ -1,4 +1,5 @@
-import { healthPaused, isResendSender } from "@/lib/send/provider-policy";
+import { reviewCopy, reviewFields, reviewMergeFields } from "@/lib/campaign-copy-review";
+import { healthBand, healthPaused, isResendSender } from "@/lib/send/provider-policy";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -12,7 +13,6 @@ import { requiredEmailFields } from "@/lib/merge";
 import { launchCampaign } from "../../actions";
 import { getT } from "@/lib/i18n/server";
 import { tLabel } from "@/lib/i18n";
-type Missing = { contact_id: string; email: string; missing: string[]; total: number };
 function Issue({ children }: { children: ReactNode }) {
   return <li className="text-amber-800">{children}</li>;
 }
@@ -25,69 +25,57 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
   if (!campaign) notFound();
   const frame = { label: t("rv.title", { name: campaign.name }), back: { href: `/app/campaigns/${id}`, text: t("form.back") }, className: "max-w-5xl" };
   const loadFailure = <PageFrame {...frame}><Alert>{t("rv.loadFailed")}</Alert></PageFrame>;
-  const [{ data: steps, error: stepsError }, { count: activeCount, error: audienceError }, { data: selected, error: assignmentError }, { data: blocked, error: blockedError }, unchecked, risky, boxes, servers, domains, policy] = await Promise.all([
-    supabase.from("campaign_steps").select("id, type, name, subject, body_plain, body_html, position").eq("campaign_id", id).eq("organization_id", org.id).order("position"),
+  const [stepRead, { count: activeCount, error: audienceError }, assignmentRead, { data: blocked, error: blockedError }, unchecked, risky, boxes, servers, domains, policy] = await Promise.all([
+    supabase.from("campaign_steps").select(reviewFields, { count: "exact" }).eq("type", "email").eq("campaign_id", id).eq("organization_id", org.id).order("position"),
     supabase.from("campaign_contacts").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id).eq("status", "active"),
-    supabase.from("campaign_mailboxes").select("mailbox_id").eq("campaign_id", id).eq("organization_id", org.id),
+    supabase.from("campaign_mailboxes").select("mailbox_id", { count: "exact" }).eq("campaign_id", id).eq("organization_id", org.id),
     supabase.rpc("campaign_blocked_enrollments", { p_campaign: id }),
     supabase.from("campaign_contacts").select("id, contacts!inner(id)", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id).eq("status", "active").is("contacts.verify_status", null),
     supabase.from("campaign_contacts").select("id, contacts!inner(id)", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id).eq("status", "active").eq("contacts.verify_status", "risky"),
     // Every mailbox, because replies to one sender may arrive in another.
-    supabase.from("mailboxes").select("id, email, provider, status, reply_to, last_synced_at, mailbox_health(band)").eq("organization_id", org.id),
-    supabase.from("mailbox_servers").select("mailbox_id, smtp_host, imap_host").eq("organization_id", org.id),
-    supabase.from("sending_domains").select("domain, spf_status, dkim_status, dmarc_status, spf_record, last_checked_at").eq("organization_id", org.id),
+    supabase.from("mailboxes").select("id, email, provider, status, reply_to, last_synced_at, mailbox_health(band)", { count: "exact" }).eq("organization_id", org.id),
+    supabase.from("mailbox_servers").select("mailbox_id, smtp_host, imap_host", { count: "exact" }).eq("organization_id", org.id),
+    supabase.from("sending_domains").select("domain, spf_status, dkim_status, dmarc_status, spf_record, last_checked_at", { count: "exact" }).eq("organization_id", org.id),
     supabase.rpc("campaign_policy_issue", { p_org: org.id, p_campaign: id }),
   ]);
-  if (policy.error || stepsError || audienceError || assignmentError || blockedError || !boxes.data || !servers.data || !domains.data) {
-    return loadFailure;
-  }
-  const senderIds = (selected ?? []).map((s) => s.mailbox_id);
-  const emailSteps = (steps ?? []).filter((s) => s.type === "email").map((s, i) => ({ ...s, index: i + 1 }));
-  const emailStepIds = emailSteps.map((s) => s.id);
-  const [sendersResult, healthResult, variantsResult] = await Promise.all([
-    senderIds.length ? supabase.from("mailboxes").select("id, email, status").eq("organization_id", org.id).in("id", senderIds).order("email") : Promise.resolve({ error: null, data: [] as { id: string; email: string; status: string }[] }),
-    senderIds.length ? supabase.from("mailbox_health").select("mailbox_id, band").eq("organization_id", org.id).in("mailbox_id", senderIds) : Promise.resolve({ error: null, data: [] as { mailbox_id: string; band: string }[] }),
-    emailStepIds.length
-      ? supabase.from("campaign_step_variants").select("id, step_id, label, subject, body_plain").eq("organization_id", org.id).eq("active", true).in("step_id", emailStepIds).order("label")
-      : Promise.resolve({ error: null, data: [] as { id: string; step_id: string; label: string; subject: string; body_plain: string }[] }),
-  ]);
-  if (sendersResult.error || healthResult.error || variantsResult.error) {
-    return loadFailure;
-  }
-  const { data: senders } = sendersResult;
-  const { data: health } = healthResult;
-  const { data: variants } = variantsResult;
-  const bands = new Map((health ?? []).map((h) => [h.mailbox_id, h.band]));
+  const steps = reviewCopy(stepRead);
+  if (!steps || policy.error || audienceError || activeCount === null || blockedError || !blocked ||
+      !assignmentRead.data || assignmentRead.count !== assignmentRead.data.length ||
+      !boxes.data || boxes.count !== boxes.data.length || !servers.data || servers.count !== servers.data.length ||
+      !domains.data || domains.count !== domains.data.length) return loadFailure;
+  const senderIds = assignmentRead.data.map(s => s.mailbox_id);
+  const assigned = new Set(senderIds);
+  const senders = boxes.data.filter(m => assigned.has(m.id)).sort((a, b) => a.email.localeCompare(b.email));
+  if (senders.length !== senderIds.length) return loadFailure;
+  const emailSteps = steps.map((s, i) => ({ ...s, index: i + 1 }));
   // Field names come only from the saved templates, never from the request.
   const checks = emailSteps.flatMap((s) => {
-    const stepVariants = (variants ?? []).filter((v) => v.step_id === s.id);
+    const stepVariants = s.variants;
     const label = s.name?.trim() || (s.subject ?? "").slice(0, 60) || t("cm.email");
     const a = { key: s.id, title: `${s.index}. ${label}${stepVariants.length ? `, ${t("cm.variantA")}` : ""}`, fields: requiredEmailFields(s.subject, s.body_plain, s.body_html), issues: copyIssues({ subject: s.subject, body: s.body_plain, first: s.index === 1 }) };
     return [a, ...stepVariants.map((v) => ({ key: v.id, title: `${s.index}. ${label}, ${t("cm.variant", { label: v.label })}`, fields: requiredEmailFields(v.subject, v.body_plain), issues: copyIssues({ subject: v.subject, body: v.body_plain, first: s.index === 1 }) }))];
   });
-  const results = await Promise.all(
-    checks.map(async (c) => {
-      if (c.fields.length === 0) return { ...c, rows: [] as Missing[], error: null };
-      const { data, error } = await supabase.rpc("campaign_missing_merge_fields", { p_campaign: id, p_fields: c.fields });
-      return { ...c, rows: (data ?? []) as Missing[], error };
-    }),
-  );
-  if (results.some(({ error }) => error)) return loadFailure;
+  const results = await reviewMergeFields(checks, async fields => {
+    const { data, error } = await supabase.rpc("campaign_missing_merge_fields", { p_campaign: id, p_fields: fields });
+    return error ? null : data;
+  });
+  if (!results || results.some(({ rows }) => rows.length && (!Number.isSafeInteger(rows[0].total) || rows[0].total < rows.length))) return loadFailure;
   const withBlanks = results.filter((r) => r.rows.length > 0);
   const withIssues = checks.filter((c) => c.issues.length > 0);
   const blanksFound = [...new Set(checks.flatMap((c) => c.issues.flatMap((x) => (x.kind === "placeholder" ? x.found.split(", ") : []))))];
-  const blockedRows = blocked ?? [];
-  const blockedTotal = Number(blockedRows[0]?.total ?? 0);
+  const blockedRows = blocked;
+  const blockedTotal = blockedRows.length ? Number(blockedRows[0].total) : 0;
+  if (!Number.isSafeInteger(blockedTotal) || blockedTotal < blockedRows.length || blockedTotal > activeCount) return loadFailure;
   // Advice only: a count that cannot be read never stands in the way of a launch.
   if (unchecked.error || risky.error) console.error("campaign review address counts failed", unchecked.error?.code ?? risky.error?.code);
   const serverOf = new Map(servers.data.map((x) => [x.mailbox_id, x]));
-  const activeSenders = boxes.data.filter((m) => m.status === "active" && senderIds.includes(m.id));
+  const activeSenders = senders.filter(m => m.status === "active");
   const allPaused = activeSenders.length > 0 && activeSenders.every((m) => healthPaused(m.mailbox_health));
-  const hasResend = boxes.data.some((m) => m.status === "active" && senderIds.includes(m.id) && isResendSender(m.provider, serverOf.get(m.id)?.smtp_host));
+  const hasResend = activeSenders.some(m => isResendSender(m.provider, serverOf.get(m.id)?.smtp_host));
   const missingServer = activeSenders.some(m => m.provider === "smtp" && !serverOf.get(m.id)?.smtp_host?.trim());
   const deaf = deafMailboxes(boxes.data.map((m) => ({ ...m, mailbox_servers: serverOf.get(m.id) ?? null })));
-  const deafSenders = boxes.data.filter((m) => m.status === "active" && senderIds.includes(m.id) && deaf.has(m.id));
-  const weakDomains = failingDomains(domains.data, (senders ?? []).filter((m) => m.status === "active").map((m) => m.email));
+  const deafSenders = activeSenders.filter(m => deaf.has(m.id));
+  const weakDomains = failingDomains(domains.data, activeSenders.map(m => m.email));
   const advice = [
     ...deafSenders.map((m) => ({ key: m.id, text: t(emailSteps.length > 1 ? "ra.deafFollow" : "ra.deaf", { email: m.email }), href: m.provider === "smtp" ? `/app/mailboxes/inbox/${m.id}` : "/app/mailboxes/connect/smtp", cta: t("ad.replies_unseen.cta") })),
     ...weakDomains.map((d) => ({ key: d.domain, text: t("ra.domain", { domain: d.domain, records: d.records }), href: `/app/deliverability#domain-${d.domain}`, cta: t("ad.domain_auth.cta") })),
@@ -97,7 +85,7 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
   const setupIssues: string[] = [];
   if (emailSteps.length === 0) setupIssues.push(t("rv.needStep"));
   if (senderIds.length === 0) setupIssues.push(t("rv.needSender"));
-  else if (!senders?.some((sender) => sender.status === "active")) setupIssues.push(t("rv.needActiveSender"));
+  else if (activeSenders.length === 0) setupIssues.push(t("rv.needActiveSender"));
   if (!activeCount) setupIssues.push(t("rv.needContacts"));
   return (
     <PageFrame {...frame}>
@@ -128,8 +116,8 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
               {setupIssues.map((x) => (
                 <Issue key={x}>{x}</Issue>
               ))}
-              {(senders ?? []).map((m) => {
-                const band = bands.get(m.id) ?? "healthy";
+              {senders.map((m) => {
+                const band = healthBand(m.mailbox_health) ?? "healthy";
                 const problem = m.status !== "active" ? t("rv.notActive", { status: tLabel(t, "st", m.status) }) : band === "paused" ? t("rv.bandPaused") : band === "throttled" ? t("rv.bandThrottled") : null;
                 return problem ? (
                   <Issue key={m.id}>
@@ -238,13 +226,13 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
           {canWrite && campaign.status !== "active" && (
             <form action={launchCampaign.bind(null, id)}>
               {/* The database refuses these two anyway; the button says so before the click. */}
-              <Button type="submit" className="w-full" disabled={!!policy.data || allPaused || missingServer || hasResend || emailSteps.length === 0 || blanksFound.length > 0 || !senders?.some((sender) => sender.status === "active")}>
+              <Button type="submit" className="w-full" disabled={!!policy.data || allPaused || missingServer || hasResend || emailSteps.length === 0 || blanksFound.length > 0 || activeSenders.length === 0}>
                 {campaign.status === "paused" ? t("cm.resume") : t("cm.launch")}
               </Button>
             </form>
           )}
           {canWrite && campaign.status !== "active" && blanksFound.length > 0 && <p className="text-[12px] text-amber-800">{t("rv.blanksBlock", { found: blanksFound.slice(0, 5).join(", ") })}</p>}
-          {canWrite && campaign.status !== "active" && !activeCount && emailSteps.length > 0 && blanksFound.length === 0 && senders?.some((sender) => sender.status === "active") && <p className="text-[12px] text-slate-600">{t("rv.launchEmpty")}</p>}
+          {canWrite && campaign.status !== "active" && !activeCount && emailSteps.length > 0 && blanksFound.length === 0 && activeSenders.length > 0 && <p className="text-[12px] text-slate-600">{t("rv.launchEmpty")}</p>}
           <Link href={`/app/campaigns/${id}`} className="inline-block text-sm text-sky-700">
             {t("rv.backCampaign")}
           </Link>

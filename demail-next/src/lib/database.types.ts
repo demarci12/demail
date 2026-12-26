@@ -1655,7 +1655,13 @@ export type Database = {
           band_changed_at?: string;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [{
+          foreignKeyName: "mailbox_health_mailbox_id_organization_id_fkey";
+          columns: ["mailbox_id", "organization_id"];
+          isOneToOne: true;
+          referencedRelation: "mailboxes";
+          referencedColumns: ["id", "organization_id"];
+        }];
       };
       mailbox_health_events: {
         Row: {

@@ -15,14 +15,14 @@ import { sendStepTest } from "@/lib/send/test-send";
 import { aiCall, aiErrorMessage } from "@/lib/ai/run";
 import { sequenceDraftMessages, stepDraftMessages } from "@/lib/ai/prompts";
 import { parseSequenceDraft, parseStepDraft, settleMergeFields } from "@/lib/ai/shared";
-import { getLocale } from "@/lib/i18n/server";
+import { getLocale, getT } from "@/lib/i18n/server";
 import { cleanPath, cleanText, isSafeCompany } from "@/lib/input";
 import type { Database, Json } from "@/lib/database.types";
 import { RULE_INTENTS, RULE_TRIGGERS } from "@/lib/send/rules";
 import { BRANCH_ACTIONS, BRANCH_CONDITIONS, graphProblems, type BranchAction, type BranchCondition } from "@/lib/send/branch";
 import { recordAudit } from "@/lib/audit";
 import { campaignSettings } from "@/lib/campaign-settings";
-import { placeholders } from "@/lib/copy-check";
+import { reviewCopy, reviewFields, reviewPlaceholders } from "@/lib/campaign-copy-review";
 const uuid = z.string().uuid();
 function back(id: string, key: "error" | "msg", message: string): never {
   return redirect(`/app/campaigns/${id}?${key}=${encodeURIComponent(message)}`);
@@ -169,15 +169,6 @@ export async function saveSenders(id: string, formData: FormData) {
   revalidatePath(`/app/campaigns/${id}`);
   back(id, "msg", "Senders saved.");
 }
-// Placeholder text left in any active email of the campaign; starting would send it as written.
-async function campaignBlanks(supabase: OrgSupabase, orgId: string, id: string) {
-  const { data: steps } = await supabase.from("campaign_steps").select("id, subject, body_plain").eq("organization_id", orgId).eq("campaign_id", id).eq("type", "email");
-  const ids = (steps ?? []).map((st) => st.id);
-  const { data: variants } = ids.length
-    ? await supabase.from("campaign_step_variants").select("subject, body_plain").eq("organization_id", orgId).eq("active", true).in("step_id", ids)
-    : { data: [] };
-  return placeholders(...[...(steps ?? []), ...(variants ?? [])].flatMap((e) => [e.subject, e.body_plain]));
-}
 export async function launchCampaign(id: string) {
   const { supabase, org, user, campaign } = await editableCampaign(id);
   if (campaign.status === "active") back(id, "msg", "Campaign is already active.");
@@ -187,7 +178,10 @@ export async function launchCampaign(id: string) {
     .eq("organization_id", org.id).eq("campaign_id", id).eq("mailboxes.status", "active");
   const problem = launchSenderProblem(senders.data, senders.count);
   if (problem) back(id, "error", problem);
-  const blanks = await campaignBlanks(supabase, org.id, id);
+  const copy = reviewCopy(await supabase.from("campaign_steps").select(reviewFields, { count: "exact" })
+    .eq("organization_id", org.id).eq("campaign_id", id).eq("type", "email").order("position"));
+  if (!copy?.length) back(id, "error", (await getT())("rv.loadFailed"));
+  const blanks = reviewPlaceholders(copy);
   if (blanks.length) back(id, "error", `Fill in the blanks before starting: ${blanks.slice(0, 5).join(", ")}.`);
   const { data: started, error } = await supabase.from("campaigns").update({ status: "active" })
     .eq("id", id).eq("organization_id", org.id).eq("status", campaign.status).select("id").maybeSingle();

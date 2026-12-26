@@ -52,9 +52,13 @@ export async function assignmentProblem(ids: string[], read: (batch: string[]) =
   return null;
 }
 
-export function healthPaused(health: unknown) {
+export function healthBand(health: unknown): string | null {
   const row = Array.isArray(health) ? health[0] : health;
-  return Boolean(row && typeof row === "object" && "band" in row && row.band === "paused");
+  return row && typeof row === "object" && typeof row.band === "string" ? row.band : null;
+}
+
+export function healthPaused(health: unknown) {
+  return healthBand(health) === "paused";
 }
 
 export const NO_ACTIVE_SENDER = "Activate at least one assigned sender before sending.";

@@ -79,7 +79,7 @@ Wait for prior send calls to finish, including requests that started before the 
 
 ### Verify the scheduler while dispatch is held
 
-Use the same project and candidate for both samples. With the dispatch hold in place, run the first command and save its JSON output privately. The readiness check can exit 2 while issues remain. Run the second command between two and ten minutes later. Keep the two outputs separate.
+Use the same project and candidate for both samples. The read-only CLI rejects a different commit, duplicate workers or mixed timestamps. Missing counters and stale or future runs cannot establish progress. See `tests/unit/scheduler-observation.test.ts` for simulated evidence. This operator check adds no MCP permissions. With the dispatch hold in place, run the first command and save its JSON output privately. The readiness check can exit 2 while issues remain. Run the second command between two and ten minutes later. Keep the two outputs separate.
 
 ```sh
 node scripts/pilot-readiness.mjs PROJECT_REF > /private/path/baseline.json

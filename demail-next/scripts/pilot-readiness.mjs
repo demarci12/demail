@@ -2,6 +2,7 @@
 // Run from demail-next. No tokens, message bodies, URLs, addresses or per-customer IDs in output.
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
+import { compareWorkers } from "./scheduler-observation.mjs";
 const [project, previousFile, ...extra] = process.argv.slice(2);
 if (extra.length || !/^[a-z]{20}$/.test(project ?? "")) throw Error("Usage: node scripts/pilot-readiness.mjs PROJECT_REF [previous-report.json]");
 function cli(...args) {
@@ -29,25 +30,10 @@ const workers = sql(`select wanted.job,h.runs,h.last_run_at,h.last_ok,now() as o
   from (values ('send'),('sync'),('warmup')) wanted(job)
   left join public.cron_heartbeats h using(job) order by wanted.job`);
 const unhealthy = workers.filter(r => !r.healthy).map(r=>r.job);
-let observation = null;
-if (previousFile) {
-  const prior = JSON.parse(readFileSync(previousFile,"utf8"));
-  if (prior.project !== project || !Array.isArray(prior.workers) || prior.workers.length !== 3 || workers.length !== 3)
-    throw Error("Use a previous report from this project with all three workers");
-  const seconds = (Date.parse(workers[0].observed_at) - Date.parse(prior.workers[0].observed_at)) / 1000;
-  if (!Number.isFinite(seconds) || seconds < 120 || seconds > 600)
-    throw Error("Take both observations two to ten minutes apart");
-  const advances = workers.map(row => {
-    const before = prior.workers.find(r => r.job === row.job);
-    if (!before) throw Error("Missing baseline worker");
-    const runs = Number(row.runs) - Number(before.runs);
-    const advanced = row.healthy === true && before.healthy === true && before.runs != null &&
-      Number.isSafeInteger(runs) && runs > 0 && Date.parse(row.last_run_at) > Date.parse(before.observed_at);
-    return { job: row.job, runs, advanced };
-  });
-  const heldAtBoth = [...workers, ...prior.workers].every(r => r.held === true);
-  observation = { seconds, advances, held_at_both_samples: heldAtBoth };
-}
+const candidate = execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
+const observation = previousFile
+  ? compareWorkers(JSON.parse(readFileSync(previousFile, "utf8")), { project, candidate, workers })
+  : null;
 const [state] = sql(`with inventory as (
   select m.id, m.organization_id, h.band is distinct from 'paused' as healthy,
     m.provider in ('google','microsoft') or
@@ -79,6 +65,7 @@ select
     select from inventory i where i.organization_id=a.organization_id and i.compatible and i.healthy
   )) campaigns_without_workspace_candidate,
   (select count(*) from inventory) active_mailboxes`);
+if (observation && state.held !== true) observation.held_at_both_samples = false;
 const backup = cli("backups","list");
 const notes = [];
 if (pending.length || unexpected.length) notes.push("Reconcile migration versions before starting the new app");
@@ -92,7 +79,7 @@ if (Number(state.blocked_campaigns)) notes.push("Review existing incompatible ca
 if (Number(state.no_active_sender)) notes.push("Assign an active campaign sender or pause the campaign");
 if (Number(state.all_senders_paused)) notes.push("Review paused sender health");
 if (Number(state.campaigns_without_workspace_candidate)) notes.push("Connect or recover a permitted sender in each affected workspace");
-console.log(JSON.stringify({ checked_at:new Date().toISOString(), project, candidate:execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim(),
+console.log(JSON.stringify({ checked_at:new Date().toISOString(), project, candidate,
   last_applied:applied.at(-1), pending, unexpected, missing, changed, extraJobs, unhealthy, workers, observation, ...state, backup_count:backup.backups?.length ?? null,
   pitr:backup.pitr_enabled ?? null, notes, manual_checks:[...(!observation ? ["Compare two scheduler samples with dispatch held"] : []),"Restore rehearsal","Served release identifier","Controlled delivery and reply","Legal and provider review"] },null,2));
 if (notes.length) process.exitCode = 2;

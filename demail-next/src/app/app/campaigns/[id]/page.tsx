@@ -265,7 +265,7 @@ export default async function CampaignPage({
     supabase.from("ai_settings").select("enabled").eq("organization_id", org.id).maybeSingle(),
     supabase.from("ai_drafts").select("id, subject, body").eq("organization_id", org.id).eq("campaign_id", id).eq("kind", "step").eq("status", "draft").order("created_at", { ascending: false }).limit(3),
     supabase.from("site_trackers").select("id, name").eq("organization_id", org.id).order("name"),
-    readRows((a, b) => supabase.from("campaign_branch_results").select("step_id, outcome").eq("campaign_id", id).eq("organization_id", org.id).order("enrollment_id").order("step_id").range(a, b)),
+    readRows((a, b, options) => supabase.from("campaign_branch_results").select("step_id, outcome", options).eq("campaign_id", id).eq("organization_id", org.id).order("enrollment_id").order("step_id").range(a, b)),
     supabase.from("email_templates").select("id, name, subject, body_plain").eq("organization_id", org.id).order("name").limit(200),
     supabase.rpc("campaign_lead_timezones", { p_org: org.id, p_campaign: id }),
   ]);
@@ -288,7 +288,7 @@ export default async function CampaignPage({
   for (const v of variantRows ?? []) variantsByStep.set(v.step_id, [...(variantsByStep.get(v.step_id) ?? []), v]);
   const [{ data: ruleRows }, { data: moveRows }, { data: otherCampaigns }, reportLinks] = await Promise.all([
     supabase.from("campaign_rules").select("*").eq("campaign_id", id).eq("organization_id", org.id).order("created_at"),
-    readRows((a, b) => supabase.from("campaign_rule_moves").select("rule_id, outcome").eq("from_campaign_id", id).eq("organization_id", org.id).order("id").range(a, b)),
+    readRows((a, b, options) => supabase.from("campaign_rule_moves").select("rule_id, outcome", options).eq("from_campaign_id", id).eq("organization_id", org.id).order("id").range(a, b)),
     supabase.from("campaigns").select("id, name, status").eq("organization_id", org.id).neq("id", id).neq("status", "completed").order("name").limit(200),
     listCampaignReportLinks(supabase, org.id, id),
   ]);
@@ -515,7 +515,7 @@ export default async function CampaignPage({
                             ? t("cm.b.always", { target: targetText(all, s.yes_action, s.yes_step_id, t) })
                             : t("cm.b.cond", { cond: conditionText(s, trackers, t), yes: targetText(all, s.yes_action, s.yes_step_id, t), no: targetText(all, s.no_action, s.no_step_id, t) })}
                         </p>
-                        <p className="mb-2 text-xs text-slate-500">{always ? t("cm.b.passed", { n: c.yes + c.no }) : t("cm.b.counts", { yes: c.yes, no: c.no })}</p>
+                        <p className="mb-2 text-xs text-slate-500">{!branchRows ? t("report.incomplete") : always ? t("cm.b.passed", { n: c.yes + c.no }) : t("cm.b.counts", { yes: c.yes, no: c.no })}</p>
                         <form action={updateBranch.bind(null, id, s.id)} className="flex flex-col gap-3">
                           {always ? (
                             <input type="hidden" name="condition" value="always" />
@@ -782,6 +782,7 @@ export default async function CampaignPage({
           <Button type="submit">{t("sg.enroll")}</Button>
         </form>
       </section>
+      {!moveRows && !!ruleRows?.length && <Alert>{t("report.incomplete")}</Alert>}
       <RulesCard campaignId={id} rules={ruleRows ?? []} targets={ruleTargets} moveCounts={moveCounts} aiOn={aiSettings?.enabled === true} />
       <section className={SECTION}>
         <SectionLabel className="mb-4"><span id="campaign-settings" tabIndex={-1}>{t("cm.settings")}</span></SectionLabel>

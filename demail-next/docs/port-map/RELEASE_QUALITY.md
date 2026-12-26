@@ -205,3 +205,7 @@ Shared client reports now follow Warmbly's portal report links (`portal/` `/r/$t
 Run `npm test -- tests/db/pilot-upgrade.test.ts` for the local rehearsal. It creates two workspaces at 009500, populates synthetic data, archives and closes the source, then opens the archive in a separate in-memory database. Each step through 009900 checks dispatch hold preservation and runs the production projection checks against service-role SQL with a simulated REST response. The expected missing projection counts are 6, 4, 3, 1 and 0.
 
 The suite covers a historical bounce, a paused sender, permission changes and a paid order. It checks owner feedback retries, stale decisions and isolation. The test grants no new agent access. A hosted restore rehearsal, real PostgREST schema refresh, signed-in review and provider evidence remain separate requirements in the [release run](FIRST_SALE_RELEASE_RUN.md).
+
+## Complete report totals
+
+Campaign branch and rule results, warmup history, deal tasks, won and lost deals and stage counts use `src/lib/read-rows.ts`. The first page requests an exact count. Missing counts, inconsistent pages, errors or more than 50,000 rows produce an unavailable result. The dashboard suppresses the affected totals and hides stage deletion when its deal count is unknown. A truncated board also suppresses the open value. Pagination does not freeze concurrent changes across requests. No agent scope or API contract changed. See `tests/unit/read-rows.test.ts` for page boundaries, empty results, overflow and failure cases.

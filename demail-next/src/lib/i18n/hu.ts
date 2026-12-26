@@ -593,6 +593,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "sh.hint.turnstile": "Választható. A TURNSTILE_SITE_KEY és a TURNSTILE_SECRET_KEY Cloudflare Turnstile ellenőrzést ad a hosztolt űrlapokhoz.",
   "sh.label.proxy": "Látogatói cím fejléc",
   "sh.hint.proxy": "Választható. A TRUSTED_PROXY_HOPS megmondja az űrlapoknak és a követésnek, melyik proxy fejlécben bízzanak.",
+  "report.incomplete": "Egyes összesítések nem érhetők el, mert nem sikerült minden adatot betölteni.",
   "cp.page": "{page}. oldal, összesen {pages}",
   "cp.copyIncomplete": "Egyes levelekben nem sikerült ellenőrizni a kitöltetlen mezőket. Indítás előtt tekintse át a kampányt.",
   "cp.sender.filter": "Feladóproblémák ({n})",

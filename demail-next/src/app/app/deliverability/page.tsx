@@ -64,9 +64,9 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
     supabase.from("mailbox_health").select("*").eq("organization_id", org.id),
     supabase.from("mailbox_health_events").select("mailbox_id, to_band, created_at").eq("organization_id", org.id).order("created_at", { ascending: false }).limit(200),
     supabase.from("sending_domains").select("*").eq("organization_id", org.id).order("domain"),
-    readRows((a, b) => supabase
+    readRows((a, b, options) => supabase
       .from("warmup_messages")
-      .select("sender_mailbox_id, turn, placement, sent_at")
+      .select("sender_mailbox_id, turn, placement, sent_at", options)
       .eq("organization_id", org.id)
       .gte("sent_at", new Date(now.getTime() - 7 * 86_400_000).toISOString())
       .order("id")
@@ -91,11 +91,17 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
     readPlacementSignals(supabase, org.id, warmupIds, now),
     readActiveCampaignMailboxes(supabase, org.id, warmupIds),
   ]);
+  const bySender = new Map<string, NonNullable<typeof warm>>();
+  for (const row of warm ?? []) {
+    const messages = bySender.get(row.sender_mailbox_id) ?? [];
+    messages.push(row);
+    bySender.set(row.sender_mailbox_id, messages);
+  }
   const warmRows = warming.map((m) => {
     const h = healthById.get(m.id);
     const placement = signals.get(m.id);
     const dayStart = localDayStart(now, m.timezone).getTime();
-    const mine = (warm ?? []).filter((w) => w.sender_mailbox_id === m.id);
+    const mine = bySender.get(m.id) ?? [];
     const checked = mine.filter((w) => w.placement === "inbox" || w.placement === "spam" || w.placement === "other");
     return {
       id: m.id,
@@ -197,9 +203,15 @@ export default async function DeliverabilityPage({ searchParams }: { searchParam
                     {w.target}
                     {w.frozenUntil && <span className="block text-xs text-slate-500"><LocalTimeIn text={t("dl.warmupHold", { date: TIME_MARK })} iso={w.frozenUntil.toISOString()} /></span>}
                   </td>
-                  <td className="p-3">{w.sent}</td>
-                  <td className="p-3">{w.replies}</td>
-                  <td className="p-3">{w.checked >= 10 ? t("dl.spamPct", { pct: Math.round((w.spam / w.checked) * 100), n: w.checked }) : t("dl.spamOf", { spam: w.spam, n: w.checked })}</td>
+                  {!warm ? (
+                    <td colSpan={3} className="p-3 text-amber-800">{t("report.incomplete")}</td>
+                  ) : (
+                    <>
+                      <td className="p-3">{w.sent}</td>
+                      <td className="p-3">{w.replies}</td>
+                      <td className="p-3">{w.checked >= 10 ? t("dl.spamPct", { pct: Math.round((w.spam / w.checked) * 100), n: w.checked }) : t("dl.spamOf", { spam: w.spam, n: w.checked })}</td>
+                    </>
+                  )}
                 </tr>
               ))}
               {warmRows.length === 0 && (

@@ -1,15 +1,35 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { readRows } from "@/lib/read-rows";
 
-const table = (n: number) => async (from: number, to: number) => ({ data: Array.from({ length: n }, (_, i) => i).slice(from, Math.min(to + 1, from + 1000)), error: null });
+const table = (n: number) => vi.fn(async (from: number, to: number, options: { count?: "exact" }) => ({
+  data: Array.from({ length: Math.min(n, to + 1) - from }, (_, i) => i + from),
+  error: null, count: options.count ? n : null,
+}));
 
-describe("readRows", () => {
-  test("reads past the 1,000 rows one answer holds", async () => {
-    for (const n of [0, 999, 1000, 2500]) expect((await readRows(table(n))).data).toEqual(Array.from({ length: n }, (_, i) => i));
+describe("complete report reads", () => {
+  test.each([0, 999, 1000, 1500, 2000, 2500])("reads %i rows without an extra page", async n => {
+    const page = table(n);
+    const { data } = await readRows(page);
+    expect(data).toEqual(Array.from({ length: n }, (_, i) => i));
+    expect(page).toHaveBeenCalledTimes(Math.max(1, Math.ceil(n / 1000)));
+    expect(page.mock.calls.filter(call => call[2].count)).toHaveLength(1);
   });
-  test("stops at its cap", async () => expect((await readRows(table(5000), 1500)).data).toHaveLength(1500));
-  test("a failed page never passes for a full answer", async () => {
-    const page = async (from: number) => (from === 0 ? { data: Array(1000).fill(0), error: null } : { data: null, error: { code: "x" } });
-    expect(await readRows(page)).toEqual({ data: null, error: { code: "x" } });
+  test("accepts exactly the cap and rejects larger totals before loading subsequent pages", async () => {
+    expect((await readRows(table(1500), 1500)).data).toHaveLength(1500);
+    const tooMany = table(1501);
+    expect((await readRows(tooMany, 1500)).data).toBeNull();
+    expect(tooMany).toHaveBeenCalledTimes(1);
+  });
+  test.each([null, -1, 0, 2, NaN])("refuses a missing or inconsistent count %s", async count => {
+    expect((await readRows(async () => ({ data: [1], count, error: null }))).data).toBeNull();
+  });
+  test("a failed or shortened second page invalidates the first", async () => {
+    for (const error of [null, { code: "x" }]) {
+      const first = table(1002);
+      const result = await readRows((from, to, options) => from === 0 ? first(from, to, options)
+        : Promise.resolve({ data: [1000], count: null, error }));
+      expect(result.data).toBeNull();
+      expect(result.error).toEqual(error ?? { code: "incomplete_rows" });
+    }
   });
 });

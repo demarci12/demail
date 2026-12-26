@@ -18,7 +18,7 @@ export default async function Stages({ searchParams }: { searchParams: Promise<{
   if (!pipeline) redirect("/app/deals");
   const [{ data: stages }, { data: deals }] = await Promise.all([
     supabase.from("pipeline_stages").select("id, name, color").eq("pipeline_id", pipeline.id).eq("organization_id", org.id).order("position").order("created_at"),
-    readRows((a, b) => supabase.from("deals").select("stage_id").eq("pipeline_id", pipeline.id).eq("organization_id", org.id).order("id").range(a, b)),
+    readRows((a, b, options) => supabase.from("deals").select("stage_id", options).eq("pipeline_id", pipeline.id).eq("organization_id", org.id).order("id").range(a, b)),
   ]);
   const counts = new Map<string, number>();
   for (const d of deals ?? []) counts.set(d.stage_id, (counts.get(d.stage_id) ?? 0) + 1);
@@ -30,6 +30,7 @@ export default async function Stages({ searchParams }: { searchParams: Promise<{
       {sp.msg && <Alert tone="info">{sp.msg}</Alert>}
       {sp.error && <Alert>{sp.error}</Alert>}
       <p className="text-[13px] text-slate-600">{t("dc.stagesLead")}</p>
+      {!deals && <Alert>{t("report.incomplete")}</Alert>}
       <ul className="flex flex-col gap-2">
         {list.map((s, i) => {
           const n = counts.get(s.id) ?? 0;
@@ -50,7 +51,7 @@ export default async function Stages({ searchParams }: { searchParams: Promise<{
                   <form action={shiftStage.bind(null, s.id, -1)}><button type="submit" disabled={i === 0} className={icon} title={t("dc.moveUp")}><ArrowUp aria-hidden="true" className="size-3.5" /><span className="sr-only">{t("dc.moveUp")}</span></button></form>
                   <form action={shiftStage.bind(null, s.id, 1)}><button type="submit" disabled={i === list.length - 1} className={icon} title={t("dc.moveDown")}><ArrowDown aria-hidden="true" className="size-3.5" /><span className="sr-only">{t("dc.moveDown")}</span></button></form>
                 </div>
-                {list.length > 1 && (
+                {deals && list.length > 1 && (
                   <form action={deleteStage.bind(null, s.id)} className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-[12px] text-slate-600">
                     {n > 0 ? (
                       <>

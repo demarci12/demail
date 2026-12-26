@@ -37,15 +37,19 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
   }
 
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
-  const [{ data: stages }, { data: deals }, { data: closed }, { data: tasks }] = await Promise.all([
+  const [{ data: stages }, { data: deals, count: dealTotal }, { data: closed }, { data: tasks }] = await Promise.all([
     supabase.from("pipeline_stages").select("id, name, color").eq("pipeline_id", pipeline.id).eq("organization_id", org.id).order("position").order("created_at"),
-    supabase.from("deals").select("id, stage_id, name, value, currency, status, expected_close_date, won_at, lost_at, lost_reason, contact_id")
+    supabase.from("deals").select("id, stage_id, name, value, currency, status, expected_close_date, won_at, lost_at, lost_reason, contact_id", { count: "exact" })
       .eq("organization_id", org.id).eq("pipeline_id", pipeline.id).eq("status", view).order(view === "open" ? "created_at" : view === "won" ? "won_at" : "lost_at", { ascending: view === "open" }).limit(1000),
-    readRows((a, b) => supabase.from("deals").select("status, value, currency, won_at").eq("organization_id", org.id).in("status", ["won", "lost"]).order("id").range(a, b)),
-    readRows((a, b) => supabase.from("deal_tasks").select("deal_id, due_at").eq("organization_id", org.id).is("done_at", null).order("id").range(a, b)),
+    readRows((a, b, options) => supabase.from("deals").select("status, value, currency, won_at", options).eq("organization_id", org.id).in("status", ["won", "lost"]).order("id").range(a, b)),
+    readRows((a, b, options) => supabase.from("deal_tasks").select("deal_id, due_at", options).eq("organization_id", org.id).is("done_at", null).order("id").range(a, b)),
   ]);
 
-  const rows = deals ?? [];
+  if (!deals || !stages) {
+    return <PageFrame label={t("dc.title")}><Alert>{t("dc.loadError")}</Alert></PageFrame>;
+  }
+  const partialBoard = dealTotal !== deals.length;
+  const rows = deals;
   const contactIds = [...new Set(rows.map((d) => d.contact_id).filter((x): x is string => !!x))];
   const people = new Map<string, string>();
   for (let i = 0; i < contactIds.length; i += 200) {
@@ -87,11 +91,12 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
     >
       {sp.msg && <Alert tone="info">{sp.msg}</Alert>}
       {sp.error && <Alert>{sp.error}</Alert>}
+      {(partialBoard || !closed || !tasks) && <Alert>{t("report.incomplete")}</Alert>}
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        {kpi(t("dc.kpiOpen"), view === "open" ? totalsText(boardDeals, locale) || "0" : "·", view === "open" ? t(boardDeals.length === 1 ? "dc.deals1" : "dc.dealsN", { n: boardDeals.length }) : undefined)}
-        {kpi(t("dc.kpiWonMonth"), totalsText(wonMonth.map((d) => ({ value: d.value == null ? null : Number(d.value), currency: d.currency })), locale) || "0", t(wonMonth.length === 1 ? "dc.deals1" : "dc.dealsN", { n: wonMonth.length }))}
-        {kpi(t("dc.kpiWinRate"), winRate == null ? t("dc.noRate") : `${winRate}%`, t("dc.kpiWinRateHint", { won: won.length, lost: lost.length }))}
-        {kpi(t("dc.kpiTasks"), String(tasks?.length ?? 0), overdue > 0 ? t("dc.overdue", { n: overdue }) : undefined)}
+        {kpi(t("dc.kpiOpen"), view === "open" && !partialBoard ? totalsText(boardDeals, locale) || "0" : "·", view === "open" && !partialBoard ? t(boardDeals.length === 1 ? "dc.deals1" : "dc.dealsN", { n: boardDeals.length }) : undefined)}
+        {!closed ? kpi(t("dc.kpiWonMonth"), "—") : kpi(t("dc.kpiWonMonth"), totalsText(wonMonth.map((d) => ({ value: d.value == null ? null : Number(d.value), currency: d.currency })), locale) || "0", t(wonMonth.length === 1 ? "dc.deals1" : "dc.dealsN", { n: wonMonth.length }))}
+        {!closed ? kpi(t("dc.kpiWinRate"), "—") : kpi(t("dc.kpiWinRate"), winRate == null ? t("dc.noRate") : `${winRate}%`, t("dc.kpiWinRateHint", { won: won.length, lost: lost.length }))}
+        {!tasks ? kpi(t("dc.kpiTasks"), "—") : kpi(t("dc.kpiTasks"), String(tasks?.length ?? 0), overdue > 0 ? t("dc.overdue", { n: overdue }) : undefined)}
       </div>
       <DealTabs view={view} />
 

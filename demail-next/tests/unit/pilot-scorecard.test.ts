@@ -37,7 +37,7 @@ function run(rows: unknown[], overrides = {}, manual?: unknown) {
     writeFileSync(args[4], JSON.stringify(manual));
   }
   return spawnSync(process.execPath, args, { encoding: "utf8", env: {
-    PATH: fixture, COHORT: result(rows), SCHEMA: result([{ enabled: false }]), ...overrides,
+    NODE_ENV: "test", PATH: fixture, COHORT: result(rows), SCHEMA: result([{ enabled: false }]), ...overrides,
   } });
 }
 

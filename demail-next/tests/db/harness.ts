@@ -42,12 +42,22 @@ grant select on auth.users to authenticated, service_role;
 grant all on all tables in schema storage to service_role;
 `;
 
-export async function createDb(): Promise<Db> {
+export async function createDb(through?: string): Promise<Db> {
   const db = new PGlite({ extensions: { pgcrypto } });
   await db.exec("create extension if not exists pgcrypto");
   await db.exec(STUBS);
+  await migrateDb(db, undefined, through);
+  return db;
+}
+
+export async function migrateDb(db: Db, after?: string, through?: string) {
   const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).sort();
+  for (const boundary of [after, through]) {
+    if (boundary && !files.some(f => f.startsWith(boundary + "_"))) throw Error("Unknown migration " + boundary);
+  }
   for (const f of files) {
+    const version = f.split("_")[0];
+    if ((after && version <= after) || (through && version > through)) continue;
     // pglite loads pgcrypto into the default schema; the migrations name the Supabase "extensions" schema.
     const sql = readFileSync(path.join(MIGRATIONS, f), "utf8").replace(/create extension[^;]*;/gi, "");
     try {
@@ -56,7 +66,6 @@ export async function createDb(): Promise<Db> {
       throw new Error(`migration ${f} failed: ${(e as Error).message}`);
     }
   }
-  return db;
 }
 
 // Runs the callback's queries as the given role, acting as user `userId` (what auth.uid() returns). Always resets afterwards.

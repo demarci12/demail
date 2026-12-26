@@ -22,7 +22,7 @@ const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "star
   },
 });
 const closed = once(server, "close");
-const get = path => fetch(origin + path, { redirect: "manual", signal: AbortSignal.timeout(5000) });
+const get = (path, options = {}) => fetch(origin + path, { ...options, redirect: "manual", signal: AbortSignal.timeout(5000) });
 try {
   let response;
   for (let i = 0; i < 80; i++) {
@@ -44,10 +44,19 @@ try {
   const location = new URL(page.headers.get("location"), origin);
   assert.equal(location.pathname, "/login");
   assert.equal(location.searchParams.get("next"), "/app/campaigns");
-  for (const job of ["send", "sync", "warmup"]) {
-    assert.equal((await get("/api/cron/" + job)).status, 401, job);
+  const jobs = readdirSync("src/app/api/cron", { withFileTypes: true })
+    .filter(entry => entry.isDirectory()).map(entry => entry.name);
+  for (const name of ["send", "sync", "warmup", "tick"]) assert.ok(jobs.includes(name), name);
+  for (const job of jobs) {
+    for (const method of ["GET", "POST"]) {
+      assert.equal((await get("/api/cron/" + job, { method })).status, 401, method + " " + job);
+    }
   }
-  console.log("Passed local revision, campaign contract, login redirect and worker authorization checks.");
+  assert.equal((await get("/api/v1/campaigns")).status, 401);
+  const post = { method: "POST", headers: { "content-type": "application/json" }, body: "{}" };
+  assert.equal((await get("/api/v1/campaigns", post)).status, 401);
+  assert.equal((await get("/api/mcp", post)).status, 401);
+  console.log(`Passed revision, contract, login redirect, REST, MCP and GET/POST authorization for ${jobs.length} workers.`);
 } finally {
   server.kill();
   const timer = setTimeout(() => server.kill("SIGKILL"), 5000);

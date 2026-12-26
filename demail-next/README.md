@@ -501,7 +501,7 @@ No test needs a running service: no Postgres server, Redis, Docker or network. C
 - `tests/db/` holds database tests. `tests/db/harness.ts` boots an in-process Postgres (`@electric-sql/pglite`) and applies every file in `supabase/migrations` in order, once per test file.
 - The harness stubs what Supabase provides: the `anon`, `authenticated` and `service_role` roles, `auth.users` with `auth.uid()`, `auth.role()` and `auth.jwt()` (driven by the session settings `request.jwt.claim.*`), the `storage` schema with a `buckets` table, no-op `vault`, `cron` and `net` schemas, the `supabase_realtime` publication and Supabase's default grants on `public`. `create extension` lines are stripped (pgcrypto is loaded for you).
 - `tests/db/rls.test.ts` checks every public table has row level security on, no trigger function can be executed by `anon` or `authenticated`, and every table with an `organization_id` hides another workspace's rows from a second user and from `anon`. A new table is covered the moment its migration exists.
-- `vitest.config.ts` maps `@/` to `src/` and replaces `server-only` with an empty stub.
+- `vitest.config.mts` maps `@/` to `src/` and replaces `server-only` with an empty stub.
 
 To add a database test, create `tests/db/<name>.test.ts`:
 

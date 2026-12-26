@@ -48,6 +48,10 @@ Readiness exits 2 for open checks. Confirm a restore in isolation even if the ba
 
 The reporting window is UTC, end exclusive. Use cumulative dates for the 15-demo decision. The database supplies settled order records, including closed paid orders. Reconcile them against receipts. Renewals count the next payment on or after expiry before the reporting cutoff for orders expiring during the window. Reconcile early repurchases manually. Activity is limited to paid service intervals. Workspaces with sends are a proxy for launches. Bounces include all types. Usage counters cover whole workspace days. Confirm qualified conversations and campaign launches separately.
 
+The operator scorecard uses the paid cohort from `scripts/scorecard-queries.mjs`. Workspace send percentage uses all covered workspaces, including customers who paid before this window. Renewal percentage uses expired orders. A missing denominator returns null. Acquisition spending and contribution after acquisition appear separately only with full ledger coverage. Check the missing cost count before using those figures.
+
+The read-only CLI requires a matching project reference and validates cohort totals, counters and the latest answer per order. A failure emits no partial scorecard. Run `npm test -- tests/db/scorecard.test.ts tests/unit/pilot-scorecard.test.ts` for the local SQL and simulated CLI checks. Agents may summarize the aggregate output. Keep the workspace breakdown and ledger private. No API or MCP permission changes are required.
+
 Set DEMAIL_PRIVATE_BREAKDOWN=1 only in a private terminal to obtain workspace IDs. Supply every covered workspace in costs_cents. The following fictional ledger uses USD cents except for minutes and counts. Replace all values with measurements. Omit the ledger when discovery data is unavailable. Omit a workspace cost entry if incomplete. Missing costs suppress aggregate margin. Use full pilot windows to compare cash contribution with the 70% target. Acquisition is separate.
 
 ```json

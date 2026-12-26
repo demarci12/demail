@@ -102,3 +102,18 @@ export async function campaignSenderIssues(
   }
   return issues;
 }
+
+// An informational handoff only. Never propose changing an active sender in place.
+export function campaignSenderHandoff(
+  workspaceId: string, campaign: { id: string; status: string }, issue?: SenderIssue,
+) {
+  if (!issue || campaign.status === "completed") return null;
+  const target = issue === "check_settings"
+    ? { action: "check_mailbox_settings", path: "/app/mailboxes" } as const
+    : issue === "health_paused"
+      ? { action: "review_sender_health", path: "/app/deliverability" } as const
+      : campaign.status === "active"
+        ? { action: "review_before_pause", path: `/app/campaigns/${campaign.id}` } as const
+        : { action: "review_assignments", path: `/app/campaigns/${campaign.id}#campaign-senders` } as const;
+  return { ...target, select_workspace_id: workspaceId, resume_with: "list_campaigns" };
+}

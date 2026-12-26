@@ -159,3 +159,11 @@ Run `node scripts/pilot-delivery.mjs /private/path/run.json` after the initial e
 ### Rehearsal evidence · Dec 24
 
 In isolated PGlite, the source database at 009500 was closed and its data archive restored into a separate instance. The active campaign, enrollment and hold survived. All three upgrades and reservation checks passed after restore. A stale release matched zero rows and a current release preserved the DNS requirement. A separate three-recipient simulation exercised the inbound reply trigger and apply_contact_unsubscribe from 006200 and commit_inbound_bounce from 009600. The report rejected missing events, passed all three simulated stops and rejected an injected repeated send. No live inbox, production restore or signed-in preview was used.
+
+## Find and review sender issues
+
+Use Campaigns → Active → Sender issues. The filter keeps your search and status. Review the indicated campaign, mailbox settings or Deliverability page. A link never pauses, launches or changes a sender. An authorized operator decides whether to pause an active campaign before editing. The dashboard inspects the loaded campaigns, warns about a truncated list and renders 50 matches per page. For large workspaces, page through the API until there is no next cursor.
+
+The campaign search in `internal/app/aitools/tools_campaigns.go` is tracked in [gap 004](ledger/gap-004.md). Demail keeps its existing pagination limits. REST GET `/api/v1/campaigns?status=active&query=Pilot` and MCP `list_campaigns` accept an optional status and literal case-insensitive name query (100 characters). Keep filters unchanged while following the cursor. A `campaigns:read` key receives an optional `sender_handoff` with the workspace, dashboard path, suggested action and retry tool. No mailbox host, secret or write permission is added. Recheck the assignment and run `inspect_campaign_launch` after remediation. An empty issue is not launch approval.
+
+Tests in `tests/unit/campaign-sender-handoff.test.ts` exercise both routes with mocked PostgREST, including scope denial, partial reads, pagination and unsupported inputs. `tests/unit/campaign-list-page.test.ts` renders English and Hungarian results with synthetic workspace data. `tests/db/smoke.test.ts` checks PostgreSQL literal matching. Verify real PostgREST joins, signed-in navigation and a second workspace in staging.

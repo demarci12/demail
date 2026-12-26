@@ -2,7 +2,7 @@ import { planInput } from "@/lib/mail/plan";
 import { z } from "zod";
 import { MAX_LIMIT } from "./pagination";
 import { SCOPES } from "./keys";
-import { campaignCreate, campaignSendResolution, campaignUpdate, contactCreate, contactUpdate, labelCreate, suppressionCreate } from "./schemas";
+import { campaignListFilters, campaignCreate, campaignSendResolution, campaignUpdate, contactCreate, contactUpdate, labelCreate, suppressionCreate } from "./schemas";
 
 // Request bodies come straight from the zod schemas the routes validate with, so the document cannot drift from the code.
 const body = (schema: z.ZodType) => {
@@ -52,7 +52,10 @@ export function openApiDocument(serverUrl: string) {
         post: { summary: "Create a label", "x-scope": "labels:write", parameters: [idem], requestBody: body(labelCreate), responses: { "201": { description: "Created" }, ...errors("400", "401", "403", "409", "422", "429") } },
       },
       "/api/v1/campaigns": {
-        get: list("List campaigns with sender_issue for unfinished campaigns (no_active_sender, replace_provider, health_paused, check_settings or null). This is not launch approval.", "campaigns:read"),
+        get: list("List campaigns with sender_issue for unfinished campaigns (no_active_sender, replace_provider, health_paused, check_settings or null). sender_handoff gives a read-only action, dashboard path, workspace ID and retry tool when an issue exists. This is not launch approval.", "campaigns:read", [
+          { name: "status", in: "query", schema: { type: "string", enum: campaignListFilters.status.unwrap().options } },
+          { name: "query", in: "query", description: "Literal case-insensitive name search. Keep filters unchanged between pages.", schema: { type: "string", maxLength: 100 } },
+        ]),
         post: { summary: "Create a draft campaign", "x-scope": "campaigns:write", parameters: [idem], requestBody: body(campaignCreate), responses: { "201": { description: "The draft campaign" }, ...errors("400", "401", "403", "409", "422", "429") } },
       },
       "/api/v1/campaigns/{id}": {

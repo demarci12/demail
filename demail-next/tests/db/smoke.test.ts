@@ -15,3 +15,8 @@ test("a member sees their organization and a stranger does not", async () => {
     await expectDenied(db.query("update public.organizations set name = 'x' where id = $1", [orgId]));
   });
 });
+
+test("campaign name searches treat wildcard and regex characters as literal text", async () => {
+  const query = "select name from (values ('Alpha PILOT (A)*_%'), ('Alpha pilot Aabc')) c(name) where name ~* $1";
+  expect((await db.query(query, ["***=Pilot (A)*_%"])).rows).toEqual([{ name: "Alpha PILOT (A)*_%" }]);
+});

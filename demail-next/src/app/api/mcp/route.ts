@@ -7,7 +7,7 @@ import { createContact, exportContactsCsv, getContact, listContacts, updateConta
 import { stepSchema } from "@/lib/campaign-step-fields";
 import { appendCampaignStep, createCampaignDraft, enrollCampaignDraft, getCampaign, getCampaignOutcomes, inspectCampaignLaunch, listCampaignEnrollments, listCampaignSendsNeedingReview, listCampaigns, listCampaignSenders, listCampaignSteps, previewCampaignEmail, replaceCampaignSenders, resolveCampaignSend, updateCampaignSettings } from "@/lib/api/campaigns";
 import { hasScope, type Scope } from "@/lib/api/keys";
-import { campaignCreate, campaignSendResolution, campaignUpdate, contactCreate, contactUpdate, labelCreate, suppressionCreate } from "@/lib/api/schemas";
+import { campaignListFilters, campaignCreate, campaignSendResolution, campaignUpdate, contactCreate, contactUpdate, labelCreate, suppressionCreate } from "@/lib/api/schemas";
 import { ApiError } from "@/lib/api/errors";
 import { changeContactLabel, createLabel, listLabels } from "@/lib/api/labels";
 import { listSuppression, suppressRecipient } from "@/lib/api/suppression";
@@ -33,6 +33,7 @@ const listArgs = z.strictObject({
   limit: z.number().int().min(1).max(MAX_LIMIT).optional(),
   cursor: z.string().min(1).max(200).optional(),
 });
+const campaignListArgs = listArgs.extend(campaignListFilters);
 const contactListArgs = listArgs.extend({ email: z.string().max(320).optional() });
 const idArgs = z.strictObject({ id: z.uuid() });
 const previewEmailArgs = idArgs.extend({ step_id: z.uuid(), contact_id: z.uuid().optional() });
@@ -70,7 +71,7 @@ const call = z.discriminatedUnion("name", [
   z.object({ name: z.literal("mailbox_readiness"), arguments: readinessArgs.optional() }),
   z.object({ name: z.literal("lead_provider_readiness"), arguments: readinessArgs.optional() }),
   z.object({ name: z.literal("list_mailboxes"), arguments: listArgs.optional() }),
-  z.object({ name: z.literal("list_campaigns"), arguments: listArgs.optional() }),
+  z.object({ name: z.literal("list_campaigns"), arguments: campaignListArgs.optional() }),
   z.object({ name: z.literal("get_campaign_outcomes"), arguments: outcomesArgs }),
   z.object({ name: z.literal("list_campaign_reply_threads"), arguments: enrollmentArgs }),
   z.object({ name: z.literal("get_campaign"), arguments: idArgs }),
@@ -168,8 +169,8 @@ const tools = [
   },
   {
     name: "list_campaigns",
-    description: "List campaigns with sender_issue for unfinished campaigns. Check mailbox_readiness for no_active_sender or replace_provider. Resolve health_paused in Deliverability. Verify settings for check_settings. Always inspect_campaign_launch before review. Pass pagination.next_cursor unchanged to continue.",
-    inputSchema: z.toJSONSchema(listArgs),
+    description: "Filter campaigns by status and literal name query. Keep filters unchanged between pages. List campaigns with sender_issue and a read-only sender_handoff. Select the indicated workspace. An active campaign needs a human decision before pausing for reassignment. Check mailbox_readiness for no_active_sender or replace_provider. Resolve health_paused in Deliverability. Verify settings for check_settings. Always inspect_campaign_launch before review. Pass pagination.next_cursor unchanged to continue.",
+    inputSchema: z.toJSONSchema(campaignListArgs),
     annotations: { readOnlyHint: true },
   },
   {
@@ -481,13 +482,15 @@ const handle = api(null, async ({ body, db, orgId, keyId, scopes, runWrite, requ
         } else if (toolRequest.name === "export_contacts_csv") {
           const args = toolRequest.arguments;
           result = await exportContactsCsv(db, args?.limit ?? DEFAULT_LIMIT, args?.cursor);
+        } else if (toolRequest.name === "list_campaigns") {
+          const args = toolRequest.arguments;
+          result = await listCampaigns(db, orgId, args?.limit ?? DEFAULT_LIMIT, args?.cursor, args);
         } else if (toolRequest.name === "list_contacts") {
           const args = toolRequest.arguments;
           result = await listContacts(db, args?.limit ?? DEFAULT_LIMIT, args?.cursor, args?.email);
         } else {
           const list = {
             list_mailboxes: listMailboxes,
-            list_campaigns: listCampaigns,
             list_suppression: listSuppression,
             list_labels: listLabels,
           }[toolRequest.name];

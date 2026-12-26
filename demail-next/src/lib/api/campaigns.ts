@@ -1,4 +1,4 @@
-import { CAMPAIGN_ASSIGNMENT_FIELDS, campaignSenderIssues, assignmentProblem, SENDER_PROVIDER_FIELDS } from "@/lib/send/provider-policy";
+import { CAMPAIGN_ASSIGNMENT_FIELDS, campaignSenderHandoff, campaignSenderIssues, assignmentProblem, SENDER_PROVIDER_FIELDS } from "@/lib/send/provider-policy";
 import { CAMPAIGN_SEND_REVIEW_DELAY_MS, UNKNOWN_CAMPAIGN_SEND } from "@/lib/send/recovery";
 import { ApiError } from "./errors";
 import { parseStepFields } from "@/lib/campaign-step-fields";
@@ -7,7 +7,7 @@ import { readCampaignPersonalization, readCampaignStructure } from "./campaign-r
 import { dbFail, notFound, parseBody } from "./handler";
 import { afterCursorFilter, decodeCursor, encodeCursor, isUuid, olderThreadFilter, pageOf } from "./pagination";
 import { campaignMetadataWriteFail } from "./campaign-state";
-import { CAMPAIGN_COLUMNS, CAMPAIGN_METADATA_COLUMNS, campaignCreate, campaignSendResolution, campaignUpdate } from "./schemas";
+import { type CampaignListFilters, CAMPAIGN_COLUMNS, CAMPAIGN_METADATA_COLUMNS, campaignCreate, campaignSendResolution, campaignUpdate } from "./schemas";
 import type { ScopedDb } from "./scope";
 
 export async function getCampaignOutcomes(db: ScopedDb, id: string, from: string, until: string) {
@@ -18,8 +18,11 @@ export async function getCampaignOutcomes(db: ScopedDb, id: string, from: string
   return { data: data[0], window: { from_inclusive: from, until_exclusive: until, timezone: "UTC" } };
 }
 
-export async function listCampaigns(db: ScopedDb, limit: number, cursor?: string) {
+export async function listCampaigns(db: ScopedDb, orgId: string, limit: number, cursor?: string, filters: CampaignListFilters = {}) {
   let query = db.select("campaigns", CAMPAIGN_COLUMNS).order("created_at").order("id").limit(limit + 1);
+  if (filters.status) query = query.eq("status", filters.status);
+  // PostgreSQL's ***= prefix treats the entire remainder as literal text, including * and %.
+  if (filters.query) query = query.regexIMatch("name", "***=" + filters.query);
   if (cursor) query = query.or(afterCursorFilter(decodeCursor(cursor)));
   const { data, error } = await query;
   if (error) dbFail(error);
@@ -27,7 +30,11 @@ export async function listCampaigns(db: ScopedDb, limit: number, cursor?: string
   const issues = await campaignSenderIssues(page.data.filter(c => c.status !== "completed").map(c => c.id),
     batch => db.select("campaign_mailboxes", CAMPAIGN_ASSIGNMENT_FIELDS, { count: "exact" })
       .in("campaign_id", batch).eq("mailboxes.status", "active"));
-  return { ...page, data: page.data.map(c => ({ ...c, sender_issue: issues.get(c.id) ?? null })) };
+  const campaigns = page.data.map(c => {
+    const issue = issues.get(c.id);
+    return { ...c, sender_issue: issue ?? null, sender_handoff: campaignSenderHandoff(orgId, c, issue) };
+  });
+  return { ...page, data: campaigns };
 }
 
 export async function listCampaignReplyThreads(db: ScopedDb, id: string, limit: number, cursor?: string) {

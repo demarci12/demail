@@ -35,6 +35,12 @@ export const campaignUpdate = mutableCampaignSettings
   .refine(orderedCampaignWindow, campaignWindowError);
 
 export const listQuery = z.object({ limit: z.string().optional(), cursor: z.string().optional() });
+export const campaignListFilters = {
+  status: z.enum(["draft", "active", "paused", "completed"]).optional(),
+  query: z.string().trim().max(100).refine(s => !s.includes("\0"), "Invalid campaign search").optional(),
+};
+export const campaignListQuery = listQuery.extend(campaignListFilters);
+export type CampaignListFilters = Pick<z.infer<typeof campaignListQuery>, "status" | "query">;
 export const contactListQuery = listQuery.extend({ email: z.string().max(320).optional() });
 
 export const CONTACT_COLUMNS = "id, email, first_name, last_name, company, phone, timezone, timezone_guess, custom_fields, subscribed, import_origin, created_at, updated_at";

@@ -980,7 +980,13 @@ export type Database = {
           created_at?: string;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [{
+          foreignKeyName: "campaign_step_variants_step_id_organization_id_fkey";
+          columns: ["step_id", "organization_id"];
+          isOneToOne: false;
+          referencedRelation: "campaign_steps";
+          referencedColumns: ["id", "organization_id"];
+        }];
       };
       campaign_mailboxes: {
         Row: {

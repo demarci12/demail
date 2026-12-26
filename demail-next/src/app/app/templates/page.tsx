@@ -19,7 +19,6 @@ export default async function TemplatesPage({ searchParams }: { searchParams: Pr
   const needle = q.toLowerCase();
   const rows = all.filter((x) => (!sp.category || x.category === sp.category) && (!needle || `${x.name} ${x.subject}`.toLowerCase().includes(needle)));
   const presets = templatePresets(locale);
-  const date = new Intl.DateTimeFormat(locale === "hu" ? "hu-HU" : "en-US", { month: "short", day: "numeric" });
   const chip = (active: boolean) => `rounded-full border px-2.5 py-0.5 text-[12px] ${active ? "border-slate-900 text-slate-900" : "border-slate-200 text-slate-500 hover:border-slate-300"}`;
   const catHref = (c: string | null) => {
     const p = new URLSearchParams();

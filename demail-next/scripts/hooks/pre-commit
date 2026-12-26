@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+git cat-file -e :demail-next/scripts/verify.mjs 2>/dev/null || exit 0
+git diff --cached --check -- demail-next .github/workflows/demail-next.yml

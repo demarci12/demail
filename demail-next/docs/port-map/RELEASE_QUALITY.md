@@ -1,6 +1,18 @@
 # Demail release quality
 
-## Local baseline
+## Demail Next delivery checks
+
+Run commands in `demail-next` using Node 24 and pnpm 12.4.2 with a frozen install. Install the local Git checks with `sh scripts/install-hooks.sh`. The hooks live in Git’s shared hooks directory and skip historical trees without the verifier. The installer refuses custom hooks. Stage only owned changes. Pre-commit checks staged whitespace. Pre-push checks relevant branch updates against the checked-out revision. Local hooks can be bypassed.
+
+Use `npm run verify` for parallel type checking, zero-warning ESLint and Vitest. The report in `.verification/result.json` contains the checked revision, status, timestamp, exit codes, signals and durations. A draft can pass local development checks. Use `npm run verify -- --clean` for final evidence, or let the push hook run it. Compare the report revision with the candidate and reject any result other than verified. This report covers local checks only. Run `sh scripts/test-hooks.sh` to exercise failures in a disposable repository.
+
+The Demail Next workflow runs the same checks, then builds and starts a disposable application with placeholder credentials. The smoke check verifies the revision header, campaign contract, protected-page redirect and unauthorized send, sync and warmup requests. The checks exercise the existing OpenAPI and cron routes without granting any new dashboard, API or MCP access. Keep the signed-in customer journey, provider tests, database recovery and held dispatch checks in the [release run](FIRST_SALE_RELEASE_RUN.md).
+
+After the workflow is available on GitHub and passes, require **Demail Next quality** on main. A local file or report cannot enforce a remote merge rule. Do not promote the deferred pilot as part of CI setup. The production environment separately checks six REST projections for migrations 009600–009900. See `tests/unit/production-schema.test.ts` for missing schema, failed requests and configuration checks.
+
+For read-only worktree triage run `node scripts/worktree-inventory.mjs`. Its private output includes local paths. Ancestry alone does not detect cherry-picked work, ignored files or active agents. Inspect before removing anything.
+
+## Historical local baseline
 
 At commit `1feef94cb`, TypeScript and ESLint passed and Vitest passed 814 tests across 40 files. The check used the installed local binaries because the pnpm launcher was unavailable in the shell.
 

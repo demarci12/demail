@@ -8,7 +8,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { KeepForm } from "@/components/ui/keep-form";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { getLocale, getT } from "@/lib/i18n/server";
+import { getT } from "@/lib/i18n/server";
 import { isIntent } from "@/lib/ai/shared";
 import { tLabel } from "@/lib/i18n";
 import { findBlock } from "@/lib/suppress";
@@ -21,7 +21,6 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
   const { drafted, ...sp } = await searchParams;
   const error = sp.error;
   const t = await getT();
-  const locale = await getLocale();
   const { supabase, org, canWrite } = await getOrgContext();
   if (!/^[0-9a-f-]{36}$/i.test(threadId)) notFound();
   const { data: thread } = await supabase.from("threads").select("*").eq("id", threadId).eq("organization_id", org.id).maybeSingle();

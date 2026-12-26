@@ -1,0 +1,27 @@
+#!/bin/sh
+# Shared .git/hooks also serves historical worktrees without Demail Next.
+set -eu
+head=$(git rev-parse HEAD)
+verify=false
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_ref" != "(delete)" ] || continue
+  case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac
+  git cat-file -e "$local_sha:demail-next/scripts/verify.mjs" 2>/dev/null || continue
+  base=$remote_sha
+  if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+    base=$(git merge-base "$local_sha" refs/remotes/origin/main 2>/dev/null || printf '')
+  fi
+  if [ -n "$base" ] && git diff --quiet "$base" "$local_sha" -- demail-next .github/workflows/demail-next.yml; then
+    continue
+  fi
+  if [ "$local_sha" != "$head" ]; then
+    echo "Verify and push $local_ref from its own checkout." >&2
+    exit 1
+  fi
+  verify=true
+done
+if [ "$verify" = true ]; then
+  cd demail-next
+  npm run verify -- --clean
+  test "$(git rev-parse HEAD)" = "$head"
+fi

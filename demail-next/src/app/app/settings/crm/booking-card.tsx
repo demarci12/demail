@@ -1,4 +1,4 @@
-import { LocalTime, LocalTimeIn } from "@/components/ui/local-time";
+import { LocalTimeIn } from "@/components/ui/local-time";
 import { TIME_MARK } from "@/lib/time-mark";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";

@@ -61,7 +61,6 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
   const lost = (closed ?? []).filter((d) => d.status === "lost");
   const wonMonth = won.filter((d) => d.won_at && d.won_at >= monthStart);
   const winRate = won.length + lost.length > 0 ? Math.round((won.length / (won.length + lost.length)) * 100) : null;
-  const date = new Intl.DateTimeFormat(locale === "hu" ? "hu-HU" : "en-US", { year: "numeric", month: "short", day: "numeric" });
 
   const boardDeals: BoardDeal[] = rows.map((d) => ({
     id: d.id, stage_id: d.stage_id, name: d.name, value: d.value == null ? null : Number(d.value), currency: d.currency,

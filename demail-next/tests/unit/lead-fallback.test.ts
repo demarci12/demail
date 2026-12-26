@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 test("the map server gets the plain product name, not the agent with a web address", async () => {
-  const fetchMock = vi.fn(async (..._args: [string, RequestInit]) => Response.json({ elements: [] }));
+  const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => Response.json({ elements: [] }));
   vi.stubGlobal("fetch", fetchMock);
   await overpassProvider.search({ latitude: 47.5, longitude: 19, radiusM: 500, category: "shops", place: "Budapest" }, politeFetch);
   expect(new Headers(fetchMock.mock.calls[0][1].headers).get("User-Agent")).toBe("Demail-LeadFinder/1.0");

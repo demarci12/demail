@@ -1,0 +1,54 @@
+name: Demail Next
+on:
+  pull_request:
+    branches: [main]
+  merge_group:
+    types: [checks_requested]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demail-next-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Demail Next quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: demail-next
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.4.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: demail-next/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: sh scripts/test-hooks.sh
+      - run: npm run verify -- --clean
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: demail-checks
+          path: demail-next/.verification/result.json
+          include-hidden-files: true
+          retention-days: 7
+      - run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+          NEXT_PUBLIC_SUPABASE_URL: https://example.invalid
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+          NEXT_PUBLIC_APP_URL: https://example.invalid
+      - run: node scripts/smoke-build.mjs "$GITHUB_SHA"

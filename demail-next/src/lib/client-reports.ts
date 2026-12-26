@@ -17,7 +17,7 @@ export type ClientReport = {
   trackingOn: boolean;
   replied: number;
   positive: number;
-  meetings: number;
+  meetings: number | null;
   daily: { date: string; sent: number; replies: number }[];
 };
 
@@ -51,16 +51,13 @@ export async function loadReportScope(link: ReportLink): Promise<{ workspace: st
 export async function loadClientReport(link: ReportLink, range: AnalyticsRange): Promise<ClientReport> {
   const admin = createAdminClient();
   const days = ANALYTICS_RANGES[range];
-  const a = await loadWorkspaceAnalytics(admin, link.organization_id, days, link.campaign_id);
+  const a = await loadWorkspaceAnalytics(admin, link.organization_id, days, link.campaign_id, "aggregate");
   const since = a.daily[0]?.date ? `${a.daily[0].date}T00:00:00.000Z` : new Date().toISOString();
 
-  let positiveQ = admin.from("threads").select("id", { count: "exact", head: true })
-    .eq("organization_id", link.organization_id).in("intent", ["interested", "meeting"]).gte("last_message_at", since);
-  positiveQ = link.campaign_id ? positiveQ.eq("campaign_id", link.campaign_id) : positiveQ.not("campaign_id", "is", null);
   let meetingsQ = admin.from("meetings").select("id", { count: "exact", head: true })
     .eq("organization_id", link.organization_id).neq("status", "canceled").gte("created_at", since);
   meetingsQ = link.campaign_id ? meetingsQ.eq("campaign_id", link.campaign_id) : meetingsQ.not("campaign_id", "is", null);
-  const [positive, meetings] = await Promise.all([positiveQ, meetingsQ]);
+  const meetings = await meetingsQ.lte("created_at", new Date().toISOString());
 
   return {
     partial: a.partial,
@@ -68,8 +65,8 @@ export async function loadClientReport(link: ReportLink, range: AnalyticsRange):
     opened: a.opened,
     trackingOn: a.trackingOn,
     replied: a.replied,
-    positive: positive.count ?? 0,
-    meetings: meetings.count ?? 0,
+    positive: a.positive,
+    meetings: meetings.error ? null : meetings.count,
     daily: a.daily.map((p) => ({ date: p.date, sent: p.sent, replies: p.replies })),
   };
 }

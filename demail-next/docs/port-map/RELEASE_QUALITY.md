@@ -209,3 +209,9 @@ The suite covers a historical bounce, a paused sender, permission changes and a 
 ## Complete report totals
 
 Campaign branch and rule results, warmup history, deal tasks, won and lost deals and stage counts use `src/lib/read-rows.ts`. The first page requests an exact count. Missing counts, inconsistent pages, errors or more than 50,000 rows produce an unavailable result. The dashboard suppresses the affected totals and hides stage deletion when its deal count is unknown. A truncated board also suppresses the open value. Pagination does not freeze concurrent changes across requests. No agent scope or API contract changed. See `tests/unit/read-rows.test.ts` for page boundaries, empty results, overflow and failure cases.
+
+## Reply reporting and shared reports
+
+The shared reports above and the signed-in analytics page both use `loadWorkspaceAnalytics`. Filter the inbound reply join by workspace and campaign before pagination. A positive reply is a distinct thread with a human reply in the UTC window and a current interested or meeting label. A later outbound message does not qualify the thread. Automated intent is a signal for review, not a confirmed qualified conversation. This differs from MCP `get_campaign_outcomes`, which counts contacts. No new MCP data or permission is needed.
+
+The aggregate reply projection skips subjects, sender names and addresses. A failed meeting count displays as unavailable. A missing selected campaign in Analytics never silently changes to the workspace total. `tests/unit/analytics-report.test.ts` covers the Supabase request shapes, paging, deduplication, navigation fallback and report output using fixtures. On staging, compare authenticated and public reports against the same controlled campaign with an interested reply and a later outgoing message.

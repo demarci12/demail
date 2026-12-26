@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { MailCheck, MousePointerClick, Reply, Send, TriangleAlert } from "lucide-react";
 import { getOrgContext } from "@/lib/org";
 import { getLocale, getT } from "@/lib/i18n/server";
-import { ANALYTICS_RANGES, loadWorkspaceAnalytics, type AnalyticsRange, type DailyPoint } from "@/lib/analytics";
+import { analyticsRange, ANALYTICS_RANGES, loadWorkspaceAnalytics, type AnalyticsRange, type DailyPoint } from "@/lib/analytics";
 import { Alert, Card, EmptyState, PageFrame, SectionLabel } from "@/components/ui/card";
 import { buttonClass } from "@/components/ui/button";
 
@@ -15,12 +15,18 @@ const DOT: Record<Metric, string> = { sent: "bg-sky-500", opens: "bg-emerald-500
 
 export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ range?: string; metric?: string; campaign?: string }> }) {
   const sp = await searchParams;
-  const range: AnalyticsRange = sp.range && sp.range in ANALYTICS_RANGES ? (sp.range as AnalyticsRange) : "30d";
+  const range = analyticsRange(sp.range);
   const metric: Metric = (METRICS as readonly string[]).includes(sp.metric ?? "") ? (sp.metric as Metric) : "sent";
   const { supabase, org } = await getOrgContext();
   const t = await getT();
-  const { data: campaignList } = await supabase.from("campaigns").select("id, name").eq("organization_id", org.id).neq("status", "draft").order("name");
+  const { data: campaignList, error: campaignError } = await supabase.from("campaigns").select("id, name").eq("organization_id", org.id).neq("status", "draft").order("name");
   const campaign = campaignList?.find((c) => c.id === sp.campaign) ?? null;
+  if (campaignError || (sp.campaign && !campaign)) {
+    return <PageFrame label={t("an.title")}>
+      <Alert>{t("an.scopeUnavailable")}</Alert>
+      <Link href="/app/analytics" className={buttonClass("secondary")}>{t("an.allCampaigns")}</Link>
+    </PageFrame>;
+  }
   const href = (patch: Record<string, string | null>) => {
     const q = new URLSearchParams();
     const next = { range, metric, campaign: campaign?.id ?? null, ...patch };
@@ -73,7 +79,7 @@ async function AnalyticsBody({ range, metric, campaignId, href }: { range: Analy
   const kpis = [
     { label: t("an.sent"), value: num.format(a.sent), sub: t("an.emails") },
     { label: t("an.openRate"), value: a.trackingOn ? pct(a.opened, a.sent) : t("an.off"), sub: a.trackingOn ? t("an.uniqueOpens", { n: num.format(a.opened) }) : t("an.trackingOff") },
-    { label: t("an.replyRate"), value: pct(a.replied, a.sent), sub: t("an.replies", { n: num.format(a.replied) }) },
+    { label: t("an.replyRate"), value: pct(a.replied, a.sent), sub: t("an.replySummary", { n: num.format(a.replied), positive: num.format(a.positive) }) },
     { label: t("an.bounceRate"), value: pct(a.bounced, a.sent), sub: t("an.bounces", { n: num.format(a.bounced) }) },
   ];
   const breakdown = [
@@ -202,7 +208,7 @@ async function AnalyticsBody({ range, metric, campaignId, href }: { range: Analy
                 <ul className="flex flex-col divide-y divide-slate-100">
                   {a.recent.map((r) => (
                     <li key={r.threadId}>
-                      <Link href={`/app/unibox/${r.threadId}`} className="-mx-2 flex flex-col rounded-md px-2 py-2 text-[12.5px] hover:bg-slate-50">
+                      <Link href={`/app/unibox/${r.threadId}${campaignId ? "?campaign=" + campaignId : ""}`} className="-mx-2 flex flex-col rounded-md px-2 py-2 text-[12.5px] hover:bg-slate-50">
                         <span className="flex items-center gap-2">
                           <Reply aria-hidden="true" className="size-3.5 text-amber-500" />
                           <span className="min-w-0 flex-1 truncate font-medium text-slate-900">{r.from}</span>

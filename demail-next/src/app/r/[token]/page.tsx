@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BrandFooter, BrandLogo } from "@/components/public-brand";
 import { Alert } from "@/components/ui/card";
-import { ANALYTICS_RANGES, type AnalyticsRange } from "@/lib/analytics";
+import { analyticsRange, ANALYTICS_RANGES, type AnalyticsRange } from "@/lib/analytics";
 import { getPublicBranding } from "@/lib/branding";
 import { loadClientReport, loadReportLink, loadReportScope } from "@/lib/client-reports";
 import { getLocale, getT } from "@/lib/i18n/server";
@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 export default async function ClientReportPage({ params, searchParams }: { params: Params; searchParams: Promise<{ range?: string }> }) {
   const { token } = await params;
   const sp = await searchParams;
-  const range: AnalyticsRange = sp.range && sp.range in ANALYTICS_RANGES ? (sp.range as AnalyticsRange) : "30d";
+  const range = analyticsRange(sp.range);
   const link = await loadReportLink(token);
   if (!link) notFound();
   const scope = await loadReportScope(link);
@@ -40,7 +40,7 @@ export default async function ClientReportPage({ params, searchParams }: { param
     { label: t("rp.replies"), value: num.format(report.replied) },
     { label: t("rp.replyRate"), value: pct(report.replied, report.sent) },
     { label: t("rp.positive"), value: num.format(report.positive) },
-    { label: t("rp.meetings"), value: num.format(report.meetings) },
+    { label: t("rp.meetings"), value: report.meetings === null ? "—" : num.format(report.meetings) },
   ];
   const max = Math.max(1, ...report.daily.map((p) => p.sent));
   const w = 100 / Math.max(1, report.daily.length);
@@ -70,6 +70,7 @@ export default async function ClientReportPage({ params, searchParams }: { param
         </div>
       </header>
 
+      {report.meetings === null && <Alert>{t("report.incomplete")}</Alert>}
       {report.partial && <Alert tone="info">{t("an.partial")}</Alert>}
 
       <section aria-label={t("rp.headline")} className="grid grid-cols-2 overflow-hidden rounded-md border border-slate-200 bg-white sm:grid-cols-3">

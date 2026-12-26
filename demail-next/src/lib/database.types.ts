@@ -1358,7 +1358,13 @@ export type Database = {
           sent_at?: string;
           created_at?: string;
         };
-        Relationships: [];
+        Relationships: [{
+          foreignKeyName: "thread_messages_thread_id_organization_id_fkey";
+          columns: ["thread_id", "organization_id"];
+          isOneToOne: false;
+          referencedRelation: "threads";
+          referencedColumns: ["id", "organization_id"];
+        }];
       };
       tracking_events: {
         Row: {

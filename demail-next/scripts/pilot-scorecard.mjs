@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execFileSync } from "node:child_process";
+import { operatorEvidence, metric } from "./operator-evidence.mjs";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { scorecardQueries } from "./scorecard-queries.mjs";
@@ -27,7 +27,6 @@ function readLedger() {
   }
 }
 const manual = ledger ? readLedger() : null;
-const metric = z.union([z.number(), z.string().regex(/^\d+$/).transform(Number)]).pipe(z.int().nonnegative());
 const customer = z.strictObject({
   cohort_size: metric, organization_id: z.uuid(), cash: metric.nullable(),
   eligible: metric, renewed: metric, sent: metric, replied: metric,
@@ -40,13 +39,7 @@ const feedbackTotals = z.strictObject({
   results: metric, setup: metric, timing: metric, other: metric,
 }).refine(({ responses, ...answers }) => Object.values(answers).reduce((a,b) => a+b, 0) === responses);
 function query(statement, schema) {
-  try {
-    const { rows, target } = JSON.parse(execFileSync("supabase",["db","query","--remote="+project,"--read-only",statement],{
-      encoding:"utf8",stdio:["ignore","pipe","pipe"],timeout:30000,
-    }));
-    if (target?.project_ref === project) return schema.parse(rows);
-  } catch { /* Never echo private CLI errors, response rows or ledger entries. */ }
-  throw Error("Scorecard evidence unavailable. Check CLI login, target project and complete query results.");
+  return operatorEvidence(project, ["db","query","--read-only",statement], result => schema.parse(result.rows));
 }
 const rows = query(queries.customers, cohort);
 const [{ enabled: available }] = query("select to_regclass('public.pilot_feedback') is not null as enabled",

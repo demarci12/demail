@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Compare aggregate state only. Never copy credentials, addresses, message bodies or customer IDs.
-import { execFileSync } from "node:child_process";
+import { operatorEvidence } from "./operator-evidence.mjs";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 
@@ -32,20 +32,24 @@ const baseline = z.strictObject({
   versions: z.array(version).min(1), counts: z.record(z.string(), z.int().nonnegative()),
   held: z.boolean(), scheduled_jobs: z.int().nonnegative(), rls_missing: z.int().nonnegative(),
 });
-const prior = file ? baseline.parse(JSON.parse(readFileSync(file, "utf8"))) : null;
+function readBaseline() {
+  try {
+    return baseline.parse(JSON.parse(readFileSync(file, "utf8")));
+  } catch {
+    throw Error("Invalid recovery baseline. Capture a fresh source report.");
+  }
+}
+const prior = file ? readBaseline() : null;
 if (prior?.project === project) throw Error("Compare against an isolated restore, never the source project.");
 
-function query(sql) {
-  const result = JSON.parse(execFileSync("supabase", ["db", "query", "--read-only", "--remote=" + project, sql], {
-    encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], timeout: 45000,
-  }));
-  if (result.target && result.target.project_ref !== project) throw Error("Unexpected project");
-  if (result.rows?.length !== 1) throw Error("Missing recovery evidence");
-  return result.rows[0];
+function query(sql, parse) {
+  return operatorEvidence(project, ["db","query","--read-only",sql], ({ rows }) => {
+    if (!Array.isArray(rows) || rows.length !== 1) throw Error();
+    return parse(rows[0]);
+  }, 45000);
 }
-
 const ledger = "(select jsonb_agg(version order by version) from supabase_migrations.schema_migrations)";
-const versions = z.array(version).min(1).parse(query("select " + ledger + " as versions").versions);
+const versions = query("select " + ledger + " as versions", row => z.array(version).min(1).parse(row.versions));
 if (!versions.includes("20260101009500")) throw Error("Expected Demail migration 009500 or later");
 if (versions.includes("20260101009800")) {
   tables.push("contact_permission_events");
@@ -57,14 +61,20 @@ if (versions.includes("20260101009900")) tables.push("pilot_feedback");
 // Only constant table names and filters enter SQL. Never interpolate the supplied report.
 const projections = Object.entries({ ...Object.fromEntries(tables.map(t => [t,t])), ...counts })
   .map(([name, from]) => `'${name}', (select count(*) from public.${from})`);
-const row = query(`select now() as observed_at, ${ledger} as versions,
+const current = query(`select now() as observed_at, ${ledger} as versions,
   jsonb_build_object(${projections.join(",\n")}) as counts,
   (select held from public.campaign_dispatch_control where singleton) as held,
   (select count(*)::int from cron.job where active and jobname like 'demail-%') as scheduled_jobs,
   (select count(*)::int from pg_class c join pg_namespace n on n.oid=c.relnamespace
     where n.nspname='public' and c.relname in (${tables.map(t => "'" + t + "'").join(",")})
-    and not c.relrowsecurity) as rls_missing`);
-const current = baseline.parse({ ...row, format: 1, project, observed_at: new Date(row.observed_at).toISOString() });
+    and not c.relrowsecurity) as rls_missing`, row => {
+  if (typeof row.observed_at !== "string") throw Error();
+  return baseline.parse({ ...row, format: 1, project, observed_at: new Date(row.observed_at).toISOString() });
+});
+const keys = [...tables, ...Object.keys(counts)];
+if (Object.keys(current.counts).length !== keys.length || keys.some(k => !Object.hasOwn(current.counts, k))) {
+  throw Error("Incomplete recovery counts. Retry with the full schema.");
+}
 if (JSON.stringify(versions) !== JSON.stringify(current.versions)) throw Error("Schema changed while sampling. Retry.");
 
 if (!prior) {

@@ -1,3 +1,4 @@
+import { campaignBrief } from "@/lib/campaign-brief";
 import { planInput } from "@/lib/mail/plan";
 import { z } from "zod";
 import { MAX_LIMIT } from "./pagination";
@@ -57,6 +58,17 @@ export function openApiDocument(serverUrl: string) {
           { name: "query", in: "query", description: "Literal case-insensitive name search. Keep filters unchanged between pages.", schema: { type: "string", maxLength: 100 } },
         ]),
         post: { summary: "Create a draft campaign", "x-scope": "campaigns:write", parameters: [idem], requestBody: body(campaignCreate), responses: { "201": { description: "The draft campaign" }, ...errors("400", "401", "403", "409", "422", "429") } },
+      },
+      "/api/v1/campaigns/plan": {
+        post: {
+          summary: "Preview an English or Hungarian starter sequence without saving a campaign",
+          "x-scope": "campaigns:read", requestBody: body(campaignBrief),
+          description: "Begin with locale and goal. Repeat with answers using the exact returned fields. Verify claims and previous interest. No AI or delivery requests. Idempotency keys are ignored.",
+          responses: {
+            "200": { description: "Missing fields, sample previews, copy checks and ordered email and wait steps for MCP append_campaign_step once complete. Human launch approval remains required." },
+            ...errors("400", "401", "403", "429", "500"),
+          },
+        },
       },
       "/api/v1/campaigns/{id}": {
         get: { summary: "Get a campaign", "x-scope": "campaigns:read", parameters: [idParam], responses: { "200": { description: "The campaign" }, ...errors("401", "403", "404", "429") } },

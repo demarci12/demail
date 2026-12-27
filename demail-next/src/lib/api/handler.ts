@@ -129,7 +129,7 @@ async function readJsonBody(request: Request): Promise<string> {
 }
 
 // Wraps a route: request id, key auth, JSON body, Idempotency-Key on POST and PATCH, and one error shape.
-export function api(scope: Scope | null, fn: (ctx: ApiCtx, params: Params) => Promise<ApiResult>, options?: { rpcPost: true }) {
+export function api(scope: Scope | null, fn: (ctx: ApiCtx, params: Params) => Promise<ApiResult>, options?: { rpcPost?: true; preview?: true }) {
   return async (request: Request, route: { params: Promise<Params> }): Promise<Response> => {
     const requestId = newRequestId();
     try {
@@ -165,7 +165,7 @@ export function api(scope: Scope | null, fn: (ctx: ApiCtx, params: Params) => Pr
           return withIdempotency(idemStore(client), auth.keyId, parseIdempotencyKey(key), hash, run, previousHash);
         },
       };
-      const idem = acceptsBody && !options?.rpcPost ? parseIdempotencyKey(request.headers.get("idempotency-key")) : null;
+      const idem = acceptsBody && !options?.rpcPost && !options?.preview ? parseIdempotencyKey(request.headers.get("idempotency-key")) : null;
       const result = await withIdempotency(idemStore(client), auth.keyId, idem, requestHash(request.method, url.pathname + url.search, rawBody), () => fn(ctx, params));
       const headers: Record<string, string> = {
         "x-request-id": requestId,

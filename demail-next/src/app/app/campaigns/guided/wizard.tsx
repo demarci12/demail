@@ -1,4 +1,5 @@
 "use client";
+import { Brief } from "./brief";
 import { useEffect, useMemo, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, Clock, FileText, Inbox, Loader2, MailPlus, Plus, Rocket, Sparkles, Trash2, Users } from "lucide-react";
@@ -204,6 +205,7 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
 
           {key === "emails" && (
             <div className="flex flex-col gap-3">
+              <Brief emails={emails} onApply={filled => { focus.current = null; setEmails(filled); setProblem(null); }} />
               <AiWriter ai={ai} canManage={canManage} waits={emails.map((e, i) => (i === 0 ? 0 : e.waitDays))}
                 onWritten={(drafts) => setEmails((all) => all.map((e, i) => ({ ...e, ...drafts[i] })))} />
               <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 rounded-md border border-slate-200 bg-white/95 px-3 py-2 text-[12px] backdrop-blur md:top-14">

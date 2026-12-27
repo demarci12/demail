@@ -1,3 +1,4 @@
+import { campaignBrief, planCampaignSequence } from "@/lib/campaign-brief";
 import { planInput, planMailboxes } from "@/lib/mail/plan";
 import { z } from "zod";
 import { api, ok } from "@/lib/api/handler";
@@ -68,6 +69,7 @@ const replaceSendersArgs = idArgs.extend({ idempotency_key: idempotencyKey, mail
 const senderArgs = idArgs.extend({ limit: z.number().int().min(1).max(MAX_LIMIT).optional(), after_mailbox_id: z.uuid().optional() });
 const appendStepArgs = idArgs.extend({ idempotency_key: idempotencyKey, type: z.enum(["email", "wait"]), step: stepSchema });
 const call = z.discriminatedUnion("name", [
+  z.object({ name: z.literal("plan_campaign_sequence"), arguments: campaignBrief }),
   z.object({ name: z.literal("plan_mailboxes"), arguments: planInput }),
   z.object({ name: z.literal("mailbox_readiness"), arguments: readinessArgs.optional() }),
   z.object({ name: z.literal("lead_provider_readiness"), arguments: readinessArgs.optional() }),
@@ -103,6 +105,7 @@ const call = z.discriminatedUnion("name", [
   z.object({ name: z.literal("remove_contact_label"), arguments: assignLabelArgs }),
 ]);
 const toolScopes: Record<z.infer<typeof call>["name"], Scope> = {
+  plan_campaign_sequence: "campaigns:read",
   plan_mailboxes: "mailboxes:read",
   mailbox_readiness: "mailboxes:read",
   lead_provider_readiness: "leads:read",
@@ -148,6 +151,12 @@ const tools = [
     name: "lead_provider_readiness",
     description: "Inspect configured lead sources, search limits, and cost confirmation requirements without running a search.",
     inputSchema: z.toJSONSchema(readinessArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "plan_campaign_sequence",
+    description: "Preview a guided sequence in English or Hungarian. Start with locale and goal. Ask for missing facts and repeat with exact field names and verified answers. Never invent results or previous interest. Review sample copy and claims. After authorization use create_campaign_draft and append_campaign_step with each returned type and step in order, a distinct stable retry key per write, then inspect_campaign_launch. No writes, AI calls or sending.",
+    inputSchema: z.toJSONSchema(campaignBrief, { io: "input" }),
     annotations: { readOnlyHint: true },
   },
   {
@@ -377,6 +386,8 @@ const handle = api(null, async ({ body, db, orgId, keyId, scopes, runWrite, requ
         let result;
         if (toolRequest.name === "lead_provider_readiness") {
           result = await readLeadProviderReadiness(db);
+        } else if (toolRequest.name === "plan_campaign_sequence") {
+          result = planCampaignSequence(toolRequest.arguments);
         } else if (toolRequest.name === "plan_mailboxes") {
           result = await planMailboxes(orgId, toolRequest.arguments, pattern => db.select("mailboxes", "id").ilike("email", pattern).limit(1));
         } else if (toolRequest.name === "mailbox_readiness") {

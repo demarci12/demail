@@ -2,7 +2,7 @@ import { planInput } from "@/lib/mail/plan";
 import { z } from "zod";
 import { MAX_LIMIT } from "./pagination";
 import { SCOPES } from "./keys";
-import { campaignListFilters, campaignCreate, campaignSendResolution, campaignUpdate, contactCreate, contactUpdate, labelCreate, suppressionCreate } from "./schemas";
+import { replyFilters, campaignListFilters, campaignCreate, campaignSendResolution, campaignUpdate, contactCreate, contactUpdate, labelCreate, suppressionCreate } from "./schemas";
 
 // Request bodies come straight from the zod schemas the routes validate with, so the document cannot drift from the code.
 const body = (schema: z.ZodType) => {
@@ -67,15 +67,20 @@ export function openApiDocument(serverUrl: string) {
           summary: "Inspect campaign readiness before human approval",
           "x-scope": "campaigns:read", parameters: [idParam],
           responses: {
-            "200": { description: "Status (blocked, incomplete or checks_passed), problems, audience and sender counts, copy warnings and optional dashboard launch_handoff. No sends or approvals." },
+            "200": { description: "Status (blocked, incomplete or checks_passed), problems, audience and sender counts, audience_state (no_active_contacts, all_blocked, partially_blocked or clear), audience_handoff for blocked contacts, copy warnings and optional dashboard launch_handoff. No sends or approvals." },
             ...errors("401", "403", "404", "429", "500"),
           },
         },
       },
       "/api/v1/campaigns/{id}/reply-threads": {
         get: {
-          ...list("List campaign reply threads", "campaigns:read", [idParam]),
-          description: "Returns open and archived thread IDs, mailbox IDs, status, reply intent, unread state, and last message timestamp. Pass the next cursor unchanged to continue.",
+          ...list("List campaign reply threads", "campaigns:read", [
+            idParam,
+            { name: "status", in: "query", schema: { type: "string", enum: replyFilters.status.unwrap().options } },
+            { name: "intent", in: "query", schema: { type: "string", enum: replyFilters.intent.unwrap().options } },
+            { name: "unread_only", in: "query", schema: { type: "boolean", default: false } },
+          ]),
+          description: "Returns open and archived thread IDs, mailbox IDs, status, reply intent, unread state, and last message timestamp. Keep filters and the next cursor unchanged to continue.",
           responses: {
             "200": { description: "A page of reply-thread metadata in data, with pagination. Includes no message bodies, subjects, or snippets." },
             ...errors("400", "401", "403", "404", "429"),

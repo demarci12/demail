@@ -46,10 +46,9 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
     if (error) throw new Error("Could not load campaign");
     if (!campaign) notFound();
   }
-  const status = sp.status === "archived" ? "archived" : sp.status === "open" || !campaignId ? "open" : "all";
-  const [{ data: boxes }, { count: unreadCount }, { data: servers }] = await Promise.all([
+  const status = sp.status === "archived" ? "archived" : sp.status === "open" || sp.unread === "1" || !campaignId ? "open" : "all";
+  const [{ data: boxes }, { data: servers }] = await Promise.all([
     supabase.from("mailboxes").select("id, email, provider, status, reply_to, last_synced_at").eq("organization_id", org.id).order("email"),
-    supabase.from("threads").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("status", "open").eq("is_unread", true),
     supabase.from("mailbox_servers").select("mailbox_id, smtp_host, imap_host").eq("organization_id", org.id),
   ]);
   const mailboxes = boxes ?? [];
@@ -59,7 +58,7 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
   const unheard = mailboxes.filter((m) => m.status === "active" && deaf.has(m.id));
   const inboxMailboxes = mailboxes.filter((m) => m.provider !== "resend");
   const mailboxId = sp.mailbox && mailboxes.some((m) => m.id === sp.mailbox) ? sp.mailbox : undefined;
-  const intent = isIntent(sp.intent) ? sp.intent : undefined;
+  const intent = sp.intent === "unclassified" || isIntent(sp.intent) ? sp.intent : undefined;
   const unread = sp.unread === "1";
   const before = sp.before && !Number.isNaN(Date.parse(sp.before)) ? sp.before : null;
   let cursor: ReturnType<typeof decodeCursor> | null = null;
@@ -73,13 +72,27 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
   let q = supabase.from("threads").select("*").eq("organization_id", org.id)
     .order("last_message_at", { ascending: false }).order("id", { ascending: false }).limit(PAGE + 1);
   if (status !== "all") q = q.eq("status", status);
-  if (campaignId) q = q.eq("campaign_id", campaignId);
-  if (mailboxId) q = q.eq("mailbox_id", mailboxId);
+  let badge = supabase.from("threads").select("id", { count: "exact", head: true }).eq("organization_id", org.id)
+    .eq("status", "open").eq("is_unread", true);
+  if (campaignId) {
+    q = q.eq("campaign_id", campaignId);
+    badge = badge.eq("campaign_id", campaignId);
+  }
+  if (mailboxId) {
+    q = q.eq("mailbox_id", mailboxId);
+    badge = badge.eq("mailbox_id", mailboxId);
+  }
   if (unread) q = q.eq("is_unread", true);
-  if (intent) q = q.eq("intent", intent);
+  if (intent === "unclassified") {
+    q = q.is("intent", null);
+    badge = badge.is("intent", null);
+  } else if (intent) {
+    q = q.eq("intent", intent);
+    badge = badge.eq("intent", intent);
+  }
   if (cursor) q = q.or(olderThreadFilter(cursor));
   else if (before) q = q.lt("last_message_at", before);
-  const { data, error: threadsError } = await q;
+  const [{ data, error: threadsError }, { count: unreadCount }] = await Promise.all([q, badge]);
   const rows = data ?? [];
   const threads = rows.slice(0, PAGE);
   const contactIds = [...new Set(threads.map((t) => t.contact_id).filter((v): v is string => !!v))];
@@ -98,7 +111,7 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
   const nextHref = rows.length > PAGE ? listHref({ cursor: encodeCursor({ t: last.last_message_at, id: last.id }) }) : null;
 
   const railItem = (active: boolean, href: string, icon: ReactNode, label: string, count?: number | null) => (
-    <Link href={href} aria-current={active ? "page" : undefined}
+    <Link key={href} href={href} aria-current={active ? "page" : undefined}
       className={`flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] transition-colors ${active ? "bg-sky-50 font-medium text-sky-800" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}>
       {icon}
       <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -113,7 +126,7 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
       <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-2 sm:px-6 lg:px-8">
         <h1 className="text-[10px] font-medium tracking-[0.14em] text-slate-500 uppercase">{tr(campaignId ? "ub.campaignReplies" : "ub.inbox")}</h1>
         <span aria-hidden="true" className="h-4 w-px bg-slate-200" />
-        <span className="text-[13px] text-slate-700"><span className="font-medium text-slate-900 tabular-nums">{unreadCount ?? 0}</span> {tr("ub.unread").toLowerCase()}</span>
+        <span className="text-[13px] text-slate-700"><span className="font-medium text-slate-900 tabular-nums">{unreadCount ?? "—"}</span> {tr("ub.unread").toLowerCase()}</span>
         {campaignId && <Link href={`/app/campaigns/${campaignId}`} className="text-[13px] text-sky-700 hover:underline">{tr("ub.campaignWord")}</Link>}
         {canWrite && (
           <div className="ml-auto flex items-center gap-2">
@@ -135,8 +148,9 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
       <div className="grid min-h-0 flex-1 lg:grid-cols-[13rem_22rem_minmax(0,1fr)]">
         <nav aria-label={tr("nav.unibox")} className="hidden min-h-0 overflow-y-auto border-r border-slate-200 bg-[var(--sidebar)] p-2 lg:block">
           {railLabel(tr("ub.inbox"))}
-          {railItem(status === "open" && !unread, listHref({ status: undefined, unread: undefined }), <Inbox aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />, tr("ub.all"))}
-          {railItem(status === "open" && unread, listHref({ status: undefined, unread: "1" }), <Mail aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />, tr("ub.unread"), unreadCount)}
+          {railItem(status === (campaignId ? "all" : "open") && !unread, listHref({ status: undefined, unread: undefined }), <Inbox aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />, tr("ub.all"))}
+          {campaignId && railItem(status === "open" && !unread, listHref({ status: "open", unread: undefined }), <MailOpen aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />, tr("ub.open"))}
+          {railItem(status === "open" && unread, listHref({ status: "open", unread: "1" }), <Mail aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />, tr("ub.unread"), unreadCount)}
           {railItem(status === "archived", listHref({ status: "archived", unread: undefined }), <Archive aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />, tr("ub.archived"))}
           {inboxMailboxes.length > 0 && (
             <>
@@ -147,6 +161,8 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
             </>
           )}
           {railLabel(tr("ub.categories"))}
+          {railItem(intent === "unclassified", listHref({ intent: intent === "unclassified" ? undefined : "unclassified" }),
+            <span aria-hidden="true" className="size-2 shrink-0 rounded-full border border-slate-400" />, tr("ub.unclassified"))}
           {INTENTS.map((i) => railItem(intent === i, listHref({ intent: intent === i ? undefined : i }),
             <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${INTENT_DOT[i]}`} />, tLabel(tr, "in", i)))}
         </nav>
@@ -154,9 +170,11 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
         <section aria-label={tr("ub.inbox")} className={`min-h-0 flex-col overflow-y-auto border-r border-slate-200 ${selectedId ? "hidden lg:flex" : "flex"}`}>
           <div className="flex gap-1.5 overflow-x-auto border-b border-slate-200 px-4 py-2 lg:hidden">
             {[
-              { label: tr("ub.all"), active: status === "open" && !unread, href: listHref({ status: undefined, unread: undefined }) },
-              { label: tr("ub.unread"), active: status === "open" && unread, href: listHref({ status: undefined, unread: "1" }) },
+              { label: tr("ub.all"), active: status === (campaignId ? "all" : "open") && !unread, href: listHref({ status: undefined, unread: undefined }) },
+              ...(campaignId ? [{ label: tr("ub.open"), active: status === "open" && !unread, href: listHref({ status: "open", unread: undefined }) }] : []),
+              { label: tr("ub.unread"), active: status === "open" && unread, href: listHref({ status: "open", unread: "1" }) },
               { label: tr("ub.archived"), active: status === "archived", href: listHref({ status: "archived", unread: undefined }) },
+              { label: tr("ub.unclassified"), active: intent === "unclassified", href: listHref({ intent: intent === "unclassified" ? undefined : "unclassified" }) },
             ].map((chip) => (
               <Link key={chip.label} href={chip.href} aria-current={chip.active ? "page" : undefined}
                 className={`shrink-0 rounded-full border px-3 py-1 text-[12px] ${chip.active ? "border-sky-200 bg-sky-50 text-sky-800" : "border-slate-200 text-slate-600"}`}>

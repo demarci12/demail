@@ -102,6 +102,12 @@ test("REST and MCP review rejects inconsistent audience counts and exposes only 
   expect(review).toMatchObject({ status: "checks_passed", eligible_active_enrollments: 2,
     personalization_warnings: [{ variant: "A" }, { variant: "B" }] });
   expect(JSON.stringify(review)).not.toContain("private@example.test");
+  expect(review).toMatchObject({ audience_state: "partially_blocked",
+    audience_handoff: { select_workspace_id: id, path: `/app/campaigns/${id}/review#blocked-contacts`, retry_tool: "inspect_campaign_launch" } });
+  audience = [{ ...valid, blocked_active: valid.active }];
+  expect(await inspect()).toMatchObject({ audience_state: "all_blocked", launch_handoff: null, eligible_active_enrollments: 0 });
+  audience = [{ ...valid, blocked_active: 0 }];
+  expect(await inspect()).toMatchObject({ audience_state: "clear", audience_handoff: null });
   for (audience of [[], [valid, valid], [{ ...valid, active: 5 }], [{ ...valid, blocked_active: 4 }], [{ ...valid, active: -1 }]]) {
     expect(await inspect()).toMatchObject({ status: "incomplete", launch_handoff: null });
   }

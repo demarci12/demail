@@ -7,7 +7,7 @@ import { createContact, exportContactsCsv, getContact, listContacts, updateConta
 import { stepSchema } from "@/lib/campaign-step-fields";
 import { appendCampaignStep, createCampaignDraft, enrollCampaignDraft, getCampaign, getCampaignOutcomes, inspectCampaignLaunch, listCampaignEnrollments, listCampaignSendsNeedingReview, listCampaigns, listCampaignSenders, listCampaignSteps, previewCampaignEmail, replaceCampaignSenders, resolveCampaignSend, updateCampaignSettings } from "@/lib/api/campaigns";
 import { hasScope, type Scope } from "@/lib/api/keys";
-import { campaignListFilters, campaignCreate, campaignSendResolution, campaignUpdate, contactCreate, contactUpdate, labelCreate, suppressionCreate } from "@/lib/api/schemas";
+import { replyFilters, campaignListFilters, campaignCreate, campaignSendResolution, campaignUpdate, contactCreate, contactUpdate, labelCreate, suppressionCreate } from "@/lib/api/schemas";
 import { ApiError } from "@/lib/api/errors";
 import { changeContactLabel, createLabel, listLabels } from "@/lib/api/labels";
 import { listSuppression, suppressRecipient } from "@/lib/api/suppression";
@@ -57,6 +57,7 @@ const listStepArgs = idArgs.extend({
 });
 const enrollContactsArgs = idArgs.extend({ idempotency_key: idempotencyKey, contact_ids: z.array(z.uuid()).min(1).max(1000) });
 const enrollmentArgs = listArgs.extend({ id: z.uuid() });
+const replyArgs = enrollmentArgs.extend(replyFilters);
 const sendResolutionArgs = idArgs.extend({
   message_id: z.uuid(),
   idempotency_key: idempotencyKey,
@@ -73,7 +74,7 @@ const call = z.discriminatedUnion("name", [
   z.object({ name: z.literal("list_mailboxes"), arguments: listArgs.optional() }),
   z.object({ name: z.literal("list_campaigns"), arguments: campaignListArgs.optional() }),
   z.object({ name: z.literal("get_campaign_outcomes"), arguments: outcomesArgs }),
-  z.object({ name: z.literal("list_campaign_reply_threads"), arguments: enrollmentArgs }),
+  z.object({ name: z.literal("list_campaign_reply_threads"), arguments: replyArgs }),
   z.object({ name: z.literal("get_campaign"), arguments: idArgs }),
   z.object({ name: z.literal("inspect_campaign_launch"), arguments: idArgs }),
   z.object({ name: z.literal("list_campaign_steps"), arguments: listStepArgs }),
@@ -181,8 +182,8 @@ const tools = [
   },
   {
     name: "list_campaign_reply_threads",
-    description: "List reply-thread IDs and status for a workspace campaign, without message content. Pass pagination.next_cursor unchanged to continue.",
-    inputSchema: z.toJSONSchema(enrollmentArgs),
+    description: "List campaign reply metadata without message content. Filter by status, intent (including unclassified) and unread_only. By default both open and archived threads are included. Keep filters and pagination.next_cursor unchanged to continue.",
+    inputSchema: z.toJSONSchema(replyArgs),
     annotations: { readOnlyHint: true },
   },
   {
@@ -277,7 +278,7 @@ const tools = [
   },
   {
     name: "inspect_campaign_launch",
-    description: "Check structural readiness and get the dashboard handoff for a person to review and approve launch.",
+    description: "Check readiness and audience_state. Use audience_handoff to review blocked contacts in the selected workspace, then repeat this check. Only launch_handoff directs a person to approve launch. This tool cannot launch or change permissions.",
     inputSchema: z.toJSONSchema(idArgs),
     annotations: { readOnlyHint: true },
   },
@@ -424,8 +425,8 @@ const handle = api(null, async ({ body, db, orgId, keyId, scopes, runWrite, requ
           const { id, from, until } = toolRequest.arguments;
           result = await getCampaignOutcomes(db, id, from, until);
         } else if (toolRequest.name === "list_campaign_reply_threads") {
-          const { id, limit = DEFAULT_LIMIT, cursor } = toolRequest.arguments;
-          result = await listCampaignReplyThreads(db, id, limit, cursor);
+          const { id, limit = DEFAULT_LIMIT, cursor, ...filters } = toolRequest.arguments;
+          result = await listCampaignReplyThreads(db, id, limit, cursor, filters);
         } else if (toolRequest.name === "get_campaign") {
           result = await getCampaign(db, toolRequest.arguments.id);
         } else if (toolRequest.name === "create_campaign_draft") {

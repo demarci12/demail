@@ -19,7 +19,7 @@ writeFileSync(baseline, JSON.stringify({ ...recovery, format: 1, project: "b".re
 const workers = ["send","sync","warmup"].map(job => ({ job, runs: "4", healthy: true, held: true,
   observed_at: stamp, last_run_at: stamp, last_ok: true }));
 const state = { held: true, queued: 0, active_campaigns: 0, active_enrollments: 0, unknown_sends: 0,
-  blocked_campaigns: 0, no_active_sender: 0, all_senders_paused: 0, campaigns_without_workspace_candidate: 0, active_mailboxes: 0 };
+  blocked_campaigns: 0, no_active_sender: 0, all_senders_paused: 0, campaigns_without_workspace_candidate: 0, active_mailboxes: 0, providers: [] };
 const response = (rows: unknown[]) => JSON.stringify({ target: { project_ref: project }, rows });
 writeFileSync(join(fixture, "supabase"), `#!/bin/sh
 echo "private-cli-data" >&2
@@ -31,7 +31,7 @@ case "$*" in
     *"as rls_missing"*) echo "$RECOVERY" ;;
     *"as versions"*) echo "$LEDGER" ;;
     *"wanted.job"*) echo "$WORKERS" ;;
-    *"with inventory"*) echo "$STATE" ;;
+    *"with classified"*) echo "$STATE" ;;
     *) echo "$EMPTY" ;;
   esac ;;
   *) exit 2 ;;
@@ -73,6 +73,10 @@ test("readiness distinguishes open checks from incomplete evidence", () => {
   expect(JSON.parse(report.stdout).notes).toContain("Verify a restorable backup");
   for (const invalid of [
     { STATE: response([{ ...state, queued: null }]) },
+    { STATE: response([{ ...state, active_mailboxes: 1 }]) },
+    { STATE: response([{ ...state, active_mailboxes: 1, providers: [
+      { provider: "resend", active: 1, paused: 0, candidates: 1, campaigns: 0 },
+    ] }]) },
     { WORKERS: response([workers[0], workers[0], workers[2]]) },
     { BACKUP: JSON.stringify({ target: { project_ref: "b".repeat(20) } }) },
   ]) {

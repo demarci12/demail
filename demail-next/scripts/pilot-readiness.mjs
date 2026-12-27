@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { z } from "zod";
 import { metric, operatorEvidence } from "./operator-evidence.mjs";
+import { inventoryQuery, inventorySchema } from "./pilot-inventory.mjs";
 import { compareWorkers } from "./scheduler-observation.mjs";
 const [project, previousFile, ...extra] = process.argv.slice(2);
 if (extra.length || !/^[a-z]{20}$/.test(project ?? "")) throw Error("Usage: node scripts/pilot-readiness.mjs PROJECT_REF [previous-report.json]");
@@ -33,41 +34,7 @@ const candidate = execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).tri
 const observation = previousFile
   ? compareWorkers(JSON.parse(readFileSync(previousFile, "utf8")), { project, candidate, workers })
   : null;
-const [state] = sql(`with inventory as (
-  select m.id, m.organization_id, h.band is distinct from 'paused' as healthy,
-    m.provider in ('google','microsoft') or
-      (m.provider='smtp' and nullif(btrim(s.smtp_host),'') is not null
-        and lower(rtrim(btrim(s.smtp_host),'.')) !~ '(^|[.])resend[.]com$') as compatible
-  from public.mailboxes m
-  left join public.mailbox_servers s on s.mailbox_id=m.id and s.organization_id=m.organization_id
-  left join public.mailbox_health h on h.mailbox_id=m.id and h.organization_id=m.organization_id
-  where m.status='active'
-), assignments as (
-  select c.id,c.organization_id,count(i.id) as assigned,
-    bool_or(not i.compatible) as blocked, bool_or(i.compatible and i.healthy) as usable
-  from public.campaigns c
-  left join public.campaign_mailboxes a on a.campaign_id=c.id and a.organization_id=c.organization_id
-  left join inventory i on i.id=a.mailbox_id and i.organization_id=c.organization_id
-  where c.status='active' group by c.id,c.organization_id
-)
-select
-  (select held from public.campaign_dispatch_control where singleton) held,
-  (select count(*) from public.messages where status='queued') queued,
-  (select count(*) from public.campaigns where status='active') active_campaigns,
-  (select count(*) from public.campaign_contacts e join public.campaigns c on c.id=e.campaign_id
-     where c.status='active' and e.status='active') active_enrollments,
-  (select count(*) from public.messages where status='failed' and error='Provider delivery could not be confirmed.') unknown_sends,
-  (select count(*) from assignments where blocked) blocked_campaigns,
-  (select count(*) from assignments where assigned=0) no_active_sender,
-  (select count(*) from assignments where assigned>0 and not blocked and not usable) all_senders_paused,
-  (select count(*) from assignments a where not exists (
-    select from inventory i where i.organization_id=a.organization_id and i.compatible and i.healthy
-  )) campaigns_without_workspace_candidate,
-  (select count(*) from inventory) active_mailboxes`, z.tuple([z.strictObject({
-  held: z.boolean(), queued: metric, active_campaigns: metric, active_enrollments: metric,
-  unknown_sends: metric, blocked_campaigns: metric, no_active_sender: metric,
-  all_senders_paused: metric, campaigns_without_workspace_candidate: metric, active_mailboxes: metric,
-})]));
+const [state] = sql(inventoryQuery, inventorySchema);
 if (observation && state.held !== true) observation.held_at_both_samples = false;
 const backup = operatorEvidence(project, ["backups","list"], result => z.object({
   backups: z.array(z.unknown()).nullish(), pitr_enabled: z.boolean().nullish(),

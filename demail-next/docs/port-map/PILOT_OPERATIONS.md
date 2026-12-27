@@ -93,3 +93,13 @@ On day 27, ask the workspace owner to open Settings → Billing and compare the 
 The scorecard reports owner_feedback using the latest answer submitted per order inside the selected UTC window. Use a cumulative window for the pilot review. Do not add weekly answers together or combine them with interview-based renewal_intentions. The same owner can appear in both. Null means the feedback migration is unavailable. Zero responses means the feature is present and no answer was recorded in the window. Only settled follow-on orders count toward renewals. Review price, results, setup, timing and other objections before changing the offer.
 
 The owner export includes order references, answer history and timestamps through workspace row policies. It omits the author ID. Responses are separate from invoices and never start a second paid period.
+
+### CLI evidence identity
+
+The linked CLI 3.4 returns SQL rows in JSON and identifies the target in a separate diagnostic line. Backup responses include a JSON target. Readiness, recovery, scorecard and delivery scripts use `scripts/operator-evidence.mjs` to validate the project. SQL may use a single matching CLI target banner when the JSON target is absent. Conflicting, duplicate and unrecognized banners fail closed. Backup evidence requires the JSON identity. No recipient data or diagnostic output is copied into the error. Run `npm test -- tests/unit/pilot-evidence.test.ts tests/unit/pilot-scorecard.test.ts tests/db/pilot-delivery.test.ts` before using a new CLI version.
+
+### Active sender inventory
+
+The read-only readiness result includes `providers`. Each group reports active mailbox count, technically compatible non-paused candidates, paused mailboxes and distinct active campaigns using the group. One campaign may appear in several groups. Resend identities, Resend SMTP, missing SMTP hosts and unsupported providers cannot supply a campaign sender. A technical candidate still needs provider permission, working credentials and controlled tests. No hostnames, addresses or workspace IDs appear in this breakdown.
+
+Use the dashboard campaign sender filters and MCP `list_campaigns` within the affected workspace to review assignments. Check `mailbox_readiness` and obtain consent before changing a sender or pausing a campaign. The operator report neither changes the assignments nor authorizes dispatch. The query in `scripts/pilot-inventory.mjs` works across migrations 009500 to 009900. Run `npm test -- tests/db/pilot-inventory.test.ts tests/unit/pilot-evidence.test.ts` to verify count consistency, isolation and both schema states.

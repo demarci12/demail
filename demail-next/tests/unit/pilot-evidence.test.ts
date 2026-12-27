@@ -19,17 +19,19 @@ writeFileSync(baseline, JSON.stringify({ ...recovery, format: 1, project: "b".re
 const workers = ["send","sync","warmup"].map(job => ({ job, runs: "4", healthy: true, held: true,
   observed_at: stamp, last_run_at: stamp, last_ok: true }));
 const state = { held: true, queued: 0, active_campaigns: 0, active_enrollments: 0, unknown_sends: 0,
-  blocked_campaigns: 0, no_active_sender: 0, all_senders_paused: 0, campaigns_without_workspace_candidate: 0, active_mailboxes: 0 };
+  blocked_campaigns: 0, no_active_sender: 0, all_senders_paused: 0, campaigns_without_workspace_candidate: 0, active_mailboxes: 0, providers: [] };
 const response = (rows: unknown[]) => JSON.stringify({ target: { project_ref: project }, rows });
 writeFileSync(join(fixture, "supabase"), `#!/bin/sh
 echo "private-cli-data" >&2
+echo "$TARGET" >&2
+echo "$SECOND_TARGET" >&2
 case "$*" in
   *"backups list"*) echo "$BACKUP" ;;
   *"--read-only"*) case "$*" in
     *"as rls_missing"*) echo "$RECOVERY" ;;
     *"as versions"*) echo "$LEDGER" ;;
     *"wanted.job"*) echo "$WORKERS" ;;
-    *"with inventory"*) echo "$STATE" ;;
+    *"with classified"*) echo "$STATE" ;;
     *) echo "$EMPTY" ;;
   esac ;;
   *) exit 2 ;;
@@ -71,6 +73,10 @@ test("readiness distinguishes open checks from incomplete evidence", () => {
   expect(JSON.parse(report.stdout).notes).toContain("Verify a restorable backup");
   for (const invalid of [
     { STATE: response([{ ...state, queued: null }]) },
+    { STATE: response([{ ...state, active_mailboxes: 1 }]) },
+    { STATE: response([{ ...state, active_mailboxes: 1, providers: [
+      { provider: "resend", active: 1, paused: 0, candidates: 1, campaigns: 0 },
+    ] }]) },
     { WORKERS: response([workers[0], workers[0], workers[2]]) },
     { BACKUP: JSON.stringify({ target: { project_ref: "b".repeat(20) } }) },
   ]) {
@@ -79,4 +85,24 @@ test("readiness distinguishes open checks from incomplete evidence", () => {
     expect(failed.stdout).toBe("");
     expect(failed.stderr).not.toContain("private-cli-data");
   }
+});
+
+test("query-only CLI target banners require exactly one matching identity with no contradictory metadata", () => {
+  const args = ["scripts/pilot-recovery.mjs", "compare", project, baseline];
+  const target = "Target: project demail (" + project + ") · production";
+  const wrong = "Target: project demail (" + "b".repeat(20) + ") · production";
+  const query = { LEDGER: JSON.stringify({ rows: [{ versions: ledger }] }),
+    RECOVERY: JSON.stringify({ rows: [recovery] }), TARGET: target };
+  expect(check(args, query).status).toBe(0);
+  for (const invalid of [{ ...query, TARGET: wrong }, { ...query, SECOND_TARGET: target },
+    { ...query, TARGET: "" }, { ...query, TARGET: "other " + target },
+    { ...query, LEDGER: JSON.stringify({ rows: [{ versions: ledger }], target: { project_ref: "b".repeat(20) } }) },
+    { TARGET: wrong }, { ...query, TARGET: "Target: project demail (unknown)" }]) {
+    const result = check(args, invalid);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).not.toContain("private-cli-data");
+  }
+  const backup = check(["scripts/pilot-readiness.mjs", project], { TARGET: target, BACKUP: JSON.stringify({ backups: [] }) });
+  expect(backup.status).toBe(1);
 });

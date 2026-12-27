@@ -63,7 +63,7 @@ export function openApiDocument(serverUrl: string) {
         post: {
           summary: "Preview an English or Hungarian starter sequence without saving a campaign",
           "x-scope": "campaigns:read", requestBody: body(campaignBrief),
-          description: "Begin with locale and goal. Repeat with answers using the exact returned fields. Verify claims and previous interest. No AI or delivery requests. Idempotency keys are ignored.",
+          description: "Begin with locale and goal. Repeat with answers using the exact returned fields. Verify claims and previous interest. With campaign_id, compare saved draft steps and return only the next proposed append. Check again after each authorized write. No AI or delivery requests. Idempotency keys are ignored.",
           responses: {
             "200": { description: "Missing fields, sample previews, copy checks and ordered email and wait steps for MCP append_campaign_step once complete. Human launch approval remains required." },
             ...errors("400", "401", "403", "429", "500"),

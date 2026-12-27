@@ -20,6 +20,7 @@ export const briefValue = z.string().trim().min(1).max(240)
   .refine(text => !/[\[\]{}\r\n]/u.test(text) && !placeholders(text).length, "Use finished text without brackets, merge tags or line breaks");
 
 const input = z.strictObject({
+  campaign_id: z.uuid().optional(),
   locale: z.enum(["en", "hu"]),
   goal: z.enum(["meeting", "intro", "followup"]),
   answers: z.array(z.strictObject({ field: z.string().min(1).max(80), value: briefValue })).max(12).optional(),
@@ -47,7 +48,8 @@ export function planCampaignSequence(request: z.infer<typeof campaignBrief>) {
     checks: copyIssues({ subject, body, first: !i }),
   }));
   const ready = !missing.length && previews.every(e => !e.missing.length && !e.checks.some(c => c.kind === "code" || c.kind === "placeholder"));
-  const steps = [];
+  const steps: ({ type: "email"; step: { subject: string; body_plain: string } } |
+    { type: "wait"; step: { amount: number; unit: "days" } })[] = [];
   if (ready) {
     for (const { subject, body, waitDays } of emails) {
       if (waitDays) steps.push({ type: "wait", step: { amount: waitDays, unit: "days" } });

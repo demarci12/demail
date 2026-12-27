@@ -1,4 +1,5 @@
-import { campaignBrief, planCampaignSequence } from "@/lib/campaign-brief";
+import { inspectSequencePlan } from "@/lib/api/campaign-plan";
+import { campaignBrief } from "@/lib/campaign-brief";
 import { planInput, planMailboxes } from "@/lib/mail/plan";
 import { z } from "zod";
 import { api, ok } from "@/lib/api/handler";
@@ -155,7 +156,7 @@ const tools = [
   },
   {
     name: "plan_campaign_sequence",
-    description: "Preview a guided sequence in English or Hungarian. Start with locale and goal. Ask for missing facts and repeat with exact field names and verified answers. Never invent results or previous interest. Review sample copy and claims. After authorization use create_campaign_draft and append_campaign_step with each returned type and step in order, a distinct stable retry key per write, then inspect_campaign_launch. No writes, AI calls or sending.",
+    description: "Preview a guided sequence in English or Hungarian. Start with locale and goal. Ask for missing facts and repeat with exact field names and verified answers. Never invent results or previous interest. Review sample copy and claims. After authorization create a draft. Repeat with the same brief and campaign_id for the next append_campaign_step arguments. Recheck after each authorized write. Stop on mismatch or no progress. Never retry under a new key. No writes, AI calls or sending.",
     inputSchema: z.toJSONSchema(campaignBrief, { io: "input" }),
     annotations: { readOnlyHint: true },
   },
@@ -387,7 +388,7 @@ const handle = api(null, async ({ body, db, orgId, keyId, scopes, runWrite, requ
         if (toolRequest.name === "lead_provider_readiness") {
           result = await readLeadProviderReadiness(db);
         } else if (toolRequest.name === "plan_campaign_sequence") {
-          result = planCampaignSequence(toolRequest.arguments);
+          result = await inspectSequencePlan(db, toolRequest.arguments);
         } else if (toolRequest.name === "plan_mailboxes") {
           result = await planMailboxes(orgId, toolRequest.arguments, pattern => db.select("mailboxes", "id").ilike("email", pattern).limit(1));
         } else if (toolRequest.name === "mailbox_readiness") {

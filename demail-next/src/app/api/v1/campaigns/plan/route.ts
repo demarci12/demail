@@ -1,6 +1,7 @@
 import { api, ok, parseBody } from "@/lib/api/handler";
-import { campaignBrief, planCampaignSequence } from "@/lib/campaign-brief";
+import { inspectSequencePlan } from "@/lib/api/campaign-plan";
+import { campaignBrief } from "@/lib/campaign-brief";
 
 export const runtime = "nodejs";
-export const POST = api("campaigns:read", async ({ body }) =>
-  ok(planCampaignSequence(parseBody(campaignBrief, body))), { preview: true });
+export const POST = api("campaigns:read", async ({ db, body }) =>
+  ok(await inspectSequencePlan(db, parseBody(campaignBrief, body))), { preview: true });

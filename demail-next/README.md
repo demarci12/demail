@@ -601,6 +601,14 @@ Use a remote MCP client that supports Streamable HTTP and custom authorization h
 2. Point the client at `https://<your-demail-host>/api/mcp` and configure `Authorization: Bearer <workspace-api-key>` in the client's credential settings.
 3. Refresh the client's tool list. Start with `mailbox_readiness`, `list_campaigns`, or `inspect_campaign_launch`.
 
+### Plan and resume the first sequence
+
+Call `plan_campaign_sequence` with `campaigns:read` or POST the same JSON to `/api/v1/campaigns/plan`. Begin with `{"locale":"hu","goal":"meeting"}`. Both English and Hungarian support `meeting`, `intro` and `followup`. Use follow-up copy only for someone who expressed interest. Ask for the missing facts and repeat the request with `answers` containing each exact `field` and its verified `value`. Review the sample previews and check claims. The preview ignores idempotency headers and does not save a draft.
+
+After approval to prepare the campaign, create a draft with a stable key. Repeat the brief with `campaign_id` and the same answers. For `next_step`, review the single proposed `append_campaign_step` call. It requires `campaigns:write`. Keep the same workspace API key and returned arguments across retries. Recheck after each append. Stop if the position fails to advance, the draft differs or the campaign is no longer a draft. Do not retry under a different key. The comparison is a read and does not lock the campaign. Use one editor at a time.
+
+`sequence_complete` confirms only the email and wait sequence. Check mailbox readiness, assign an approved sender, enroll permitted contacts, preview personalization, then call `inspect_campaign_launch` for the dashboard handoff. A human approves launch.
+
 Tool discovery reflects the key's scopes. Draft and contact writes need the corresponding write scopes and the key creator must still be able to write. Use a fresh idempotency key for each new action and repeat the same key and arguments when retrying it. Draft creation and settings updates preserve the campaign's sending state.
 
 Use `enroll_campaign_contacts` with `campaigns:write` to enroll up to 1,000 contact IDs in a draft or paused campaign. The result gives the number of unique IDs requested and the number newly enrolled. Unsubscribed, suppressed, invalid, foreign and previously enrolled contacts are skipped. Use `list_campaign_enrollments` to verify the result.

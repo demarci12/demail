@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // A dedicated controlled campaign with one initial send to each of three test inboxes.
 import { readFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { operatorEvidence } from "./operator-evidence.mjs";
 import { assessDelivery, deliveryQuery } from "./delivery-evidence.mjs";
 
 function readRun() {
@@ -14,14 +14,10 @@ function readRun() {
 }
 
 function inspect({ project, sql }) {
-  // Child-process errors can contain the query, UUIDs and the full CLI response.
-  try {
-    const { target, rows } = JSON.parse(execFileSync("supabase", ["db", "query", "--read-only", "--remote=" + project, sql], {
-      encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30000,
-    }));
-    if (target?.project_ref === project && Array.isArray(rows) && rows.length === 1) return assessDelivery(rows[0]);
-  } catch { /* Never include the private command or its output in the error. */ }
-  throw Error("Delivery evidence unavailable. Check CLI login, project, workspace, campaign and migrations.");
+  return operatorEvidence(project, ["db", "query", "--read-only", sql], ({ rows }) => {
+    if (!Array.isArray(rows) || rows.length !== 1) throw Error();
+    return assessDelivery(rows[0]);
+  });
 }
 
 const result = inspect(readRun());

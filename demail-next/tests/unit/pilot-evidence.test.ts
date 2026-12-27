@@ -23,6 +23,8 @@ const state = { held: true, queued: 0, active_campaigns: 0, active_enrollments: 
 const response = (rows: unknown[]) => JSON.stringify({ target: { project_ref: project }, rows });
 writeFileSync(join(fixture, "supabase"), `#!/bin/sh
 echo "private-cli-data" >&2
+echo "$TARGET" >&2
+echo "$SECOND_TARGET" >&2
 case "$*" in
   *"backups list"*) echo "$BACKUP" ;;
   *"--read-only"*) case "$*" in
@@ -79,4 +81,24 @@ test("readiness distinguishes open checks from incomplete evidence", () => {
     expect(failed.stdout).toBe("");
     expect(failed.stderr).not.toContain("private-cli-data");
   }
+});
+
+test("query-only CLI target banners require exactly one matching identity with no contradictory metadata", () => {
+  const args = ["scripts/pilot-recovery.mjs", "compare", project, baseline];
+  const target = "Target: project demail (" + project + ") · production";
+  const wrong = "Target: project demail (" + "b".repeat(20) + ") · production";
+  const query = { LEDGER: JSON.stringify({ rows: [{ versions: ledger }] }),
+    RECOVERY: JSON.stringify({ rows: [recovery] }), TARGET: target };
+  expect(check(args, query).status).toBe(0);
+  for (const invalid of [{ ...query, TARGET: wrong }, { ...query, SECOND_TARGET: target },
+    { ...query, TARGET: "" }, { ...query, TARGET: "other " + target },
+    { ...query, LEDGER: JSON.stringify({ rows: [{ versions: ledger }], target: { project_ref: "b".repeat(20) } }) },
+    { TARGET: wrong }, { ...query, TARGET: "Target: project demail (unknown)" }]) {
+    const result = check(args, invalid);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).not.toContain("private-cli-data");
+  }
+  const backup = check(["scripts/pilot-readiness.mjs", project], { TARGET: target, BACKUP: JSON.stringify({ backups: [] }) });
+  expect(backup.status).toBe(1);
 });

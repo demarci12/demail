@@ -8,7 +8,7 @@ import { readCampaignPersonalization, readCampaignStructure } from "./campaign-r
 import { dbFail, notFound, parseBody } from "./handler";
 import { afterCursorFilter, decodeCursor, encodeCursor, isUuid, olderThreadFilter, pageOf } from "./pagination";
 import { campaignMetadataWriteFail } from "./campaign-state";
-import { type CampaignListFilters, CAMPAIGN_COLUMNS, CAMPAIGN_METADATA_COLUMNS, campaignCreate, campaignSendResolution, campaignUpdate } from "./schemas";
+import { type ReplyFilters, type CampaignListFilters, CAMPAIGN_COLUMNS, CAMPAIGN_METADATA_COLUMNS, campaignCreate, campaignSendResolution, campaignUpdate } from "./schemas";
 import type { ScopedDb } from "./scope";
 
 export async function getCampaignOutcomes(db: ScopedDb, id: string, from: string, until: string) {
@@ -38,10 +38,14 @@ export async function listCampaigns(db: ScopedDb, orgId: string, limit: number, 
   return { ...page, data: campaigns };
 }
 
-export async function listCampaignReplyThreads(db: ScopedDb, id: string, limit: number, cursor?: string) {
+export async function listCampaignReplyThreads(db: ScopedDb, id: string, limit: number, cursor?: string, filters: ReplyFilters = {}) {
   await getCampaign(db, id);
   let query = db.select("threads", "id, mailbox_id, last_message_at, status, intent, is_unread")
     .eq("campaign_id", id).order("last_message_at", { ascending: false }).order("id", { ascending: false }).limit(limit + 1);
+  if (filters.status) query = query.eq("status", filters.status);
+  if (filters.unread_only) query = query.eq("is_unread", true);
+  if (filters.intent === "unclassified") query = query.is("intent", null);
+  else if (filters.intent) query = query.eq("intent", filters.intent);
   if (cursor) query = query.or(olderThreadFilter(decodeCursor(cursor)));
   const { data, error } = await query;
   if (error) dbFail(error);

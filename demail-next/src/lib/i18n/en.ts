@@ -1576,6 +1576,7 @@ export const en = {
   "in.other": "Other",
   "ub.sync": "Sync now",
   "ub.all": "All",
+  "ub.unclassified": "Unclassified",
   "ub.unread": "Unread",
   "ub.mailboxes": "Mailboxes",
   "ub.categories": "Categories",

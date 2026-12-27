@@ -1,3 +1,4 @@
+import { INTENTS } from "@/lib/ai/shared";
 import { z } from "zod";
 import { contactPersonName } from "@/lib/contact-name";
 import { normalizeTimezone } from "@/lib/timezone";
@@ -35,6 +36,16 @@ export const campaignUpdate = mutableCampaignSettings
   .refine(orderedCampaignWindow, campaignWindowError);
 
 export const listQuery = z.object({ limit: z.string().optional(), cursor: z.string().optional() });
+export const replyFilters = {
+  status: z.enum(["open", "archived"]).optional(),
+  intent: z.enum([...INTENTS, "unclassified"]).optional(),
+  unread_only: z.boolean().optional(),
+};
+export const replyQuery = listQuery.extend({
+  ...replyFilters,
+  unread_only: z.enum(["true", "false"]).transform(v => v === "true").optional(),
+}).strict();
+export type ReplyFilters = Pick<z.infer<typeof replyQuery>, keyof typeof replyFilters>;
 export const campaignListFilters = {
   status: z.enum(["draft", "active", "paused", "completed"]).optional(),
   query: z.string().trim().max(100).refine(s => !s.includes("\0"), "Invalid campaign search").optional(),

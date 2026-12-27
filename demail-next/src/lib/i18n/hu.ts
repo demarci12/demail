@@ -1577,6 +1577,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "in.other": "Egyéb",
   "ub.sync": "Szinkronizálás most",
   "ub.all": "Összes",
+  "ub.unclassified": "Besorolatlan",
   "ub.unread": "Olvasatlan",
   "ub.mailboxes": "Postafiókok",
   "ub.categories": "Kategóriák",

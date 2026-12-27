@@ -1,4 +1,5 @@
 "use client";
+import { Brief } from "./brief";
 import { useEffect, useMemo, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, Clock, FileText, Inbox, Loader2, MailPlus, Plus, Rocket, Sparkles, Trash2, Users } from "lucide-react";
@@ -9,7 +10,7 @@ import type { CampaignTemplate, TemplateEmail } from "@/lib/campaign-templates";
 import { Alert } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
-import { createGuidedCampaign, writeGuidedSequence } from "../actions";
+import { previewGuidedAudience, createGuidedCampaign, writeGuidedSequence } from "../actions";
 import { placeholders } from "@/lib/copy-check";
 import type { PickableTemplate } from "../template-picker";
 
@@ -28,7 +29,22 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
   const [template, setTemplate] = useState<CampaignTemplate["id"]>("meeting");
   const [name, setName] = useState("");
   const [senders, setSenders] = useState<string[]>(() => mailboxes.filter((m) => m.active).slice(0, 1).map((m) => m.id));
-  const [audience, setAudience] = useState(initialAudience ?? (contactCount > 0 ? "all" : ""));
+  const [audience, setAudience] = useState(initialAudience ?? "");
+  const [selection, setSelection] = useState<Awaited<ReturnType<typeof previewGuidedAudience>> | null>(null);
+  const [checking, check] = useTransition();
+  const request = useRef(0);
+  function refreshAudience() {
+    const current = ++request.current;
+    setSelection(null);
+    check(async () => {
+      try {
+        const result = await previewGuidedAudience(audience);
+        if (current === request.current) setSelection(result);
+      } catch {
+        if (current === request.current) setSelection({ status: "unavailable" });
+      }
+    });
+  }
   const [emails, setEmails] = useState<TemplateEmail[]>(() => templates[0].emails);
   const focus = useRef<{ i: number; field: "subject" | "body"; el: HTMLInputElement | HTMLTextAreaElement } | null>(null);
   const submitting = useRef(false);
@@ -81,6 +97,7 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
       }
     }
     setProblem(null);
+    if (to === STEPS.length - 1) refreshAudience();
     setDir(to > step ? "next" : "prev");
     setStep(to);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -103,13 +120,20 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
   // Only the review step (never server-rendered) reads the browser timezone, so hydration stays stable.
   const timezone = key === "review" ? Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" : "UTC";
   return (
-    <form action={createGuidedCampaign} onSubmit={(e) => {
+    <form action={async form => {
+      const message = await createGuidedCampaign(form);
+      submitting.current = false;
+      setProblem(message);
+      setSelection(null);
+    }} onSubmit={(e) => {
       if (step < STEPS.length - 1) { e.preventDefault(); go(step + 1); return; }
+      if (selection?.status !== "ready" || checking || submitting.current) { e.preventDefault(); return; }
       submitting.current = true;
     }} className="flex flex-col">
       <input type="hidden" name="name" value={name} />
       <input type="hidden" name="timezone" value={timezone} />
       <input type="hidden" name="audience" value={audience} />
+      {selection?.status === "ready" && <input type="hidden" name="audience_fingerprint" value={selection.fingerprint} />}
       <input type="hidden" name="emails" value={JSON.stringify(emails)} />
       {senders.map((id) => <input key={id} type="hidden" name="mailbox" value={id} />)}
 
@@ -204,6 +228,7 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
 
           {key === "emails" && (
             <div className="flex flex-col gap-3">
+              <Brief emails={emails} onApply={filled => { focus.current = null; setEmails(filled); setProblem(null); }} />
               <AiWriter ai={ai} canManage={canManage} waits={emails.map((e, i) => (i === 0 ? 0 : e.waitDays))}
                 onWritten={(drafts) => setEmails((all) => all.map((e, i) => ({ ...e, ...drafts[i] })))} />
               <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1 rounded-md border border-slate-200 bg-white/95 px-3 py-2 text-[12px] backdrop-blur md:top-14">
@@ -270,6 +295,13 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
               <Row label={t("gd.schedule")} value={t("gd.scheduleText", { tz: timezone })} />
             </dl>
           )}
+          {key === "review" && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-white p-3 text-[13px]">
+            <span role="status" className={selection?.status === "ready" ? "text-slate-700" : "text-amber-900"}>
+              {checking ? t("gd.checkingAudience") : selection?.status === "ready" ? t("gd.audienceSize", { n: selection.count })
+                : selection ? t(`gd.audience.${selection.status}`) : t("gd.checkAudience")}
+            </span>
+            <Button type="button" variant="secondary" disabled={checking} onClick={() => { setProblem(null); refreshAudience(); }}>{t("gd.recheck")}</Button>
+          </div>}
           {key === "review" && <p className="mt-3 text-[12px] text-slate-500">{t("gd.reviewHint")}</p>}
         </div>
 
@@ -287,7 +319,7 @@ export function GuidedWizard({ error, canManage, templates, mailboxes, labels, s
               <ArrowRight aria-hidden="true" className="size-4" />
             </Button>
           ) : (
-            <Button type="submit">
+            <Button type="submit" disabled={checking || selection?.status !== "ready"}>
               <Rocket aria-hidden="true" className="size-4" />
               {t("gd.create")}
             </Button>

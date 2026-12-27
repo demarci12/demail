@@ -3,7 +3,8 @@
 import { unsupportedFigures } from "@/lib/ai/claims";
 import { ACTIVE_SENDER_FIELDS, assignmentProblem, launchSenderProblem, SENDER_PROVIDER_FIELDS, campaignSenderAvailable } from "@/lib/send/provider-policy";
 import { parseStepFields, stepFields } from "@/lib/campaign-step-fields";
-import { readRules } from "@/lib/segments/rules";
+import { guidedAudience } from "@/lib/guided-audience";
+import { placeholders } from "@/lib/copy-check";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -17,7 +18,7 @@ import { sequenceDraftMessages, stepDraftMessages } from "@/lib/ai/prompts";
 import { parseSequenceDraft, parseStepDraft, settleMergeFields } from "@/lib/ai/shared";
 import { getLocale, getT } from "@/lib/i18n/server";
 import { cleanPath, cleanText, isSafeCompany } from "@/lib/input";
-import type { Database, Json } from "@/lib/database.types";
+import type { Database } from "@/lib/database.types";
 import { RULE_INTENTS, RULE_TRIGGERS } from "@/lib/send/rules";
 import { BRANCH_ACTIONS, BRANCH_CONDITIONS, graphProblems, type BranchAction, type BranchCondition } from "@/lib/send/branch";
 import { recordAudit } from "@/lib/audit";
@@ -66,13 +67,20 @@ const guidedSchema = z.object({
   audience: z.string().regex(/^(all|label:[0-9a-f-]{36}|segment:[0-9a-f-]{36})$/),
   emails: z.array(z.object({ subject: z.string(), body: z.string(), waitDays: z.coerce.number().int().min(0).max(60) })).min(1).max(10),
 });
+export async function previewGuidedAudience(selection: string) {
+  const { supabase, org, canWrite } = await getOrgContext();
+  if (!canWrite || typeof selection !== "string" || selection.length > 50) return { status: "invalid" as const };
+  const result = await guidedAudience(supabase, org.id, selection);
+  if (result.status !== "ready") return result;
+  return { status: "ready" as const, count: result.ids.length, fingerprint: result.fingerprint };
+}
+
 // The guided first campaign: one submit creates a draft with senders, steps and contacts, then opens the launch review.
 export async function createGuidedCampaign(formData: FormData) {
   const { supabase, org, canWrite } = await getOrgContext();
-  const fail = (m: string): never => redirect("/app/campaigns/guided?error=" + encodeURIComponent(m));
   if (!canWrite) redirect("/app/campaigns");
   let emails: unknown = null;
-  try { emails = JSON.parse(String(formData.get("emails") ?? "[]")); } catch { fail("Check the emails."); }
+  try { emails = JSON.parse(String(formData.get("emails") ?? "[]")); } catch { return "Check the emails."; }
   const input = guidedSchema.safeParse({
     name: formData.get("name"),
     timezone: formData.get("timezone"),
@@ -80,26 +88,33 @@ export async function createGuidedCampaign(formData: FormData) {
     audience: formData.get("audience"),
     emails,
   });
-  if (!input.success) fail("Pick a sender, an audience and fill in every email.");
-  const g = input.data!;
+  if (!input.success) return "Pick a sender, an audience and fill in every email.";
+  const g = input.data;
   const problem = await checkSenders(supabase, org.id, g.mailboxes);
-  if (problem) fail(problem);
+  if (problem) return problem;
   const parsed = campaignSettings.safeParse({
     name: g.name, timezone: g.timezone, send_days: 62, send_start: "08:00", send_end: "18:00",
     track_opens: true, track_clicks: true, stop_on_reply: true, skip_holidays: false, esp_matching: false, lead_local_time: false,
   });
-  if (!parsed.success) fail("Give the campaign a name.");
+  if (!parsed.success) return "Give the campaign a name.";
   const steps = g.emails.map((e, i) => ({ email: parseStepFields("email", { subject: e.subject, body_plain: e.body }), wait: i > 0 ? Math.max(1, e.waitDays) : 0 }));
-  if (steps.some((s) => !s.email)) fail("Every email needs a subject and a body.");
+  if (steps.some((s) => !s.email)) return "Every email needs a subject and a body.";
+  const blanks = placeholders(...g.emails.flatMap(e => [e.subject, e.body]));
+  if (blanks.length) return (await getT())("gd.need.placeholders", { found: blanks.slice(0, 3).join(", ") });
+  const selected = await guidedAudience(supabase, org.id, g.audience);
+  if (selected.status !== "ready" || selected.fingerprint !== formData.get("audience_fingerprint")) {
+    return (await getT())("gd.audienceChanged");
+  }
+  const ids = selected.ids;
   // The wizard suggests the goal as the name, so number a repeat to keep campaigns apart in lists.
-  const base = parsed.data!.name;
+  const base = parsed.data.name;
   const { data: taken } = await supabase.from("campaigns").select("name").eq("organization_id", org.id).ilike("name", `${base.replace(/[\\%_]/g, "\\$&")}%`).limit(200);
   const names = new Set((taken ?? []).map((c) => c.name.toLowerCase()));
   let name = base;
   for (let n = 2; names.has(name.toLowerCase()) && n < 200; n++) name = `${base.slice(0, 190)} (${n})`;
-  const { data: camp, error } = await supabase.from("campaigns").insert({ ...parsed.data!, name, organization_id: org.id }).select("id").single();
-  if (error || !camp) fail("Could not create the campaign.");
-  const id = camp!.id;
+  const { data: camp, error } = await supabase.from("campaigns").insert({ ...parsed.data, name, organization_id: org.id }).select("id").single();
+  if (error || !camp) return "Could not create the campaign.";
+  const id = camp.id;
   // From here the draft exists, so problems are reported on the campaign page where they can be fixed.
   const { error: sendersError } = await supabase.rpc("replace_campaign_senders", { p_org: org.id, p_campaign: id, p_mailbox_ids: g.mailboxes });
   if (sendersError) back(id, "error", "The campaign was created, but the senders could not be saved.");
@@ -111,31 +126,17 @@ export async function createGuidedCampaign(formData: FormData) {
     const stepError = await insertStep(supabase, org.id, id, s.email!);
     if (stepError) back(id, "error", "The campaign was created, but not every step could be added.");
   }
-  let ids: string[] = [];
-  const [kind, ref] = g.audience.split(":");
-  for (let from = 0; ids.length < 50000; from += 1000) {
-    const page =
-      kind === "label"
-        ? await supabase.from("contact_labels").select("contact_id").eq("label_id", ref).eq("organization_id", org.id).order("contact_id").range(from, from + 999).then((r) => ({ error: r.error, rows: r.data?.length ?? 0, ids: r.data?.map((c) => c.contact_id) ?? [] }))
-        : kind === "segment"
-          ? await segmentIds(supabase, org.id, ref, from)
-          : await supabase.from("contacts").select("id").eq("organization_id", org.id).eq("subscribed", true).order("id").range(from, from + 999).then((r) => ({ error: r.error, rows: r.data?.length ?? 0, ids: r.data?.map((c) => c.id) ?? [] }));
-    if (page.error) back(id, "error", "The campaign was created, but the contacts could not be read.");
-    ids = ids.concat(page.ids);
-    if (page.rows < 1000) break;
-  }
+  let skipped = false;
   for (let i = 0; i < ids.length; i += 1000) {
-    const { error: enrollError } = await supabase.rpc("enroll_contacts", { p_campaign: id, p_contact_ids: ids.slice(i, i + 1000) });
-    if (enrollError) back(id, "error", "The campaign was created, but the contacts could not be added.");
+    const batch = ids.slice(i, i + 1000);
+    const { data: added, error: enrollError } = await supabase.rpc("enroll_contacts", { p_campaign: id, p_contact_ids: batch });
+    if (enrollError || added === null || !Number.isInteger(added) || added < 0 || added > batch.length) {
+      back(id, "error", (await getT())("gd.enrollFailed"));
+    }
+    if (added < batch.length) skipped = true;
   }
   revalidatePath("/app/campaigns");
-  redirect(`/app/campaigns/${id}/review?created=1`);
-}
-async function segmentIds(supabase: OrgSupabase, orgId: string, segmentId: string, from: number) {
-  const { data: seg } = await supabase.from("segments").select("rules").eq("id", segmentId).eq("organization_id", orgId).maybeSingle();
-  if (!seg) return { error: null, rows: 0, ids: [] as string[] };
-  const { data, error } = await supabase.rpc("contacts_search", { p_org: orgId, p_rules: readRules(seg.rules) as unknown as Json, p_extra: null, p_q: null }).select("id, subscribed").range(from, from + 999);
-  return { error, rows: data?.length ?? 0, ids: data?.filter((c) => c.subscribed).map((c) => c.id) ?? [] };
+  redirect(`/app/campaigns/${id}/review?created=1${skipped ? "&skipped=1" : ""}`);
 }
 async function editableCampaign(id: string) {
   const ctx = await getOrgContext();

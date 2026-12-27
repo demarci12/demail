@@ -23,8 +23,8 @@ const reasons = new Map<string, MessageKey>([
 function Issue({ children }: { children: ReactNode }) {
   return <li className="text-amber-800">{children}</li>;
 }
-export default async function CampaignReviewPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string }> }) {
-  const created = (await searchParams).created === "1";
+export default async function CampaignReviewPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string; skipped?: string }> }) {
+  const { created, skipped } = await searchParams;
   const { id } = await params;
   const t = await getT();
   const { supabase, org, canWrite } = await getOrgContext();
@@ -97,7 +97,9 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
   if (audience.state === "all_blocked") setupIssues.push(t("rv.allBlocked"));
   return (
     <PageFrame {...frame}>
-      {created && <Alert tone="info">{t("rv.created")}</Alert>}
+      {created === "1" && (skipped === "1"
+        ? <Alert>{t("rv.skipped")}</Alert>
+        : <Alert tone="info">{t("rv.created")}</Alert>)}
       <p className="text-sm text-slate-600">{t("rv.intro")}</p>
       <a href="#launch-decision" className="self-start text-sm font-medium text-sky-700 underline lg:hidden">
         {t("rv.launchDecision")}

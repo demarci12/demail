@@ -1,3 +1,4 @@
+import { audienceReview } from "@/lib/campaign-audience";
 import { reviewCopy, reviewFields, reviewMergeFields } from "@/lib/campaign-copy-review";
 import { healthBand, healthPaused, isResendSender } from "@/lib/send/provider-policy";
 import type { ReactNode } from "react";
@@ -12,7 +13,13 @@ import { copyIssues } from "@/lib/copy-check";
 import { requiredEmailFields } from "@/lib/merge";
 import { launchCampaign } from "../../actions";
 import { getT } from "@/lib/i18n/server";
-import { tLabel } from "@/lib/i18n";
+import { tLabel, type MessageKey } from "@/lib/i18n";
+const reasons = new Map<string, MessageKey>([
+  ["permission_required", "pc.required"], ["country_excluded", "pc.excluded"],
+  ["permission_withdrawn", "pc.withdraw"], ["workspace_paused", "pc.paused"],
+  ["unsubscribed", "contacts.unsubscribed"], ["invalid address", "rv.invalidAddress"],
+  ["suppressed", "rv.suppressed"],
+]);
 function Issue({ children }: { children: ReactNode }) {
   return <li className="text-amber-800">{children}</li>;
 }
@@ -43,6 +50,9 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
       !assignmentRead.data || assignmentRead.count !== assignmentRead.data.length ||
       !boxes.data || boxes.count !== boxes.data.length || !servers.data || servers.count !== servers.data.length ||
       !domains.data || domains.count !== domains.data.length) return loadFailure;
+  const audience = audienceReview(activeCount, blocked);
+  if (!audience) return loadFailure;
+  const { rows: blockedRows, blocked: blockedTotal } = audience;
   const senderIds = assignmentRead.data.map(s => s.mailbox_id);
   const assigned = new Set(senderIds);
   const senders = boxes.data.filter(m => assigned.has(m.id)).sort((a, b) => a.email.localeCompare(b.email));
@@ -63,9 +73,6 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
   const withBlanks = results.filter((r) => r.rows.length > 0);
   const withIssues = checks.filter((c) => c.issues.length > 0);
   const blanksFound = [...new Set(checks.flatMap((c) => c.issues.flatMap((x) => (x.kind === "placeholder" ? x.found.split(", ") : []))))];
-  const blockedRows = blocked;
-  const blockedTotal = blockedRows.length ? Number(blockedRows[0].total) : 0;
-  if (!Number.isSafeInteger(blockedTotal) || blockedTotal < blockedRows.length || blockedTotal > activeCount) return loadFailure;
   // Advice only: a count that cannot be read never stands in the way of a launch.
   if (unchecked.error || risky.error) console.error("campaign review address counts failed", unchecked.error?.code ?? risky.error?.code);
   const serverOf = new Map(servers.data.map((x) => [x.mailbox_id, x]));
@@ -87,6 +94,7 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
   if (senderIds.length === 0) setupIssues.push(t("rv.needSender"));
   else if (activeSenders.length === 0) setupIssues.push(t("rv.needActiveSender"));
   if (!activeCount) setupIssues.push(t("rv.needContacts"));
+  if (audience.state === "all_blocked") setupIssues.push(t("rv.allBlocked"));
   return (
     <PageFrame {...frame}>
       {created && <Alert tone="info">{t("rv.created")}</Alert>}
@@ -105,7 +113,7 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
               </div>
               <div>
                 <dt className="text-slate-500">{t("rv.enrollments")}</dt>
-                <dd className="text-lg font-medium">{activeCount ?? 0}</dd>
+                <dd className="text-lg font-medium">{activeCount}</dd>
               </div>
               <div>
                 <dt className="text-slate-500">{t("cm.senders")}</dt>
@@ -196,19 +204,20 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
             )}
           </Card>
           <Card>
-            <h2 className="mb-3 font-medium">{t("rv.blockedTitle")}</h2>
+            <h2 id="blocked-contacts" tabIndex={-1} className="mb-3 scroll-mt-4 font-medium">{t("rv.blockedTitle")}</h2>
             {blockedTotal === 0 ? (
               <p className="text-sm text-slate-600">{t("rv.noBlocked")}</p>
             ) : (
               <>
                 <p className="mb-1 text-sm text-slate-600">{t("rv.blocked", { n: blockedTotal })}</p>
+                {blockedRows.length < blockedTotal && <p className="mb-2 text-sm text-slate-600">{t("rv.examples", { shown: blockedRows.length, total: blockedTotal })}</p>}
                 <ul className="flex flex-col gap-0.5 text-sm">
                   {blockedRows.map((c) => (
                     <li key={c.contact_id}>
                       <Link href={`/app/contacts/${c.contact_id}`} className="break-all text-sky-700">
                         {c.email}
                       </Link>{" "}
-                      <span className="text-slate-500">{c.reason === "permission_required" ? t("pc.required") : c.reason === "country_excluded" ? t("pc.excluded") : c.reason === "permission_withdrawn" ? t("pc.withdraw") : c.reason === "workspace_paused" ? t("pc.paused") : c.reason}</span>
+                      <span className="text-slate-500">{t(reasons.get(c.reason) ?? "rv.otherBlock")}</span>
                     </li>
                   ))}
                 </ul>
@@ -219,6 +228,10 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
         <Card className="space-y-3 border-sky-200 bg-sky-50/60 lg:sticky lg:top-6">
           <h2 id="launch-decision" tabIndex={-1} className="scroll-mt-4 font-semibold">{t("rv.launchDecision")}</h2>
           <p className="text-sm text-slate-700">{t("ub.status")}: {tLabel(t, "st", campaign.status)}</p>
+          {activeCount > 0 && <p className="text-sm text-slate-700">{t("rv.eligible", { n: audience.eligible, total: activeCount })}</p>}
+          {blockedTotal > 0 && <a className="block text-sm text-amber-800 underline" href="#blocked-contacts">
+            {audience.state === "all_blocked" ? t("rv.allBlocked") : t("rv.reviewBlocked", { n: blockedTotal })}
+          </a>}
           {policy.data && <Link className="block text-sm text-amber-800 underline" href={policy.data === "workspace_paused" ? "/app/settings/security" : "/app/deliverability"}>{t(policy.data === "workspace_paused" ? "pc.paused" : "pc.dns")}</Link>}
           {allPaused && <a className="block text-sm text-amber-800 underline" href="/app/deliverability">{t("rv.healthPaused")}</a>}
           {missingServer && <p className="text-sm text-amber-800">{t("cp.sender.check_settings")}</p>}

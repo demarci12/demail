@@ -277,7 +277,7 @@ const tools = [
   },
   {
     name: "inspect_campaign_launch",
-    description: "Check structural readiness and get the dashboard handoff for a person to review and approve launch.",
+    description: "Check readiness and audience_state. Use audience_handoff to review blocked contacts in the selected workspace, then repeat this check. Only launch_handoff directs a person to approve launch. This tool cannot launch or change permissions.",
     inputSchema: z.toJSONSchema(idArgs),
     annotations: { readOnlyHint: true },
   },

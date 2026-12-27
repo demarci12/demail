@@ -1,3 +1,4 @@
+import { audienceSummary } from "@/lib/campaign-audience";
 import { CAMPAIGN_ASSIGNMENT_FIELDS, campaignSenderHandoff, campaignSenderIssues, assignmentProblem, SENDER_PROVIDER_FIELDS } from "@/lib/send/provider-policy";
 import { CAMPAIGN_SEND_REVIEW_DELAY_MS, UNKNOWN_CAMPAIGN_SEND } from "@/lib/send/recovery";
 import { ApiError } from "./errors";
@@ -106,10 +107,8 @@ export async function inspectCampaignLaunch(db: ScopedDb, id: string, orgId: str
     readCampaignPersonalization(db, id),
   ]);
   if (audienceRead.error) dbFail(audienceRead.error);
-  const audience = audienceRead.data?.length === 1 && audienceRead.data[0] as { enrolled: number; active: number; blocked_active: number } | undefined;
-  if (!structure || !audience || personalization === null ||
-      ![audience.enrolled, audience.active, audience.blocked_active].every(n => Number.isSafeInteger(n) && n >= 0) ||
-      audience.active > audience.enrolled || audience.blocked_active > audience.active) {
+  const audience = audienceSummary(audienceRead.data);
+  if (!structure || !audience || personalization === null) {
     return {
       workspace_id: orgId, campaign_id: id, campaign_status: campaignStatus, status: "incomplete",
       problems: ["The full campaign configuration could not be inspected."], launch_handoff: null,
@@ -117,7 +116,7 @@ export async function inspectCampaignLaunch(db: ScopedDb, id: string, orgId: str
   }
   const { problems } = structure;
   if (personalization.blanks.length) problems.push("Fill in the blanks in every active email before sending.");
-  const eligible = audience.active - audience.blocked_active;
+  const { eligible } = audience;
   if (audience.enrolled === 0) problems.push("Enroll at least one contact before sending.");
   else if (audience.active === 0) problems.push("No enrolled contact is active.");
   else if (eligible === 0) problems.push("No active enrollment has an eligible recipient.");
@@ -131,7 +130,14 @@ export async function inspectCampaignLaunch(db: ScopedDb, id: string, orgId: str
     active_assigned_senders: structure.active_assigned_senders,
     enrolled_contacts: audience.enrolled,
     active_enrollments: audience.active,
-    blocked_active_enrollments: audience.blocked_active,
+    blocked_active_enrollments: audience.blocked,
+    audience_state: audience.state,
+    audience_handoff: audience.blocked ? {
+      action: "review_blocked_contacts",
+      path: `/app/campaigns/${id}/review#blocked-contacts`,
+      select_workspace_id: orgId,
+      retry_tool: "inspect_campaign_launch",
+    } : null,
     eligible_active_enrollments: eligible,
     personalization_warnings: personalization.warnings,
     unfinished_copy: personalization.blanks,

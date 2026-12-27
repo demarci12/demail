@@ -27,10 +27,17 @@ export async function replyToThread(threadId: string, formData: FormData) {
   if (!thread) return fail("/app/unibox", "Thread not found.");
   const { data: mailbox } = await supabase.from("mailboxes").select("*").eq("id", thread.mailbox_id).eq("organization_id", org.id).maybeSingle();
   if (!mailbox) return fail(path, "The mailbox for this thread no longer exists.");
-  const { data: msgs } = await supabase.from("thread_messages").select("*").eq("thread_id", thread.id).eq("organization_id", org.id).order("sent_at", { ascending: true });
-  const all = msgs ?? [];
-  const lastIn = [...all].reverse().find((m) => m.direction === "in" && m.kind === "reply");
-  const recipient = lastIn?.from_email ?? all.find((m) => m.direction === "out")?.to_emails[0];
+  // The provider must never receive a reply addressed from a truncated history.
+  const { data: all, count, error: historyError } = await supabase.from("thread_messages")
+    .select("id, sent_at, direction, kind, from_email, to_emails, rfc_message_id", { count: "exact" })
+    .eq("thread_id", thread.id).eq("organization_id", org.id).order("sent_at").order("id");
+  if (historyError || !all || count !== all.length) return fail(path, (await getT())("ub.incompleteReply"));
+  const latest = all.at(-1);
+  if (!latest || String(count) !== formData.get("message_count") || latest.id !== formData.get("latest_message_id") || latest.sent_at !== thread.last_message_at) {
+    return fail(path, (await getT())("ub.changedReply"));
+  }
+  const lastIn = all.findLast((m) => m.direction === "in" && m.kind === "reply");
+  const recipient = lastIn ? lastIn.from_email : all.find((m) => m.direction === "out")?.to_emails[0];
   if (!recipient) return fail(path, "There is no one to reply to in this thread.");
   const base = (thread.subject ?? "").replace(/^(re:\s*)+/i, "");
   const refs = all.map((m) => m.rfc_message_id).filter((v): v is string => !!v);
@@ -58,7 +65,9 @@ export async function replyToThread(threadId: string, formData: FormData) {
     sent_at: sentAt,
   });
   if (storeError) return fail("/app/unibox", "The message was sent but could not be saved to the unibox.");
-  await admin.from("threads").update({ last_message_at: sentAt, snippet: text.data.replace(/\s+/g, " ").slice(0, 200), is_unread: false }).eq("id", thread.id).eq("organization_id", org.id);
+  // Only a viewed conversation clears unread. Do not overwrite a newer incoming preview.
+  await admin.from("threads").update({ last_message_at: sentAt, snippet: text.data.replace(/\s+/g, " ").slice(0, 200) })
+    .eq("id", thread.id).eq("organization_id", org.id).lt("last_message_at", sentAt);
   // The member's click on Send reply is the approval of the AI draft the textarea started from.
   const draftId = formData.get("draft_id");
   if (typeof draftId === "string" && z.string().uuid().safeParse(draftId).success) {
@@ -80,10 +89,10 @@ export async function draftReplyWithAi(threadId: string, formData: FormData) {
   if (!thread) return fail("/app/unibox", "Thread not found.");
   const [{ data: mailbox }, { data: msgs }] = await Promise.all([
     supabase.from("mailboxes").select("email").eq("id", thread.mailbox_id).eq("organization_id", org.id).maybeSingle(),
-    supabase.from("thread_messages").select("direction, from_email, from_name, sent_at, body_text").eq("thread_id", thread.id).eq("organization_id", org.id).order("sent_at", { ascending: true }),
+    supabase.from("thread_messages").select("direction, from_email, from_name, sent_at, body_text").eq("thread_id", thread.id).eq("organization_id", org.id).order("sent_at", { ascending: false }).order("id", { ascending: false }).limit(8),
   ]);
   if (!mailbox) return fail(path, "The mailbox for this thread no longer exists.");
-  const messages = (msgs ?? []).slice(-8).map((m) => ({ fromName: m.from_name, fromEmail: m.from_email, direction: m.direction, sentAt: m.sent_at, body: m.body_text }));
+  const messages = (msgs ?? []).reverse().map((m) => ({ fromName: m.from_name, fromEmail: m.from_email, direction: m.direction, sentAt: m.sent_at, body: m.body_text }));
   if (messages.length === 0) return fail(path, "There is nothing to reply to in this thread.");
   const note = instruction.data || null;
   const admin = createAdminClient();
@@ -196,10 +205,12 @@ export async function setThreadStatus(threadId: string, status: "open" | "archiv
   revalidatePath("/app/unibox");
   revalidatePath(`/app/unibox/${threadId}`);
 }
-export async function markThreadRead(threadId: string) {
+export async function markThreadRead(threadId: string, lastMessageAt: string) {
+  if (!z.uuid().safeParse(threadId).success || !z.iso.datetime({ offset: true }).safeParse(lastMessageAt).success) return;
   const { supabase, org, canWrite } = await getOrgContext();
   if (!canWrite) return;
-  await supabase.from("threads").update({ is_unread: false }).eq("id", threadId).eq("organization_id", org.id).eq("is_unread", true);
+  await supabase.from("threads").update({ is_unread: false }).eq("id", threadId).eq("organization_id", org.id)
+    .eq("last_message_at", lastMessageAt).eq("is_unread", true);
 }
 // Syncs this workspace's mailboxes now, at most once every 30 seconds.
 export async function syncNow() {

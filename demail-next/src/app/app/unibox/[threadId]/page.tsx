@@ -1,3 +1,5 @@
+import { ReplySnapshot } from "../reply-snapshot";
+import { threadHistory } from "@/lib/thread-history";
 import { LocalTime } from "@/components/ui/local-time";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -16,41 +18,54 @@ import { ConfirmRemove } from "@/components/ui/confirm-remove";
 import { blockPerson, discardReplyDraft, draftReplyWithAi, replyToThread, setThreadStatus } from "../actions";
 import { INTENT_DOT, initials, UniboxShell, type UniboxSearch } from "../shell";
 import { MarkRead } from "../mark-read";
-export default async function ThreadPage({ params, searchParams }: { params: Promise<{ threadId: string }>; searchParams: Promise<UniboxSearch & { drafted?: string }> }) {
+export default async function ThreadPage({ params, searchParams }: { params: Promise<{ threadId: string }>; searchParams: Promise<UniboxSearch & { drafted?: string; history?: string }> }) {
   const { threadId } = await params;
-  const { drafted, ...sp } = await searchParams;
+  const { drafted, history, ...sp } = await searchParams;
   const error = sp.error;
   const t = await getT();
-  const { supabase, org, canWrite } = await getOrgContext();
+  const { supabase, org, canWrite: writer } = await getOrgContext();
   if (!/^[0-9a-f-]{36}$/i.test(threadId)) notFound();
   const { data: thread } = await supabase.from("threads").select("*").eq("id", threadId).eq("organization_id", org.id).maybeSingle();
   if (!thread) notFound();
-  const [{ data: messages }, { data: contact }, { data: campaign }, { data: mailbox }] = await Promise.all([
-    supabase.from("thread_messages").select("*").eq("thread_id", thread.id).eq("organization_id", org.id).order("sent_at", { ascending: true }),
+  const archived = thread.status === "archived";
+  const backQuery = new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => ["campaign", "status", "mailbox", "unread", "intent", "cursor", "before"].includes(e[0]) && typeof e[1] === "string")).toString();
+  const inboxHref = backQuery ? `/app/unibox?${backQuery}` : archived ? "/app/unibox?status=archived" : "/app/unibox";
+  const latestHref = `/app/unibox/${thread.id}${backQuery ? "?" + backQuery : ""}`;
+  const canWrite = writer && history === undefined;
+  const [page, { data: contact }, { data: campaign }, { data: mailbox }] = await Promise.all([
+    threadHistory(supabase, org.id, thread.id, history),
     thread.contact_id ? supabase.from("contacts").select("id, email, first_name, last_name").eq("id", thread.contact_id).eq("organization_id", org.id).maybeSingle() : Promise.resolve({ data: null }),
     thread.campaign_id ? supabase.from("campaigns").select("id, name").eq("id", thread.campaign_id).eq("organization_id", org.id).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("mailboxes").select("email").eq("id", thread.mailbox_id).eq("organization_id", org.id).maybeSingle(),
   ]);
-  const [{ data: aiSettings }, { data: draft }, { data: intentRows }, { data: deal }] = await Promise.all([
-    supabase.from("ai_settings").select("enabled").eq("organization_id", org.id).maybeSingle(),
-    supabase.from("ai_drafts").select("id, body").eq("organization_id", org.id).eq("thread_id", thread.id).eq("kind", "reply").eq("status", "draft").order("created_at", { ascending: false }).limit(1).maybeSingle(),
-    supabase.from("reply_intents").select("thread_message_id, intent, summary").eq("thread_id", thread.id).eq("organization_id", org.id).eq("status", "done"),
+  if (!page || (history === undefined && page.list.at(-1)?.sent_at !== thread.last_message_at)) return (
+    <UniboxShell sp={sp} selectedId={thread.id}>
+      <div className="space-y-3 p-4">
+        <Alert>{t("ub.historyFailed")}</Alert>
+        <Link className="mr-4 text-sky-700 underline" href={inboxHref}>{t("ub.back")}</Link>
+        <Link className="text-sky-700 underline" href={latestHref}>{t("ub.latestMessages")}</Link>
+      </div>
+    </UniboxShell>
+  );
+  const { list, older } = page;
+  const [{ data: aiSettings }, { data: draft }, { data: intentRows }, { data: deal }, { count: sentCount }] = await Promise.all([
+    canWrite ? supabase.from("ai_settings").select("enabled").eq("organization_id", org.id).maybeSingle() : { data: null },
+    canWrite ? supabase.from("ai_drafts").select("id, body").eq("organization_id", org.id).eq("thread_id", thread.id).eq("kind", "reply").eq("status", "draft").order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null },
+    supabase.from("reply_intents").select("thread_message_id, intent, summary").in("thread_message_id", list.map(m => m.id)).eq("thread_id", thread.id).eq("organization_id", org.id).eq("status", "done"),
     supabase.from("deals").select("id").eq("thread_id", thread.id).eq("organization_id", org.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    // A sliding 50-message window must not reset an unsent draft when a reply arrives.
+    canWrite && older ? supabase.from("thread_messages").select("id", { count: "exact", head: true })
+      .eq("organization_id", org.id).eq("thread_id", thread.id).eq("direction", "out")
+      : { count: list.filter(m => m.direction === "out").length },
   ]);
   const intents = new Map((intentRows ?? []).map((r) => [r.thread_message_id, r]));
-  const list = messages ?? [];
   const person = contact?.email ?? list.findLast((m) => m.direction === "in" && m.kind === "reply")?.from_email ?? null;
   const block = person ? await findBlock(supabase, org.id, person) : null;
   const askedToStop = !block && thread.intent === "unsubscribe" && canWrite && !!person;
-  // Changes only when a message of ours was added, so an arriving reply never clears what is being written.
-  const sentCount = list.filter((m) => m.direction === "out").length;
-  const archived = thread.status === "archived";
   const contactName = contact ? [contact.first_name, contact.last_name].filter(Boolean).join(" ") || contact.email : null;
-  const backQuery = new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => ["campaign", "status", "mailbox", "unread", "intent"].includes(e[0]) && typeof e[1] === "string")).toString();
-  const inboxHref = backQuery ? `/app/unibox?${backQuery}` : archived ? "/app/unibox?status=archived" : "/app/unibox";
   return (
     <UniboxShell sp={{ ...sp, error: undefined }} selectedId={thread.id}>
-      {canWrite && thread.is_unread && <MarkRead threadId={thread.id} />}
+      {canWrite && thread.is_unread && <MarkRead threadId={thread.id} lastMessageAt={thread.last_message_at} />}
       <div className="sticky top-0 z-10 flex min-h-12 md:top-14 lg:top-0 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 py-2 sm:px-6">
         <Link href={inboxHref} className="grid size-7 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-slate-100 lg:hidden" title={t("ub.back")}>
           <ArrowLeft aria-hidden="true" className="size-4" />
@@ -112,6 +127,11 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
           <Button type="submit">{t("ub.blockYes")}</Button>
         </form>
       )}
+      {(older || history) && <nav className="flex gap-4 px-4 py-2 text-sm text-sky-700 sm:px-6">
+        {older && <Link className="underline" target={history ? undefined : "_blank"} rel="noopener noreferrer"
+          href={`${latestHref}${backQuery ? "&" : "?"}history=${older}`}>{t("ub.olderMessages")}</Link>}
+        {history && <Link className="underline" href={latestHref}>{t("ub.latestMessages")}</Link>}
+      </nav>}
       <ol className="flex-1">
         {list.map((m) => {
           const verdict = m.direction === "in" && m.kind === "reply" ? intents.get(m.id) : undefined;
@@ -148,6 +168,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
         <div className="sticky bottom-0 border-t border-slate-200 bg-white px-4 py-3 sm:px-6">
           {draft && <div className="mb-2"><Alert tone="info">{t("ub.aiDraft")}</Alert></div>}
           <KeepForm key={sentCount} keep={`reply:${thread.id}`} action={replyToThread.bind(null, thread.id)} className="flex flex-col gap-2">
+            <ReplySnapshot key={thread.id} latest={list[list.length - 1].id} count={page.count} warning={t("ub.changedReply")} accept={t("ub.acceptChanges")} />
             <label className="sr-only" htmlFor="body">{t("ub.reply")}</label>
             <textarea
               key={draft?.id ?? "empty"}

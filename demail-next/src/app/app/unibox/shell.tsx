@@ -108,6 +108,7 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
   };
   const listHref = (over: Partial<typeof filters> & { cursor?: string } = {}) => `/app/unibox${query(over)}`;
   const last = threads[threads.length - 1];
+  const position = cursor ? { cursor: sp.cursor } : before ? { before } : {};
   const nextHref = rows.length > PAGE ? listHref({ cursor: encodeCursor({ t: last.last_message_at, id: last.id }) }) : null;
 
   const railItem = (active: boolean, href: string, icon: ReactNode, label: string, count?: number | null) => (
@@ -203,7 +204,7 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
                 const selected = t.id === selectedId;
                 return (
                   <li key={t.id} className="border-b border-slate-100">
-                    <Link href={`/app/unibox/${t.id}${query()}`} aria-current={selected ? "page" : undefined}
+                    <Link href={`/app/unibox/${t.id}${query(position)}`} aria-current={selected ? "page" : undefined}
                       className={`flex gap-3 border-l-2 px-4 py-3 transition-colors ${selected ? "border-sky-500 bg-sky-50/70" : "border-transparent hover:bg-slate-50"}`}>
                       <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-sky-50 text-[11px] font-semibold text-sky-700">{initials(who)}</span>
                       <span className="min-w-0 flex-1">
@@ -236,6 +237,7 @@ export async function UniboxShell({ sp, selectedId, children }: { sp: UniboxSear
               )}
             </ul>
           )}
+          {(cursor || before) && <Link href={listHref()} className="mx-4 mt-4 self-start text-[13px] text-sky-700 hover:underline">{tr("ub.newestThreads")}</Link>}
           {nextHref && <Link href={nextHref} className="m-4 self-start text-[13px] text-sky-700 hover:underline">{tr("ub.older")}</Link>}
         </section>
 

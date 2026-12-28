@@ -2,6 +2,8 @@
 
 Demail is an open-source cold outreach tool that runs on free tiers: Next.js on Vercel, Postgres and Auth on Supabase, and customer mailboxes for campaign delivery. This directory is a standalone rewrite of Demail for that stack. It shares nothing with the Go services in the repository root.
 
+Run `npm run test:coverage` for the [coverage checks](docs/port-map/RELEASE_QUALITY.md#coverage). Open `.verification/coverage/index.html` to inspect missed lines and branches.
+
 ## What it includes
 
 - Supabase Auth (email and password), workspaces, roles (owner, admin, member) and invitations.

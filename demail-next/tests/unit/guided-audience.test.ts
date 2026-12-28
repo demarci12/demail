@@ -17,7 +17,7 @@ const members = Array.from({ length: 1001 }, (_, i) => ({
   id: "33333333-3333-4333-8333-" + String(i).padStart(12, "0"), email: "member" + i + "@example.test",
 }));
 const rules = { match: "all", conditions: [{ field: "company", op: "equals", value: "Sample" }] };
-function fixture(options: { total?: number; rows?: typeof members; rules?: unknown; writer?: boolean; missingLabel?: boolean; skip?: boolean } = {}) {
+function fixture(options: { total?: number; rows?: typeof members; rules?: unknown; writer?: boolean; missingLabel?: boolean; deleted?: boolean; denied?: boolean; skip?: boolean } = {}) {
   const calls: { table: string; url: URL; body: Record<string, unknown>; method?: string }[] = [];
   const supabase = createClient("https://db.example.test", "mock", {
     auth: { persistSession: false },
@@ -27,8 +27,8 @@ function fixture(options: { total?: number; rows?: typeof members; rules?: unkno
       calls.push({ table, url, method: init?.method, body: JSON.parse(String(init?.body ?? "{}")) });
       switch (table) {
         case "mailboxes": return Response.json([{ id, provider: "google", mailbox_servers: null }]);
-        case "labels": return Response.json(options.missingLabel ? [] : [{ id }]);
-        case "segments": return Response.json([{ rules: options.rules ?? rules }]);
+        case "labels": return Response.json(options.missingLabel || (options.deleted && calls.some(c => c.table === 'contacts_search')) ? [] : [{ id }]);
+        case "segments": return options.denied ? Response.json({}, { status: 403 }) : Response.json([{ rules: options.rules ?? rules }]);
         case "contacts_search": case "contacts": {
           const offset = Number(url.searchParams.get("offset"));
           const rows = options.rows ?? members;
@@ -132,4 +132,10 @@ test("suppression skips require attention on the saved draft", async () => {
   const result = await previewGuidedAudience("all");
   if (result.status !== "ready") throw Error("Expected preview");
   await expect(createGuidedCampaign(form(result.fingerprint))).rejects.toThrow("/review?created=1&skipped=1");
+});
+
+test("a disappearing label, denied segment or unknown selection cannot widen the audience", async () => {
+  expect(await guidedAudience(fixture({ deleted: true }).db, org, "label:" + id)).toEqual({ status: "invalid" });
+  expect(await guidedAudience(fixture({ denied: true }).db, org, "segment:" + id)).toEqual({ status: "unavailable" });
+  expect(await guidedAudience(fixture().db, org, "other:" + id)).toEqual({ status: "invalid" });
 });

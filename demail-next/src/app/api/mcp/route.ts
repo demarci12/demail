@@ -399,9 +399,9 @@ const handle = api(null, async ({ body, db, orgId, keyId, scopes, runWrite, requ
           const { id, limit = 10, after_position } = toolRequest.arguments;
           result = await listCampaignSteps(db, id, limit, after_position);
         } else if (toolRequest.name === "preview_campaign_email") {
-          const { id, step_id, contact_id } = toolRequest.arguments;
+          const { id: campaignId, step_id, contact_id } = toolRequest.arguments;
           if (contact_id && !hasScope(scopes, "contacts:read")) return rpcError(id, -32000, "Tool permission denied");
-          result = await previewCampaignEmail(db, id, step_id, contact_id);
+          result = await previewCampaignEmail(db, campaignId, step_id, contact_id);
         } else if (toolRequest.name === "enroll_campaign_contacts") {
           const { id, idempotency_key, contact_ids } = toolRequest.arguments;
           const contactIds = [...new Set(contact_ids.map((contactId) => contactId.toLowerCase()))].sort();

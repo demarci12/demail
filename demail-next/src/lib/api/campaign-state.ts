@@ -36,7 +36,8 @@ export async function transition(db: ScopedDb, id: string, from: "active" | "pau
   if (error?.code === "PT409") throw new ApiError(409, "conflict", error.message);
   if (error) dbFail(error);
   if (data) return ok({ data });
-  const { data: current } = await db.select("campaigns", "status").eq("id", id).maybeSingle();
+  const { data: current, error: readError } = await db.select("campaigns", "status").eq("id", id).maybeSingle();
+  if (readError) dbFail(readError);
   if (!current) return notFound("Campaign");
   throw new ApiError(409, "conflict", `The campaign is ${(current as unknown as { status: string }).status}; only a ${from} campaign can be ${to === "paused" ? "paused" : "resumed"}.`);
 }

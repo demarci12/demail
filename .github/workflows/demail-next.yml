@@ -36,13 +36,16 @@ jobs:
           cache: pnpm
           cache-dependency-path: demail-next/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - run: node scripts/check-port-coverage.mjs --check
       - run: sh scripts/test-hooks.sh
       - run: npm run verify -- --clean
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: demail-checks
-          path: demail-next/.verification/result.json
+          path: |
+            demail-next/.verification/result.json
+            demail-next/.verification/coverage/coverage-summary.json
           include-hidden-files: true
           retention-days: 7
       - run: npm run build

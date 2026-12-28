@@ -1,3 +1,4 @@
+import { CampaignSenderSummary, senderLabel } from "./campaign-senders";
 import { LocalTime } from "@/components/ui/local-time";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -45,21 +46,24 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
   const t = await getT();
   const providers = oauthProviders();
   const { supabase, org, canManage } = await getOrgContext();
-  const [{ data: mailboxes }, { data: mailServers }] = await Promise.all([
-    supabase.from("mailboxes").select("*").eq("organization_id", org.id).order("email"),
-    supabase.from("mailbox_servers").select("mailbox_id, smtp_host, imap_host").eq("organization_id", org.id),
+  const [accounts, servers] = await Promise.all([
+    supabase.from("mailboxes").select("*", { count: "exact" }).eq("organization_id", org.id).order("email"),
+    supabase.from("mailbox_servers").select("mailbox_id, smtp_host, imap_host", { count: "exact" }).eq("organization_id", org.id),
   ]);
+  const mailboxes = accounts.data, mailServers = servers.data;
   const serversById = new Map((mailServers ?? []).map((server) => [server.mailbox_id, server]));
   const warmable = (mailboxes ?? []).filter((m) => canWarm(m.provider, !!serversById.get(m.id)?.imap_host));
   const now = new Date();
   const warmupIds = warmable.filter((m) => m.warmup_enabled).map((m) => m.id);
-  const [{ data: health }, stats, signals, campaignMailboxes, coldCeilings] = await Promise.all([
-    supabase.from("mailbox_health").select("mailbox_id, band, band_changed_at").eq("organization_id", org.id),
+  const [healthRead, stats, signals, campaignMailboxes, coldCeilings] = await Promise.all([
+    supabase.from("mailbox_health").select("mailbox_id, band, band_changed_at", { count: "exact" }).eq("organization_id", org.id),
     readWarmupStats(supabase, org.id, warmable, now),
     readPlacementSignals(supabase, org.id, warmupIds, now),
     readActiveCampaignMailboxes(supabase, org.id, warmupIds),
     readColdCeilings(supabase, org.id, warmable, now),
   ]);
+  const health = healthRead.data;
+  const complete = [accounts, servers, healthRead].every(r => !r.error && r.data && r.count === r.data.length);
   const healthById = new Map((health ?? []).map((h) => [h.mailbox_id, h]));
   const bandOf = (id: string) => (healthById.get(id)?.band ?? "healthy") as Band;
   const warmableIds = new Set(warmable.map((m) => m.id));
@@ -74,6 +78,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
     : { data: null };
   const openLinks = (links ?? []).filter((l) => l.uses < l.max_uses);
   const list = mailboxes ?? [];
+  const labels = new Map<string, ReturnType<typeof senderLabel>>(list.map(m => [m.id, senderLabel(m, serversById.get(m.id), healthById.get(m.id))]));
   const setup = warmupSetup(warmable);
   const sendOnly = list.some((m) => m.status === "active" && !warmableIds.has(m.id));
   const hint = setup.off.length > 0 ? "warmAll" : setup.ready.length === 1 ? "warmOne" : setup.ready.length === 0 && sendOnly ? "warmNone" : null;
@@ -114,6 +119,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
         )}
       </div>
       <p className={`py-3 text-[12px] leading-relaxed text-slate-500 ${strip}`}>{t(providers.google || providers.microsoft ? "mb.intro" : "mb.introNoOauth")}</p>
+      <CampaignSenderSummary t={t} canManage={canManage} labels={complete ? [...labels.values()] : null} />
       {(error || message) && (
         <div className="flex flex-col gap-2 px-4 pt-3 sm:px-6 lg:px-8">
           {error && <Alert>{error}</Alert>}
@@ -144,6 +150,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
       </div>
       {list.map((m) => {
         const h = healthById.get(m.id);
+        const label = complete && labels.get(m.id);
         const band = (h?.band ?? "healthy") as Band;
         const canWarmUp = warmableIds.has(m.id);
         const reason = warmupReason(m, warmable, bandOf, now);
@@ -167,6 +174,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: Pr
                     <span className="rounded border border-slate-200 bg-white px-1 font-mono text-[10px] text-slate-500 uppercase">{m.provider}</span>
                     <Suspense fallback={null}><AdvisorFlag kind="mailbox" id={m.id} /></Suspense>
                   </span>
+                  {label && <span className={label === "mb.candidate" ? "block text-xs text-slate-500" : "block text-xs text-amber-800"}>{t(label)}</span>}
                 </span>
               </span>
               <span className="hidden items-center gap-1.5 text-[12px] text-slate-700 lg:flex">

@@ -14,6 +14,16 @@ After the workflow is available on GitHub and passes, require **Demail Next qual
 
 For read-only worktree triage run `node scripts/worktree-inventory.mjs`. Its private output includes local paths. Ancestry alone does not detect cherry-picked work, ignored files or active agents. Inspect before removing anything.
 
+## Coverage
+
+Run `npm run test:coverage` from `demail-next` for Vitest with V8 coverage. The local verifier and CI also run it. The report includes unimported TypeScript and TSX files in `src` and TypeScript and MJS files in `scripts`. Open `.verification/coverage/index.html` locally. CI uploads `coverage-summary.json` in the `demail-checks` artifact.
+
+The initial coverage gate requires 100% of lines, statements, functions and branches in all API routes, shared API modules and selected campaign, scheduler, poller and dispatch modules. See `vitest.config.mts` for exact paths and whole-project floors. A new route must meet the same gate. When a check fails, inspect the highlighted branch and add an assertion for the behavior it controls.
+
+The first local run with all 41 route files and 19 shared API files fully covered measured 37.49% lines, 36.69% statements, 36.11% functions and 29.00% branches across 530 files. The largest remaining gaps were the send worker, campaign actions and warmup worker. Route tests use simulated dependencies. Real provider delivery, database privileges and signed-in browser workflows still require release checks.
+
+Run `node scripts/check-port-coverage.mjs --check` from a full checkout to verify all legacy manifest paths exist and have exact ledger references. That inventory measures traceability only.
+
 ## Historical local baseline
 
 At commit `1feef94cb`, TypeScript and ESLint passed and Vitest passed 814 tests across 40 files. The check used the installed local binaries because the pnpm launcher was unavailable in the shell.

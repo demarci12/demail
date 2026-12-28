@@ -10,7 +10,7 @@ async function handle(request: Request) {
   try {
     return NextResponse.json(await withHeartbeat("send", runSendTick));
   } catch (e) {
-    console.error("send tick failed", e instanceof Error ? e.message : "unknown error");
+    console.error("send tick failed", e instanceof Error ? e.name : "unknown error");
     return NextResponse.json({ error: "send_failed" }, { status: 500 });
   }
 }

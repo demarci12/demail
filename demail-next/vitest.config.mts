@@ -4,7 +4,27 @@ import { defineConfig } from "vitest/config";
 const src = fileURLToPath(new URL("./src", import.meta.url));
 const stub = fileURLToPath(new URL("./tests/stubs/server-only.ts", import.meta.url));
 
+const complete = { lines: 100, statements: 100, functions: 100, branches: 100 };
+
 export default defineConfig({
   resolve: { alias: [{ find: /^@\//, replacement: `${src}/` }, { find: "server-only", replacement: stub }] },
-  test: { include: ["tests/**/*.test.ts"], testTimeout: 60_000, hookTimeout: 120_000 },
+  test: {
+    include: ["tests/**/*.test.ts"],
+    testTimeout: 60_000,
+    hookTimeout: 120_000,
+    coverage: {
+      provider: "v8",
+      thresholds: {
+        lines: 37, statements: 36, functions: 35, branches: 28,
+        "src/lib/api/**/*.ts": complete,
+        "src/app/api/**/*.ts": complete,
+        "src/lib/{campaign-*,guided-audience,cron-*,poller-auth}.ts": complete,
+        "src/lib/send/{dispatch,provider-policy}.ts": complete,
+        "src/app/app/mailboxes/campaign-senders.tsx": complete,
+      },
+      include: ["src/**/*.{ts,tsx}", "scripts/**/*.{ts,mjs}"],
+      reportsDirectory: ".verification/coverage",
+      reporter: ["text-summary", "json-summary", "json", "html"],
+    },
+  },
 });

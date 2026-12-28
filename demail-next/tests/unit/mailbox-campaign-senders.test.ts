@@ -20,6 +20,7 @@ test("mailbox activity alone does not qualify a sender", () => {
 });
 
 test("setup links back to filtered campaigns, respects roles and hides incomplete counts", () => {
+  expect(summary(["mb.candidate", "mb.candidate"])).toContain("2 potential campaign senders");
   expect(summary(null)).toContain("Could not check every mailbox");
   expect(summary(null)).not.toContain("candidates");
   expect(summary([], false)).toContain("Ask an owner or admin");

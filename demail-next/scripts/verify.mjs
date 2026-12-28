@@ -30,7 +30,7 @@ report("running");
 const checks = await Promise.all([
   check("types", "tsc", ["--noEmit"]),
   check("lint", "eslint", [".", "--max-warnings=0"]),
-  check("tests", "vitest", ["run"]),
+  check("tests", "vitest", ["run", "--coverage"]),
 ]);
 const end = snapshot();
 const failed = checks.some(result => result.code !== 0) || start.commit !== end.commit;

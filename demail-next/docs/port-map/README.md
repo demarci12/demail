@@ -86,7 +86,7 @@ Each ledger lists every file of its manifests with rules, a decision, a target i
 | `gap-007.md` | Instance configuration and settings, provider integrations, and automation actions |
 | `gap-008.md` | Integration connections, credential rotation, and lead finder |
 
-Gaps in the ledgers: see `COVERAGE_GAPS.md`. Re-run `node scripts/check-port-coverage.mjs --write` to refresh it. The iOS app is out of scope.
+[Source inventory](COVERAGE_GAPS.md) covers 5,979 source paths and five documentation references. Grouped entries include source links and declaration samples. Original read and skim labels still apply. Run `node scripts/check-port-coverage.mjs --check` to validate references and source existence. Re-run `node scripts/check-port-coverage.mjs --write` to refresh it. The iOS app is out of scope.
 
 ## How to use this when building
 

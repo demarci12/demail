@@ -127,7 +127,10 @@ test("resume through authenticated MCP and the real append RPC after every lost 
     }
     expect(cache.size).toBe(6);
     expect(await plan(answers)).toMatchObject({ status: "sequence_complete", matched_steps: 5, next_step: null });
-    expect(await call("inspect_campaign_launch", { id })).toMatchObject({ status: "blocked", launch_handoff: null });
+    expect(await call("inspect_campaign_launch", { id })).toMatchObject({
+      status: "blocked", launch_handoff: null, sender_issue: "no_active_sender",
+      sender_handoff: { action: "review_assignments", path: `/app/campaigns/${id}#campaign-senders`, select_workspace_id: orgId },
+    });
     expect(await call("replace_campaign_senders", { id, idempotency_key: "assign", mailbox_ids: [mailbox] }))
       .toEqual({ data: { assigned: 1 } });
     const enroll = { id, idempotency_key: "enroll", contact_ids: [contact, optedOut, contact] };

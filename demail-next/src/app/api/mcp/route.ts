@@ -288,7 +288,7 @@ const tools = [
   },
   {
     name: "inspect_campaign_launch",
-    description: "Check readiness and audience_state. If dispatch_status is held, wait for the operator to lift the hold. If unavailable, retry inspection. Use audience_handoff to review blocked contacts in the selected workspace, then repeat this check. Only launch_handoff directs a person to approve launch. This tool cannot launch or change permissions.",
+    description: "Check readiness and audience_state. If dispatch_status is held, wait for the operator to lift the hold. If unavailable, retry inspection. Use sender_handoff to review assignments, then inspect again. Use audience_handoff to review blocked contacts in the selected workspace, then repeat this check. Only launch_handoff directs a person to approve launch. This tool cannot launch or change permissions.",
     inputSchema: z.toJSONSchema(idArgs),
     annotations: { readOnlyHint: true },
   },

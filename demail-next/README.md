@@ -64,6 +64,8 @@ Not included yet: attachments, enrichment, CRMs other than HubSpot, auto-send of
 If you skip step 7, `vercel.json` still calls the same route once a day. That is enough to try the app, not to send on a schedule.
 
 ## Upgrading
+
+Apply `20261228101014_campaign_review_guards.sql` after 009900 before deploying the sender editor. It adds a checked save for reviewed assignments and blocks activation during a global dispatch hold. See [the pilot release checks](docs/port-map/FIRST_SALE_RELEASE_RUN.md#verify-sender-editing-before-release).
 1. **Apply new migrations first.** Run `supabase db push` from `demail-next/`, or paste each new file in `supabase/migrations/` into the SQL editor in filename order. Never edit a migration that is already applied; changes always come as a new file.
 2. **Then deploy the new app code** to Vercel.
 3. **Re-run `supabase/setup/schedule.sql`** when the release notes add a scheduled job.

@@ -123,6 +123,7 @@ export async function inspectCampaignLaunch(db: ScopedDb, id: string, orgId: str
   }
   const { problems } = structure;
   if (dispatch !== "open") problems.unshift(dispatchProblems[dispatch]);
+  if (campaignStatus === "completed") problems.push("Completed campaigns cannot be relaunched.");
   if (personalization.blanks.length) problems.push("Fill in the blanks in every active email before sending.");
   const { eligible } = audience;
   if (audience.enrolled === 0) problems.push("Enroll at least one contact before sending.");
@@ -135,6 +136,8 @@ export async function inspectCampaignLaunch(db: ScopedDb, id: string, orgId: str
     status: dispatch === "unavailable" ? "incomplete" : problems.length ? "blocked" : "checks_passed",
     dispatch_status: dispatch,
     problems,
+    sender_issue: structure.sender_issue,
+    sender_handoff: campaignSenderHandoff(orgId, { id, status: campaignStatus }, structure.sender_issue ?? undefined),
     assigned_senders: structure.assigned_senders,
     active_assigned_senders: structure.active_assigned_senders,
     enrolled_contacts: audience.enrolled,
@@ -151,7 +154,7 @@ export async function inspectCampaignLaunch(db: ScopedDb, id: string, orgId: str
     personalization_warnings: personalization.warnings,
     unfinished_copy: personalization.blanks,
     figures_to_verify: personalization.claims,
-    launch_handoff: problems.length || campaignStatus === "active" ? null : {
+    launch_handoff: problems.length || !["draft", "paused"].includes(campaignStatus) ? null : {
       action: "review_and_approve_in_dashboard",
       path: `/app/campaigns/${id}/review`,
       select_workspace_id: orgId,

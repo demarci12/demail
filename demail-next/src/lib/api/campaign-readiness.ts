@@ -1,7 +1,7 @@
 import { reviewCopy, reviewFields, reviewMergeFields } from "@/lib/campaign-copy-review";
 import { placeholders } from "@/lib/copy-check";
 import { figures } from "@/lib/ai/claims";
-import { ACTIVE_SENDER_FIELDS, launchSenderProblem } from "@/lib/send/provider-policy";
+import { ACTIVE_SENDER_FIELDS, launchSenderProblem, senderIssue } from "@/lib/send/provider-policy";
 import { campaignLaunchProblems, type GraphStep } from "@/lib/send/branch";
 import { requiredEmailFields } from "@/lib/merge";
 import { dbFail } from "./handler";
@@ -22,10 +22,10 @@ export async function readCampaignStructure(db: ScopedDb, id: string) {
   const graph = steps.data as unknown as GraphStep[];
   if (steps.count !== graph.length || senders.count === null || activeSenders.count === null || activeSenders.count > senders.count || activeSenders.data.length !== activeSenders.count) return null;
   const problems = campaignLaunchProblems(graph, graph.filter((step) => step.type === "email").length, senders.count);
-  const providerProblem = senders.count ? launchSenderProblem(activeSenders.data, activeSenders.count) : null;
+  const providerProblem = launchSenderProblem(activeSenders.data, activeSenders.count);
   if (policy.data) problems.push(policy.data === "workspace_paused" ? "Campaign sending is paused for this workspace." : "Check SPF, DKIM and DMARC for every active sender in Deliverability.");
-  if (providerProblem) problems.push(providerProblem);
-  return { problems, assigned_senders: senders.count, active_assigned_senders: activeSenders.count };
+  if (senders.count && providerProblem) problems.push(providerProblem);
+  return { problems, sender_issue: senderIssue(providerProblem), assigned_senders: senders.count, active_assigned_senders: activeSenders.count };
 }
 
 // The caller first validates the campaign's ownership. Only aggregate counts go to MCP.

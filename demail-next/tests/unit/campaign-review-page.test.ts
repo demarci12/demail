@@ -46,6 +46,7 @@ async function render(active: number, rows: unknown[], locale: "en" | "hu" = "en
 test("review distinguishes a bounded sample from the full blocked audience", async () => {
   const html = await render(30, contacts(23));
   expect(html).toContain("7 of 30 active contacts");
+  expect(html).toContain('href="/app/mailboxes"');
   expect(html).toContain("Showing 20 of 23 blocked contacts");
   expect(html).toContain('href="#blocked-contacts"');
   expect(html).toContain('id="blocked-contacts"');

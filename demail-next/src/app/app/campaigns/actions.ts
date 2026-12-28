@@ -162,18 +162,37 @@ function checkSenders(supabase: OrgSupabase, orgId: string, ids: string[]) {
 }
 
 export async function saveSenders(id: string, formData: FormData) {
-  const { supabase, org } = await editableCampaign(id);
-  const ids = formData.getAll("mailbox").map(String).filter((v) => uuid.safeParse(v).success);
+  const { supabase, org, campaign } = await editableCampaign(id);
+  const t = await getT();
+  if (campaign.status !== "draft" && campaign.status !== "paused") back(id, "error", t("cm.senderLocked"));
+  const parsed = z.array(uuid).safeParse(formData.getAll("mailbox"));
+  if (!parsed.success) back(id, "error", t("cm.senderReload"));
+  const ids = [...new Set(parsed.data.map(value => value.toLowerCase()))];
+  let previous: unknown;
+  try {
+    previous = JSON.parse(String(formData.get("previousSenders")));
+  } catch {
+    back(id, "error", t("cm.senderReload"));
+  }
+  const expected = z.array(uuid).safeParse(previous);
+  if (!expected.success) back(id, "error", t("cm.senderReload"));
+  if (!ids.length && expected.data.length && formData.get("confirmEmpty") !== "1") {
+    back(id, "error", t("cm.confirmEmpty"));
+  }
   const problem = await checkSenders(supabase, org.id, ids);
   if (problem) back(id, "error", problem);
-  const { error } = await supabase.rpc("replace_campaign_senders", { p_org: org.id, p_campaign: id, p_mailbox_ids: ids });
-  if (error) back(id, "error", "Could not save the senders.");
+  const { data, error } = await supabase.rpc("save_reviewed_senders", {
+    p_org: org.id, p_campaign: id, p_mailbox_ids: ids, p_expected: expected.data,
+  });
+  if (error || data !== ids.length) back(id, "error", t("cm.senderReload"));
   revalidatePath(`/app/campaigns/${id}`);
-  back(id, "msg", "Senders saved.");
+  if (formData.get("review") === "1") redirect(`/app/campaigns/${id}/review`);
+  back(id, "msg", t("cm.senderSaved"));
 }
 export async function launchCampaign(id: string) {
   const { supabase, org, user, campaign } = await editableCampaign(id);
   if (campaign.status === "active") back(id, "msg", "Campaign is already active.");
+  if (campaign.status !== "draft" && campaign.status !== "paused") back(id, "error", (await getT())("rv.notLaunchable"));
   const policy = await supabase.rpc("campaign_policy_issue", { p_org: org.id, p_campaign: id });
   if (policy.error || policy.data) back(id, "error", "Check campaign controls and sender domains before launch.");
   const senders = await supabase.from("campaign_mailboxes").select(ACTIVE_SENDER_FIELDS, { count: "exact" })

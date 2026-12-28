@@ -252,8 +252,10 @@ export default async function CampaignPage({
   if (!campaign) notFound();
   const [{ data: steps }, { data: mailboxes }, { data: selected }, { data: labels }, enrollments, { data: sample }, { data: engagement, error: engagementError }, { data: messageStats, error: statsError }, { data: aiSettings }, { data: aiDrafts }, { data: trackerRows }, { data: branchRows }, { data: templateRows }, { data: zoneRows }] = await Promise.all([
     supabase.from("campaign_steps").select("*").eq("campaign_id", id).eq("organization_id", org.id).order("position"),
-    supabase.from("mailboxes").select("id, email, from_name, status, provider, mailbox_servers(smtp_host), mailbox_health(band)").eq("organization_id", org.id).order("email"),
-    supabase.from("campaign_mailboxes").select("mailbox_id").eq("campaign_id", id).eq("organization_id", org.id),
+    readRows((a, b, options) => supabase.from("mailboxes").select("id, email, from_name, status, provider, mailbox_servers(smtp_host), mailbox_health(band)", options)
+      .eq("organization_id", org.id).order("email").order("id").range(a, b)),
+    readRows((a, b, options) => supabase.from("campaign_mailboxes").select("mailbox_id", options)
+      .eq("campaign_id", id).eq("organization_id", org.id).order("mailbox_id").range(a, b)),
     supabase.from("labels").select("id, name").eq("organization_id", org.id).order("name"),
     Promise.all((["active", "completed", "stopped", "failed"] as const).map(async (status) => {
       const { count } = await supabase.from("campaign_contacts").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id).eq("status", status);
@@ -365,6 +367,10 @@ export default async function CampaignPage({
     if (removedMailbox) mailboxLines.push({ key: "removed-mailbox", label: t("cm.removedMailbox"), stat: removedMailbox });
   }
   const chosen = new Set((selected ?? []).map((s) => s.mailbox_id));
+  const knownMailboxes = new Set(mailboxes?.map(m => m.id));
+  const completeSenders = mailboxes && selected && knownMailboxes.size === mailboxes.length &&
+    chosen.size === selected.length && selected.every(row => knownMailboxes.has(row.mailbox_id));
+  const senderLocked = campaign.status !== "draft" && campaign.status !== "paused";
   const counts = Object.fromEntries(enrollments.filter((e) => e.n).map((e) => [e.status, e.n]));
   // A failed count is null and never claims that sending is over.
   const nothingLeft = campaign.status === "active" && enrollments.some((e) => e.status === "active" && e.n === 0);
@@ -738,30 +744,43 @@ export default async function CampaignPage({
       <fieldset disabled={!canWrite} className="contents">
       <section className={SECTION}>
         <SectionLabel className="mb-4"><span id="campaign-senders" tabIndex={-1}>{t("cm.senders")}</span></SectionLabel>
-        <form action={saveSenders.bind(null, id)} className="flex max-w-2xl flex-col gap-2 text-[13px]">
-          {(mailboxes ?? []).some((m) => chosen.has(m.id) && !supportsCampaigns(m)) && (
-            <p className="text-amber-800">{t("cm.removeUnsupported")}</p>
-          )}
-          {chosen.size === 0 && candidates.length > 0 && <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">{t("cm.pickSender")}</p>}
-          {candidates.map((m) => (
-            <label key={m.id} className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 hover:bg-slate-50 has-checked:border-sky-200 has-checked:bg-sky-50/60">
-              <input type="checkbox" name="mailbox" value={m.id} defaultChecked={chosen.has(m.id)} className="wb-check" />
-              {m.from_name ? `${m.from_name} ` : ""}
-              <span className="text-slate-500">{m.email}</span>
-              {m.status === "active" && healthPaused(m.mailbox_health) && <span className="text-xs text-amber-700">{t("hb.paused")}</span>}
-              {m.status !== "active" && <span className="text-xs text-amber-700">({tLabel(t, "st", m.status)})</span>}
-            </label>
-          ))}
-          {candidates.some(m => healthPaused(m.mailbox_health)) && <Link className="text-amber-800 underline" href="/app/deliverability">{t("cp.sender.health_paused")}</Link>}
-          {candidates.length === 0 && (
-            <p className="text-slate-500">
-              {t("cm.noSenders")} <Link href="/app/mailboxes" className="text-sky-700">{t("cm.addOne")}</Link>.
-            </p>
-          )}
-          <Button type="submit" variant="secondary" className="self-start">
-            {t("cm.saveSenders")}
-          </Button>
-        </form>
+        {!completeSenders ? <Alert>{t("cm.senderReload")}</Alert> : (
+          <form action={saveSenders.bind(null, id)}>
+            <input type="hidden" name="previousSenders" value={JSON.stringify([...chosen])} />
+            {senderLocked && <Alert tone="info">{t("cm.senderLocked")}</Alert>}
+            <fieldset disabled={senderLocked} className="flex max-w-2xl flex-col gap-2 text-[13px]">
+              {(mailboxes ?? []).some((m) => chosen.has(m.id) && !supportsCampaigns(m)) && (
+                <p className="text-amber-800">{t("cm.removeUnsupported")}</p>
+              )}
+              {chosen.size === 0 && candidates.length > 0 && <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">{t("cm.pickSender")}</p>}
+              {candidates.map((m) => (
+                <label key={m.id} className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 hover:bg-slate-50 has-checked:border-sky-200 has-checked:bg-sky-50/60">
+                  <input type="checkbox" name="mailbox" value={m.id} defaultChecked={chosen.has(m.id)} className="wb-check" />
+                  {m.from_name ? `${m.from_name} ` : ""}
+                  <span className="text-slate-500">{m.email}</span>
+                  {m.status === "active" && healthPaused(m.mailbox_health) && <span className="text-xs text-amber-700">{t("hb.paused")}</span>}
+                  {m.status !== "active" && <span className="text-xs text-amber-700">({tLabel(t, "st", m.status)})</span>}
+                </label>
+              ))}
+              {candidates.some(m => healthPaused(m.mailbox_health)) && <Link className="text-amber-800 underline" href="/app/deliverability">{t("cp.sender.health_paused")}</Link>}
+              {candidates.length === 0 && (
+                <p className="text-slate-500">
+                  {t("cm.noSenders")} <Link href="/app/mailboxes" className="text-sky-700">{t("cm.addOne")}</Link>.
+                </p>
+              )}
+              {chosen.size > 0 && !senderLocked && canWrite && (
+                <label className="flex items-center gap-2 text-slate-600">
+                  <input type="checkbox" className="wb-check" name="confirmEmpty" value="1" />
+                  {t("cm.confirmEmpty")}
+                </label>
+              )}
+              {!senderLocked && canWrite && <div className="flex flex-wrap gap-2">
+                <Button type="submit" variant="secondary">{t("cm.saveSenders")}</Button>
+                <Button type="submit" name="review" value="1">{t("cm.senderReview")}</Button>
+              </div>}
+            </fieldset>
+          </form>
+        )}
       </section>
       <section className={SECTION}>
         <SectionLabel className="mb-4"><span id="campaign-contacts" tabIndex={-1}>{t("nav.contacts")}</span></SectionLabel>

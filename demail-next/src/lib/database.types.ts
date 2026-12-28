@@ -2898,6 +2898,10 @@ export type Database = {
         };
         Returns: string;
       };
+      save_reviewed_senders: {
+        Args: { p_org: string; p_campaign: string; p_mailbox_ids: string[]; p_expected: string[] };
+        Returns: number;
+      };
       replace_campaign_senders: {
         Args: { p_org: string; p_campaign: string; p_mailbox_ids: string[]; p_require_draft?: boolean };
         Returns: number;

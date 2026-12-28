@@ -15,10 +15,11 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       thresholds: {
-        lines: 37, statements: 36, functions: 35, branches: 28,
+        lines: 39, statements: 38, functions: 37, branches: 30,
         "src/lib/api/**/*.ts": complete,
         "src/app/api/**/*.ts": complete,
         "src/lib/{campaign-*,guided-audience,cron-*,poller-auth}.ts": complete,
+        "src/lib/send/run.ts": { lines: 100, functions: 100, statements: 99, branches: 93 },
         "src/lib/send/{dispatch,provider-policy}.ts": complete,
         "src/app/app/mailboxes/campaign-senders.tsx": complete,
       },

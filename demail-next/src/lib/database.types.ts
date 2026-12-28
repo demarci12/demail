@@ -7,6 +7,12 @@ export type BookingProvider = "cal" | "calendly";
 export type Database = {
   public: {
     Tables: {
+      campaign_dispatch_control: {
+        Row: { singleton: boolean; held: boolean };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       pilot_feedback: {
         Row: { id: string; organization_id: string; order_id: string; actor: string | null; answer: string; created_at: string };
         Insert: never;
@@ -2891,6 +2897,10 @@ export type Database = {
           p_link?: string;
         };
         Returns: string;
+      };
+      save_reviewed_senders: {
+        Args: { p_org: string; p_campaign: string; p_mailbox_ids: string[]; p_expected: string[] };
+        Returns: number;
       };
       replace_campaign_senders: {
         Args: { p_org: string; p_campaign: string; p_mailbox_ids: string[]; p_require_draft?: boolean };

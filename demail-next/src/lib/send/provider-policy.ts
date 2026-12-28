@@ -82,6 +82,13 @@ export function launchSenderProblem(rows: unknown, count: number | null) {
 export const CAMPAIGN_ASSIGNMENT_FIELDS = `campaign_id, ${ACTIVE_SENDER_FIELDS}`;
 type SenderIssue = "no_active_sender" | "replace_provider" | "health_paused" | "check_settings";
 
+export function senderIssue(problem: string | null): SenderIssue | null {
+  if (!problem) return null;
+  if (problem === NO_ACTIVE_SENDER) return "no_active_sender";
+  if (problem === CAMPAIGN_PROVIDER_ERROR) return "replace_provider";
+  return problem === PAUSED_SENDERS ? "health_paused" : "check_settings";
+}
+
 // Include only the reason in campaign reads. Server details stay in the workspace.
 export async function campaignSenderIssues(
   ids: string[],
@@ -98,10 +105,8 @@ export async function campaignSenderIssues(
     }
     for (const id of batch) {
       const links = rows.data.filter(r => r.campaign_id === id);
-      const problem = launchSenderProblem(links, links.length);
-      if (problem) issues.set(id, problem === NO_ACTIVE_SENDER ? "no_active_sender"
-        : problem === CAMPAIGN_PROVIDER_ERROR ? "replace_provider"
-        : problem === PAUSED_SENDERS ? "health_paused" : "check_settings");
+      const issue = senderIssue(launchSenderProblem(links, links.length));
+      if (issue) issues.set(id, issue);
     }
   }
   return issues;

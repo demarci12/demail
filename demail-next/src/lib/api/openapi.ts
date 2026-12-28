@@ -79,7 +79,7 @@ export function openApiDocument(serverUrl: string) {
           summary: "Inspect campaign readiness before human approval",
           "x-scope": "campaigns:read", parameters: [idParam],
           responses: {
-            "200": { description: "Status (blocked, incomplete or checks_passed), problems, audience and sender counts, audience_state (no_active_contacts, all_blocked, partially_blocked or clear), audience_handoff for blocked contacts, copy warnings and optional dashboard launch_handoff. No sends or approvals." },
+            "200": { description: "Status (blocked, incomplete or checks_passed), dispatch_status (open, held or unavailable), problems, sender_issue, sender_handoff, audience and sender counts, audience_state (no_active_contacts, all_blocked, partially_blocked or clear), audience_handoff for blocked contacts, copy warnings and optional dashboard launch_handoff. No sends or approvals." },
             ...errors("401", "403", "404", "429", "500"),
           },
         },

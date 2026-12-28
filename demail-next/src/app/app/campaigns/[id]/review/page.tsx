@@ -1,6 +1,7 @@
+import { campaignDispatch } from "@/lib/send/dispatch";
 import { audienceReview } from "@/lib/campaign-audience";
 import { reviewCopy, reviewFields, reviewMergeFields } from "@/lib/campaign-copy-review";
-import { healthBand, healthPaused, isResendSender } from "@/lib/send/provider-policy";
+import { campaignSenderAvailable, healthBand, healthPaused, isResendSender } from "@/lib/send/provider-policy";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -32,7 +33,8 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
   if (!campaign) notFound();
   const frame = { label: t("rv.title", { name: campaign.name }), back: { href: `/app/campaigns/${id}`, text: t("form.back") }, className: "max-w-5xl" };
   const loadFailure = <PageFrame {...frame}><Alert>{t("rv.loadFailed")}</Alert></PageFrame>;
-  const [stepRead, { count: activeCount, error: audienceError }, assignmentRead, { data: blocked, error: blockedError }, unchecked, risky, boxes, servers, domains, policy] = await Promise.all([
+  const [dispatch, stepRead, { count: activeCount, error: audienceError }, assignmentRead, { data: blocked, error: blockedError }, unchecked, risky, boxes, servers, domains, policy] = await Promise.all([
+    campaignDispatch(),
     supabase.from("campaign_steps").select(reviewFields, { count: "exact" }).eq("type", "email").eq("campaign_id", id).eq("organization_id", org.id).order("position"),
     supabase.from("campaign_contacts").select("id", { count: "exact", head: true }).eq("campaign_id", id).eq("organization_id", org.id).eq("status", "active"),
     supabase.from("campaign_mailboxes").select("mailbox_id", { count: "exact" }).eq("campaign_id", id).eq("organization_id", org.id),
@@ -80,6 +82,9 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
   const allPaused = activeSenders.length > 0 && activeSenders.every((m) => healthPaused(m.mailbox_health));
   const hasResend = activeSenders.some(m => isResendSender(m.provider, serverOf.get(m.id)?.smtp_host));
   const missingServer = activeSenders.some(m => m.provider === "smtp" && !serverOf.get(m.id)?.smtp_host?.trim());
+  const needsSender = !activeSenders.length || hasResend || missingServer || allPaused;
+  const hasCandidate = boxes.data.some(m => campaignSenderAvailable({ ...m, mailbox_servers: serverOf.get(m.id) ?? null }));
+  const editable = campaign.status === "draft" || campaign.status === "paused";
   const deaf = deafMailboxes(boxes.data.map((m) => ({ ...m, mailbox_servers: serverOf.get(m.id) ?? null })));
   const deafSenders = activeSenders.filter(m => deaf.has(m.id));
   const weakDomains = failingDomains(domains.data, activeSenders.map(m => m.email));
@@ -234,20 +239,25 @@ export default async function CampaignReviewPage({ params, searchParams }: { par
           {blockedTotal > 0 && <a className="block text-sm text-amber-800 underline" href="#blocked-contacts">
             {audience.state === "all_blocked" ? t("rv.allBlocked") : t("rv.reviewBlocked", { n: blockedTotal })}
           </a>}
+          {dispatch !== "open" && <Alert>{t(dispatch === "held" ? "rv.held" : "rv.unavailable")}</Alert>}
           {policy.data && <Link className="block text-sm text-amber-800 underline" href={policy.data === "workspace_paused" ? "/app/settings/security" : "/app/deliverability"}>{t(policy.data === "workspace_paused" ? "pc.paused" : "pc.dns")}</Link>}
           {allPaused && <a className="block text-sm text-amber-800 underline" href="/app/deliverability">{t("rv.healthPaused")}</a>}
           {missingServer && <p className="text-sm text-amber-800">{t("cp.sender.check_settings")}</p>}
           {hasResend && <p className="text-sm text-amber-800">{t("rv.resendBlocked")}</p>}
-          {canWrite && campaign.status !== "active" && (
+          {editable && needsSender && <Link className="block text-sm font-medium text-sky-700 underline"
+            href={hasCandidate ? `/app/campaigns/${id}#campaign-senders` : "/app/mailboxes"}>
+            {t(hasCandidate ? "cp.sender.review_assignments" : "cp.sender.no_active_sender")}
+          </Link>}
+          {canWrite && editable && (
             <form action={launchCampaign.bind(null, id)}>
               {/* The database refuses these two anyway; the button says so before the click. */}
-              <Button type="submit" className="w-full" disabled={!!policy.data || allPaused || missingServer || hasResend || emailSteps.length === 0 || blanksFound.length > 0 || activeSenders.length === 0}>
+              <Button type="submit" className="w-full" disabled={dispatch !== "open" || !!policy.data || needsSender || emailSteps.length === 0 || blanksFound.length > 0}>
                 {campaign.status === "paused" ? t("cm.resume") : t("cm.launch")}
               </Button>
             </form>
           )}
-          {canWrite && campaign.status !== "active" && blanksFound.length > 0 && <p className="text-[12px] text-amber-800">{t("rv.blanksBlock", { found: blanksFound.slice(0, 5).join(", ") })}</p>}
-          {canWrite && campaign.status !== "active" && !activeCount && emailSteps.length > 0 && blanksFound.length === 0 && activeSenders.length > 0 && <p className="text-[12px] text-slate-600">{t("rv.launchEmpty")}</p>}
+          {canWrite && editable && blanksFound.length > 0 && <p className="text-[12px] text-amber-800">{t("rv.blanksBlock", { found: blanksFound.slice(0, 5).join(", ") })}</p>}
+          {dispatch === "open" && canWrite && editable && !activeCount && emailSteps.length > 0 && blanksFound.length === 0 && !needsSender && !policy.data && <p className="text-[12px] text-slate-600">{t("rv.launchEmpty")}</p>}
           <Link href={`/app/campaigns/${id}`} className="inline-block text-sm text-sky-700">
             {t("rv.backCampaign")}
           </Link>

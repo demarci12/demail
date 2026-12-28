@@ -1,3 +1,4 @@
+import { campaignDispatch, dispatchProblems } from "@/lib/send/dispatch";
 import { readCampaignPersonalization, readCampaignStructure } from "./campaign-readiness";
 import { ApiError } from "./errors";
 import { dbFail, notFound, ok } from "./handler";
@@ -28,6 +29,8 @@ export async function transition(db: ScopedDb, id: string, from: "active" | "pau
     if (!structure || !copy) throw new ApiError(409, "conflict", "Campaign inspection was incomplete.");
     if (structure.problems.length) throw new ApiError(409, "conflict", structure.problems[0]);
     if (copy.blanks.length) throw new ApiError(409, "conflict", "Fill in the blanks in every active email before sending.");
+    const dispatch = await campaignDispatch();
+    if (dispatch !== "open") throw new ApiError(409, "conflict", dispatchProblems[dispatch]);
   }
   const { data, error } = await db.update("campaigns", { status: to }).eq("id", id).eq("status", from).select(CAMPAIGN_COLUMNS).maybeSingle();
   if (error?.code === "PT409") throw new ApiError(409, "conflict", error.message);

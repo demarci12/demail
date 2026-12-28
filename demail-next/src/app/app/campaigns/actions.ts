@@ -1,5 +1,6 @@
 "use server";
 
+import { campaignDispatch } from "@/lib/send/dispatch";
 import { unsupportedFigures } from "@/lib/ai/claims";
 import { ACTIVE_SENDER_FIELDS, assignmentProblem, launchSenderProblem, SENDER_PROVIDER_FIELDS, campaignSenderAvailable } from "@/lib/send/provider-policy";
 import { parseStepFields, stepFields } from "@/lib/campaign-step-fields";
@@ -184,6 +185,8 @@ export async function launchCampaign(id: string) {
   if (!copy?.length) back(id, "error", (await getT())("rv.loadFailed"));
   const blanks = reviewPlaceholders(copy);
   if (blanks.length) back(id, "error", `Fill in the blanks before starting: ${blanks.slice(0, 5).join(", ")}.`);
+  const dispatch = await campaignDispatch();
+  if (dispatch !== "open") back(id, "error", (await getT())(dispatch === "held" ? "rv.held" : "rv.unavailable"));
   const { data: started, error } = await supabase.from("campaigns").update({ status: "active" })
     .eq("id", id).eq("organization_id", org.id).eq("status", campaign.status).select("id").maybeSingle();
   if (error?.code === "PT409") back(id, "error", error.message);

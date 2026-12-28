@@ -1,3 +1,4 @@
+import { campaignDispatch, dispatchProblems } from "@/lib/send/dispatch";
 import { audienceSummary } from "@/lib/campaign-audience";
 import { CAMPAIGN_ASSIGNMENT_FIELDS, campaignSenderHandoff, campaignSenderIssues, assignmentProblem, SENDER_PROVIDER_FIELDS } from "@/lib/send/provider-policy";
 import { CAMPAIGN_SEND_REVIEW_DELAY_MS, UNKNOWN_CAMPAIGN_SEND } from "@/lib/send/recovery";
@@ -105,7 +106,8 @@ export async function updateCampaignSettings(db: ScopedDb, id: string, input: un
 export async function inspectCampaignLaunch(db: ScopedDb, id: string, orgId: string) {
   const { data: campaign } = await getCampaign(db, id);
   const { status: campaignStatus } = campaign as unknown as { status: string };
-  const [structure, audienceRead, personalization] = await Promise.all([
+  const [dispatch, structure, audienceRead, personalization] = await Promise.all([
+    campaignDispatch(),
     readCampaignStructure(db, id),
     db.campaignAudienceReadiness(id),
     readCampaignPersonalization(db, id),
@@ -113,12 +115,14 @@ export async function inspectCampaignLaunch(db: ScopedDb, id: string, orgId: str
   if (audienceRead.error) dbFail(audienceRead.error);
   const audience = audienceSummary(audienceRead.data);
   if (!structure || !audience || personalization === null) {
+    // Partial results never authorize a handoff.
     return {
-      workspace_id: orgId, campaign_id: id, campaign_status: campaignStatus, status: "incomplete",
+      workspace_id: orgId, campaign_id: id, campaign_status: campaignStatus, status: "incomplete", dispatch_status: dispatch,
       problems: ["The full campaign configuration could not be inspected."], launch_handoff: null,
     };
   }
   const { problems } = structure;
+  if (dispatch !== "open") problems.unshift(dispatchProblems[dispatch]);
   if (personalization.blanks.length) problems.push("Fill in the blanks in every active email before sending.");
   const { eligible } = audience;
   if (audience.enrolled === 0) problems.push("Enroll at least one contact before sending.");
@@ -128,7 +132,8 @@ export async function inspectCampaignLaunch(db: ScopedDb, id: string, orgId: str
     workspace_id: orgId,
     campaign_id: id,
     campaign_status: campaignStatus,
-    status: problems.length ? "blocked" : "checks_passed",
+    status: dispatch === "unavailable" ? "incomplete" : problems.length ? "blocked" : "checks_passed",
+    dispatch_status: dispatch,
     problems,
     assigned_senders: structure.assigned_senders,
     active_assigned_senders: structure.active_assigned_senders,

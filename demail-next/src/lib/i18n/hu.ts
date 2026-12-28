@@ -1555,6 +1555,8 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "rv.needActiveSender": "Indítás előtt aktiváljon legalább egy hozzárendelt feladót.",
   "rv.loadFailed": "A kampány ellenőrzéseit nem sikerült betölteni. Frissítse az áttekintést az indítás jóváhagyása előtt.",
   "rv.launchDecision": "Indítás jóváhagyása",
+  "rv.held": "A Demail minden munkaterületen szünetelteti a kampányküldést. A kampányt továbbra is szerkesztheti. A szünet feloldása után ellenőrizze újra.",
+  "rv.unavailable": "Nem sikerült ellenőrizni, hogy elérhető-e a kampányküldés. Indítás előtt frissítse az oldalt.",
   "rv.launchEmpty": "Még senki sincs felvéve. Most is elindíthatja: a később hozzáadott névjegyek maguktól kezdik kapni a leveleket.",
   "rv.needContacts": "Nincs beiratkozott névjegy.",
   "rv.title": "Áttekintés: {name}",

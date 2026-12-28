@@ -1554,6 +1554,8 @@ export const en = {
   "rv.needActiveSender": "Activate at least one assigned sender before launching.",
   "rv.loadFailed": "Could not load all campaign checks. Refresh the review before approving launch.",
   "rv.launchDecision": "Launch approval",
+  "rv.held": "Demail has paused campaign sending across all workspaces. You can edit this campaign. Review it again after the operator lifts the hold.",
+  "rv.unavailable": "Could not verify campaign sending availability. Refresh this page before launching.",
   "rv.launchEmpty": "Nobody is enrolled yet. You can launch now: contacts you add later start receiving emails on their own.",
   "rv.needContacts": "No contacts are enrolled.",
   "rv.title": "Review: {name}",

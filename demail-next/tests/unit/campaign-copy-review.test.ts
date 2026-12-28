@@ -1,5 +1,7 @@
+import { transition } from "@/lib/api/campaign-state";
 import { inspectCampaignLaunch } from "@/lib/api/campaigns";
 import { scopedDb } from "@/lib/api/scope";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, vi } from "vitest";
 import { reviewCopy, reviewMergeFields, reviewPlaceholders } from "@/lib/campaign-copy-review";
@@ -8,6 +10,7 @@ import { getT } from "@/lib/i18n/server";
 import { translator } from "@/lib/i18n";
 import { launchCampaign } from "@/app/app/campaigns/actions";
 
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/org", () => ({ getOrgContext: vi.fn() }));
 vi.mock("@/lib/i18n/server", () => ({ getT: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw Error(decodeURIComponent(url)); } }));
@@ -48,6 +51,8 @@ test.each([
   ["truncated", "Could not load", 0],
   ["empty", "Could not load", 0],
   ["unfinished", "TODO", 0],
+  ["held", "across all workspaces", 0],
+  ["unavailable", "Could not verify campaign sending", 0],
   ["inactive", "Campaign is active", 1],
 ] as const)("launch with %s copy makes only the expected status writes", async (mode, message, expected) => {
   let writes = 0;
@@ -56,6 +61,7 @@ test.each([
     global: { fetch: async (input, init) => {
       const table = new URL(String(input)).pathname.split("/").pop();
       if (init?.method === "PATCH") writes++;
+      if (table === "campaign_dispatch_control") return Response.json({ held: mode === "unavailable" ? "false" : mode === "held" });
       if (table === "campaigns") return Response.json([{ id, status: "draft" }]);
       if (table === "campaign_policy_issue") return Response.json(null);
       const headers = { "content-range": "0-0/1" };
@@ -67,6 +73,7 @@ test.each([
       return Response.json([{ ...step, campaign_step_variants: [{ ...variant, active: mode === "unfinished" }] }], { headers });
     } },
   });
+  vi.mocked(createAdminClient).mockReturnValue(client as unknown as ReturnType<typeof createAdminClient>);
   vi.mocked(getOrgContext).mockResolvedValue({ supabase: client, org: { id }, user: { id }, canWrite: true } as unknown as Awaited<ReturnType<typeof getOrgContext>>);
   vi.mocked(getT).mockResolvedValue(translator("en"));
   await expect(launchCampaign(id)).rejects.toThrow(message);
@@ -76,6 +83,7 @@ test.each([
 test("REST and MCP review rejects inconsistent audience counts and exposes only aggregate merge warnings", async () => {
   const valid = { enrolled: 4, active: 3, blocked_active: 1 };
   let audience = [valid];
+  let held: boolean | null = false;
   let reads = 0;
   const client = createClient("https://db.example.test", "mock", {
     auth: { persistSession: false },
@@ -83,6 +91,7 @@ test("REST and MCP review rejects inconsistent audience counts and exposes only 
       const headers = { "content-range": "0-0/1" };
       const table = new URL(String(input)).pathname.split("/").pop();
       switch (table) {
+        case "campaign_dispatch_control": return Response.json({ held });
         case "campaigns": return Response.json([{ id, status: "draft" }]);
         case "campaign_policy_issue": return Response.json(null);
         case "campaign_audience_readiness": return Response.json(audience);
@@ -96,6 +105,7 @@ test("REST and MCP review rejects inconsistent audience counts and exposes only 
       }
     } },
   });
+  vi.mocked(createAdminClient).mockReturnValue(client as unknown as ReturnType<typeof createAdminClient>);
   const inspect = () => inspectCampaignLaunch(scopedDb(client, id), id, id);
   const review = await inspect();
   expect(reads).toBe(1);
@@ -104,6 +114,11 @@ test("REST and MCP review rejects inconsistent audience counts and exposes only 
   expect(JSON.stringify(review)).not.toContain("private@example.test");
   expect(review).toMatchObject({ audience_state: "partially_blocked",
     audience_handoff: { select_workspace_id: id, path: `/app/campaigns/${id}/review#blocked-contacts`, retry_tool: "inspect_campaign_launch" } });
+  held = true;
+  expect(await inspect()).toMatchObject({ status: "blocked", dispatch_status: "held", launch_handoff: null });
+  held = null;
+  expect(await inspect()).toMatchObject({ status: "incomplete", dispatch_status: "unavailable", launch_handoff: null });
+  held = false;
   audience = [{ ...valid, blocked_active: valid.active }];
   expect(await inspect()).toMatchObject({ audience_state: "all_blocked", launch_handoff: null, eligible_active_enrollments: 0 });
   audience = [{ ...valid, blocked_active: 0 }];
@@ -111,4 +126,45 @@ test("REST and MCP review rejects inconsistent audience counts and exposes only 
   for (audience of [[], [valid, valid], [{ ...valid, active: 5 }], [{ ...valid, blocked_active: 4 }], [{ ...valid, active: -1 }]]) {
     expect(await inspect()).toMatchObject({ status: "incomplete", launch_handoff: null });
   }
+});
+
+test("resume rechecks dispatch after authorization and pause remains available during an outage", async () => {
+  let held: boolean | null = true;
+  let visible = false;
+  let controls = 0;
+  const writes: string[] = [];
+  const client = createClient("https://db.example.test", "mock", {
+    auth: { persistSession: false },
+    global: { fetch: async (input, init) => {
+      const headers = { "content-range": "0-0/1" };
+      const url = new URL(String(input));
+      switch (url.pathname.split("/").pop()) {
+        case "campaigns":
+          if (init?.method === "PATCH") writes.push(JSON.parse(String(init.body)).status);
+          return Response.json(visible ? [{ id, status: "paused" }] : []);
+        case "campaign_dispatch_control":
+          controls++;
+          return held === null ? Response.json({ message: "private details" }, { status: 403 }) : Response.json({ held });
+        case "campaign_policy_issue": return Response.json(null);
+        case "campaign_mailboxes": return Response.json([{ mailboxes: { provider: "google", mailbox_servers: null, mailbox_health: null } }], { headers });
+        case "campaign_steps": return Response.json([{ ...step, position: 1, type: "email", campaign_step_variants: [] }], { headers });
+        default: throw Error("Unexpected read");
+      }
+    } },
+  });
+  vi.mocked(createAdminClient).mockReturnValue(client as unknown as ReturnType<typeof createAdminClient>);
+  const db = scopedDb(client, id);
+  const resume = () => transition(db, id, "paused", "active");
+  await expect(resume()).rejects.toMatchObject({ status: 404 });
+  expect(controls).toBe(0);
+  visible = true;
+  await expect(resume()).rejects.toMatchObject({ status: 409, message: expect.stringContaining("across all workspaces") });
+  held = null;
+  await expect(resume()).rejects.toMatchObject({ status: 409, message: expect.stringContaining("Could not verify") });
+  expect(writes).toEqual([]);
+  await transition(db, id, "active", "paused");
+  expect(controls).toBe(2);
+  held = false;
+  await resume();
+  expect(writes).toEqual(["paused", "active"]);
 });

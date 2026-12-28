@@ -64,6 +64,10 @@ test("resume through authenticated MCP and the real append RPC after every lost 
             [param("organization_id"), param("campaign_id")])).rows;
             return Response.json(rows, { headers: { "content-range": "*/" + rows.length } });
           }
+          case "campaign_dispatch_control": {
+            if (param("singleton") !== "true" || url.searchParams.get("select") !== "held") throw Error("Unexpected control read");
+            return Response.json((await db.query("select held from public.campaign_dispatch_control where singleton")).rows[0]);
+          }
           case "campaign_policy_issue": return Response.json((await db.query<{issue: string | null}>(
             "select public.campaign_policy_issue($1,$2) issue", [args.p_org, args.p_campaign])).rows[0].issue);
           case "campaign_audience_readiness": return Response.json((await db.query(
@@ -133,6 +137,11 @@ test("resume through authenticated MCP and the real append RPC after every lost 
     const steps = await call("list_campaign_steps", { id });
     const preview = await call("preview_campaign_email", { id, step_id: steps.data[0].id, contact_id: contact });
     expect(preview.data.body).toContain("Kedves Dóra!");
+    await db.exec("update public.campaign_dispatch_control set held=true");
+    expect(await call("inspect_campaign_launch", { id })).toMatchObject({
+      status: "blocked", dispatch_status: "held", launch_handoff: null,
+    });
+    await db.exec("update public.campaign_dispatch_control set held=false");
     const ready = await call("inspect_campaign_launch", { id });
     expect(ready).toMatchObject({ status: "checks_passed", active_enrollments: 1, eligible_active_enrollments: 1,
       launch_handoff: { action: "review_and_approve_in_dashboard", select_workspace_id: orgId } });

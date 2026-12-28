@@ -26,15 +26,40 @@ export const inventoryQuery = `with classified as (
   left join public.campaign_mailboxes a on a.organization_id=i.organization_id and a.mailbox_id=i.id
   left join public.campaigns c on c.id=a.campaign_id and c.organization_id=i.organization_id and c.status='active'
   group by i.provider
-), assignments as (
-  select c.id,c.organization_id,count(i.id) as assigned,
+), by_campaign as (
+  select c.id,c.organization_id,c.status,count(i.id) as assigned,
     bool_or(not i.compatible) as blocked, bool_or(i.compatible and i.healthy) as usable
   from public.campaigns c
   left join public.campaign_mailboxes a on a.campaign_id=c.id and a.organization_id=c.organization_id
   left join inventory i on i.id=a.mailbox_id and i.organization_id=c.organization_id
-  where c.status='active' group by c.id,c.organization_id
+  where c.status in ('active','paused') group by c.id,c.organization_id,c.status
+), assignments as (
+  select * from by_campaign where status='active'
+), coverage as (
+  select organization_id, bool_or(healthy) as candidate
+  from inventory where compatible group by organization_id
+), paused as (
+  select a.*, case
+    when a.usable and not a.blocked then 'review'
+    when w.candidate then 'reassign'
+    when w.candidate is false then 'health'
+    else 'connect'
+  end as next_step
+  from by_campaign a left join coverage w using (organization_id)
+  where a.status='paused'
 )
 select
+  (select jsonb_build_object(
+    'total',count(*),
+    'incompatible',count(*) filter(where blocked),
+    'unassigned',count(*) filter(where assigned=0),
+    'health_paused',count(*) filter(where assigned>0 and not blocked and not usable),
+    'review',count(*) filter(where next_step='review'),
+    'reassign',count(*) filter(where next_step='reassign'),
+    'health',count(*) filter(where next_step='health'),
+    'connect',count(*) filter(where next_step='connect'),
+    'workspaces_to_connect',count(distinct organization_id) filter(where next_step='connect')
+  ) from paused) paused_campaigns,
   (select held from public.campaign_dispatch_control where singleton) held,
   (select count(*) from public.messages where status='queued') queued,
   (select count(*) from public.campaigns where status='active') active_campaigns,
@@ -59,7 +84,17 @@ export const inventorySchema = z.tuple([z.strictObject({
   unknown_sends: metric, blocked_campaigns: metric, no_active_sender: metric,
   all_senders_paused: metric, campaigns_without_workspace_candidate: metric, active_mailboxes: metric,
   providers: z.array(provider),
+  paused_campaigns: z.strictObject({
+    total: metric, incompatible: metric, unassigned: metric, health_paused: metric,
+    review: metric, reassign: metric, health: metric, connect: metric, workspaces_to_connect: metric,
+  }).refine(p =>
+    p.incompatible + p.unassigned + p.health_paused + p.review === p.total &&
+    p.reassign + p.health + p.connect + p.review === p.total &&
+    p.workspaces_to_connect <= p.connect && (p.connect === 0) === (p.workspaces_to_connect === 0) &&
+    p.connect <= p.incompatible + p.unassigned
+  ),
 }).refine(row =>
+  (row.paused_campaigns.review + row.paused_campaigns.reassign === 0 || row.providers.some(p => p.candidates > 0)) &&
   row.providers.reduce((sum,p) => sum + p.active, 0) === row.active_mailboxes &&
   new Set(row.providers.map(p => p.provider)).size === row.providers.length &&
   row.providers.every(p => p.active > 0 && p.paused + p.candidates <= p.active && p.campaigns <= row.active_campaigns &&

@@ -103,3 +103,16 @@ The linked CLI 3.4 returns SQL rows in JSON and identifies the target in a separ
 The read-only readiness result includes `providers`. Each group reports active mailbox count, technically compatible non-paused candidates, paused mailboxes and distinct active campaigns using the group. One campaign may appear in several groups. Resend identities, Resend SMTP, missing SMTP hosts and unsupported providers cannot supply a campaign sender. A technical candidate still needs provider permission, working credentials and controlled tests. No hostnames, addresses or workspace IDs appear in this breakdown.
 
 Use the dashboard campaign sender filters and MCP `list_campaigns` within the affected workspace to review assignments. Check `mailbox_readiness` and obtain consent before changing a sender or pausing a campaign. The operator report neither changes the assignments nor authorizes dispatch. The query in `scripts/pilot-inventory.mjs` works across migrations 009500 to 009900. Run `npm test -- tests/db/pilot-inventory.test.ts tests/unit/pilot-evidence.test.ts` to verify count consistency, isolation and both schema states.
+
+### Paused campaign follow-up
+
+The same report separates `paused_campaigns` from active release blockers. Each paused campaign counts once by assignment status and once by next action. An incompatible assignment takes priority over healthy senders in a mixed set. `unassigned` means no active sender is assigned. `health_paused` means every assigned active sender is compatible and paused for health.
+
+| Next action | Operator or agent workflow |
+|---|---|
+| `connect` | No compatible active mailbox in that workspace. Use `mailbox_readiness` and ask the mailbox owner to connect an account. `workspaces_to_connect` counts distinct workspaces in this group. |
+| `health` | All compatible active mailboxes in that workspace are paused for health. Review Deliverability before reassignment. |
+| `reassign` | A technical candidate exists in that workspace. Inspect the proposed sender list and confirm the replacement before saving. |
+| `review` | Existing assignments include a candidate and no incompatible active sender. Run `inspect_campaign_launch` for current audience, copy and dispatch checks. |
+
+These totals are informational. A paused campaign never resumes as a result of a readiness check. The operator report omits account identifiers. The dashboard and MCP retain workspace access checks. The local inventory test covers multiple campaigns in one workspace, a separate workspace with candidates, mixed assignments, health recovery and exclusion of drafts.

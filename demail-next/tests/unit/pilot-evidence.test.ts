@@ -19,6 +19,8 @@ writeFileSync(baseline, JSON.stringify({ ...recovery, format: 1, project: "b".re
 const workers = ["send","sync","warmup"].map(job => ({ job, runs: "4", healthy: true, held: true,
   observed_at: stamp, last_run_at: stamp, last_ok: true }));
 const state = { held: true, queued: 0, active_campaigns: 0, active_enrollments: 0, unknown_sends: 0,
+  paused_campaigns: { total: 0, incompatible: 0, unassigned: 0, health_paused: 0, review: 0,
+    reassign: 0, health: 0, connect: 0, workspaces_to_connect: 0 },
   blocked_campaigns: 0, no_active_sender: 0, all_senders_paused: 0, campaigns_without_workspace_candidate: 0, active_mailboxes: 0, providers: [] };
 const response = (rows: unknown[]) => JSON.stringify({ target: { project_ref: project }, rows });
 writeFileSync(join(fixture, "supabase"), `#!/bin/sh
@@ -73,6 +75,8 @@ test("readiness distinguishes open checks from incomplete evidence", () => {
   expect(JSON.parse(report.stdout).notes).toContain("Verify a restorable backup");
   for (const invalid of [
     { STATE: response([{ ...state, queued: null }]) },
+    { STATE: response([{ ...state, paused_campaigns: { ...state.paused_campaigns, total: 1 } }]) },
+    { STATE: response([{ ...state, paused_campaigns: { ...state.paused_campaigns, total: 1, connect: 1, unassigned: 1 } }]) },
     { STATE: response([{ ...state, active_mailboxes: 1 }]) },
     { STATE: response([{ ...state, active_mailboxes: 1, providers: [
       { provider: "resend", active: 1, paused: 0, candidates: 1, campaigns: 0 },

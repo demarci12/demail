@@ -140,3 +140,7 @@ The [production build check](FIRST_SALE_RELEASE_RUN.md#check-production-schema-c
 ### Dec 24 · Recovery comparison
 
 The [recovery procedure](FIRST_SALE_RELEASE_RUN.md#compare-a-backup-with-a-recovery-copy) uses scripts/pilot-recovery.mjs to compare a source report against a different isolated project before an upgrade. It reads aggregate database state with the operator CLI and grants no MCP access. The production 009500 query returned 25 counts across 18 tables with RLS enabled on all 18. A synthetic archive restore passed and deliberate count drift, same-project comparison, enabled jobs and changed migration history were rejected. After 009900 the report covers 29 counts. A restorable production backup and actual recovery time remain unverified.
+
+### Mailbox selection after provider consent
+
+In Mailboxes, check the per-account campaign label and the workspace candidate count. The dashboard shares the provider rules with REST and MCP. It hides the count if any mailbox, server or health query is incomplete. Follow the campaign issues link to review assignments after connecting an account. Agents repeat `mailbox_readiness` and `inspect_campaign_launch`. These checks do not verify credentials or deliver mail. See `src/app/app/mailboxes/campaign-senders.tsx` and `tests/unit/mailbox-campaign-senders.test.ts`. Live inbox verification remains open.

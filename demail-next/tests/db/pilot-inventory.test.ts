@@ -40,6 +40,21 @@ test("provider counts are private, deduplicated and workspace-local before and a
     expect(JSON.stringify(before)).not.toContain("example.test");
     await migrateDb(db, version);
     expect(await report()).toEqual(before);
+    await db.exec("update public.campaigns set status='paused'");
+    await db.query("insert into public.campaigns(organization_id,name,status) values ($1,'C','paused'),($1,'D','draft')", [second.orgId]);
+    const paused = await report();
+    expect(paused).toMatchObject({
+      active_campaigns: 0, blocked_campaigns: 0, no_active_sender: 0,
+      paused_campaigns: { total: 3, incompatible: 1, unassigned: 2, health_paused: 0,
+        review: 0, reassign: 1, health: 0, connect: 2, workspaces_to_connect: 1 },
+    });
+    expect(JSON.stringify(paused)).not.toContain(second.orgId);
+    await db.query("delete from public.campaign_mailboxes where mailbox_id not in (select mailbox_id from public.mailbox_health) and campaign_id=$1", [campaign]);
+    expect(await report()).toMatchObject({ paused_campaigns: { health_paused: 1, reassign: 1, health: 0 } });
+    await db.exec("update public.mailboxes set status='paused' where provider='google'");
+    expect(await report()).toMatchObject({ paused_campaigns: { health_paused: 1, reassign: 0, health: 1 } });
+    await db.exec("delete from public.mailbox_health");
+    expect(await report()).toMatchObject({ paused_campaigns: { health_paused: 0, review: 1, health: 0, connect: 2 } });
   } finally {
     await db.close();
   }

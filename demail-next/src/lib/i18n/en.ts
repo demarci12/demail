@@ -293,6 +293,8 @@ export const en = {
   "contacts.exportDone": "Exported {count} contacts.",
   "contacts.exportPartial": "Partial file with {count} contacts. Filter the list for smaller exports or use JSON for all custom fields.",
   "contacts.exportFailed": "Export failed. Check your session and filters, then try again.",
+  "contacts.badFilter": "This filter is no longer available. Return to the unfiltered list.",
+  "contacts.unavailable": "Contacts could not be loaded. Refresh to try again.",
   "contacts.export": "Export CSV",
   "contacts.import": "Import file",
   "contacts.add": "Add contact",

@@ -6,12 +6,23 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n/client";
 import { readDownload, type DownloadFormat } from "@/lib/segments/read-download";
 
-export function ExportButton({ href }: { href: string }) {
+export function ExportButton({ href, workspace, selected = false }: { href: string; workspace: string; selected?: boolean }) {
+  const root = useRef<HTMLDivElement>(null);
   const t = useT();
   const active = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  useEffect(() => () => active.current?.abort(), [href]);
+  useEffect(() => {
+    const form = selected ? root.current?.closest("form") : null;
+    const cancel = (event?: Event) => {
+      if (!event || event.target === form || event.target instanceof HTMLInputElement) active.current?.abort();
+    };
+    form?.addEventListener("change", cancel);
+    return () => {
+      form?.removeEventListener("change", cancel);
+      cancel();
+    };
+  }, [href, workspace, selected]);
 
   async function download(format: DownloadFormat) {
     if (active.current) return;
@@ -22,7 +33,13 @@ export function ExportButton({ href }: { href: string }) {
     try {
       const url = new URL(href, window.location.origin);
       url.searchParams.set("format", format);
-      const response = await fetch(url, { signal: controller.signal, redirect: "error" });
+      const headers = new Headers({ "x-export-workspace": workspace });
+      if (selected) {
+        const form = root.current?.closest("form");
+        if (!form) throw new Error("Missing selection");
+        headers.set("x-export-selection", new FormData(form).getAll("id").join(","));
+      }
+      const response = await fetch(url, { headers, signal: controller.signal, redirect: "error" });
       const { blob, filename, count, partial } = await readDownload(response, format);
       controller.signal.throwIfAborted();
       const link = document.createElement("a");
@@ -40,7 +57,7 @@ export function ExportButton({ href }: { href: string }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div ref={root} className="flex flex-wrap items-center gap-2">
       {busy ? (
         <Button type="button" variant="secondary" onClick={() => active.current?.abort()}>{t("contacts.cancelExport")}</Button>
       ) : (

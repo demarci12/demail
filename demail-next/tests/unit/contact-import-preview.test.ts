@@ -40,3 +40,8 @@ test("an opt-out survives a malformed duplicate and wins over a later subscripti
 test("a CSV parser's renamed duplicate cannot hide a second opt-out column", () => {
   expect(() => prepareContactCsv("email,opt out,opt out\na@example.org,no,yes")).toThrow("distinct");
 });
+
+test("spreadsheet escaping cannot split one opted-out contact into two identities", () => {
+  const csv = "email,unsubscribed\n'+a@example.test,yes\n+a@example.test,no";
+  expect(prepareContactCsv(csv)).toMatchObject({ rows: [], unsubscribed: 1 });
+});

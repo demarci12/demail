@@ -294,6 +294,8 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "contacts.exportDone": "Exportált névjegyek száma: {count}.",
   "contacts.exportPartial": "Hiányos fájl, {count} névjeggyel. Szűkítse a listát, vagy válassza a JSON formátumot az összes egyéni mezőhöz.",
   "contacts.exportFailed": "Az exportálás sikertelen. Ellenőrizze a bejelentkezést és a szűrőket, majd próbálja újra.",
+  "contacts.badFilter": "Ez a szűrő már nem elérhető. Térjen vissza a teljes listához.",
+  "contacts.unavailable": "A névjegyek betöltése nem sikerült. Frissítse az oldalt.",
   "contacts.export": "CSV-exportálás",
   "contacts.import": "Fájl importálása",
   "contacts.add": "Kapcsolat hozzáadása",

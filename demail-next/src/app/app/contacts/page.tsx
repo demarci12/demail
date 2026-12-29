@@ -7,7 +7,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import type { Json } from "@/lib/database.types";
 import { filtersToRules, rulesOrNull } from "@/lib/segments/filters";
-import { readRules } from "@/lib/segments/rules";
+import { rulesSchema } from "@/lib/segments/rules";
 import { bulkContacts } from "./bulk-actions";
 import { createLabel } from "./actions";
 import { SelectAll } from "./select-all";
@@ -41,7 +41,11 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
   const company = (sp.company ?? "").trim().slice(0, 200);
   const verify = ["valid", "risky", "invalid", "unknown", "unverified"].includes(sp.verify ?? "") ? (sp.verify as string) : "";
   const filters = rulesOrNull(filtersToRules({ label: label?.id, subscribed, company, verify })) as unknown as Json | null;
-  const segmentRules = segment ? (readRules(segment.rules) as unknown as Json) : null;
+  const segmentRules = segment ? rulesSchema.safeParse(segment.rules).data : null;
+  const unresolved = (sp.label && !label) || (sp.segment && !segmentRules?.conditions.length) ||
+    (sp.subscribed && !subscribed) || (sp.verify && !verify) ||
+    segmentRules?.conditions.some(rule => rule.field === "label" && !labels?.some(item => item.id === rule.value.toLowerCase()));
+  if (unresolved) return <Alert>{t("contacts.badFilter")} <Link href="/app/contacts" className="underline">{t("contacts.title")}</Link></Alert>;
 
   const columns = "id, email, first_name, last_name, company, subscribed, verify_status";
   const [first, last] = [(page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1];
@@ -53,7 +57,8 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
         .range(first, last)
     : await supabase.from("contacts").select(columns, { count: "exact" }).eq("organization_id", org.id)
         .order("created_at", { ascending: false }).order("id").range(first, last);
-  const total = count ?? 0;
+  if (!contacts || count === null) return <Alert>{t("contacts.unavailable")}</Alert>;
+  const total = count;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const query = (p: number | null) => {
@@ -67,6 +72,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
     if (p) params.set("page", String(p));
     return params.toString();
   };
+  const exportUrl = `/app/contacts/export${query(null) ? `?${query(null)}` : ""}`;
   const here = `/app/contacts${query(page) ? `?${query(page)}` : ""}`;
   const filtered = !!(q || label || subscribed || company || segment || verify);
 
@@ -89,7 +95,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
             <Filter aria-hidden="true" className="size-3.5" />
             {t("contacts.segments")}
           </Link>
-          <ExportButton href={`/app/contacts/export${query(null) ? `?${query(null)}` : ""}`} />
+          <ExportButton href={exportUrl} workspace={org.id} />
           {canWrite && (
             <>
               <Link href="/app/contacts/import" className={buttonClass("secondary")}>
@@ -140,7 +146,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
         {filtered && <Link href="/app/contacts" className="text-[13px] text-sky-700 hover:underline">{t("contacts.clear")}</Link>}
       </form>
 
-      <form action={bulkContacts}>
+      <form key={org.id + here} action={bulkContacts}>
         <input type="hidden" name="return" value={here} />
         <div className="overflow-x-auto">
           <table className="w-full text-[13px]">
@@ -202,6 +208,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
           </table>
         </div>
         <SelectionBar>
+          <ExportButton href={exportUrl} workspace={org.id} selected />
           <Select name="op" defaultValue="label_add" className={compact} aria-label={t("contacts.bulk.action")}>
             <option value="label_add">{t("contacts.bulk.label_add")}</option>
             <option value="label_remove">{t("contacts.bulk.label_remove")}</option>

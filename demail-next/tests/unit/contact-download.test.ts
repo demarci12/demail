@@ -16,7 +16,7 @@ const query = (search = "") => GET(new Request(url+search));
 const contact = { email: "hello@example.org", company: "=2+3", internal: "secret", custom_fields: { company: "one", company_custom: "two" } };
 function chain(data: unknown, error = false) {
   return {
-    select() { return this; }, range() { return this; }, eq: vi.fn().mockReturnThis(),
+    select() { return this; }, in: vi.fn().mockReturnThis(), range() { return this; }, eq: vi.fn().mockReturnThis(),
     abortSignal: vi.fn().mockReturnThis(), maybeSingle() { return this; }, data, error,
   };
 }
@@ -127,4 +127,37 @@ test("Excel keeps literal formulas, Unicode, leading zeros and columns after Z a
 test("Excel refuses to silently truncate oversized cell values", async () => {
   const response = await buildContactDownload(async offset => offset ? [] : [{ custom_fields: { text: "a".repeat(32768) } }],"xlsx",",",signal);
   await expect(response.blob()).rejects.toThrow("Excel limit");
+});
+
+test("stale workspace and empty or malformed selections never default to everyone", async () => {
+  for (const selection of ["","wrong", Array(51).fill(id).join(",")]) {
+    expect((await GET(new Request(url, { headers: { "x-export-selection": selection } }))).status).toBe(400);
+  }
+  expect((await GET(new Request(url, { headers: { "x-export-workspace": "other" } }))).status).toBe(409);
+  expect(db.rpc).not.toHaveBeenCalled();
+});
+test("selected IDs are deduplicated and filtered, and a disappeared result fails the download", async () => {
+  const page = chain([contact]);
+  db.rpc.mockReturnValueOnce(page).mockReturnValue(chain([]));
+  const selected = () => GET(new Request(url+"?company=Team", { headers: {
+    "x-export-workspace": "org", "x-export-selection": id+","+id.toUpperCase(),
+  } }));
+  expect((await selected()).status).toBe(200);
+  expect(page.in).toHaveBeenCalledWith("id",[id]);
+  expect(db.rpc).toHaveBeenCalledWith("contacts_search",expect.objectContaining({ p_org: "org", p_rules: expect.objectContaining({ conditions: [expect.objectContaining({ value: "Team" })] }) }));
+  expect((await selected()).status).toBe(409);
+});
+test("deleted exclusion labels never broaden a segment, even when removed during a download", async () => {
+  const segment = chain({ rules: { match: "all", conditions: [{ field: "label", op: "not_has", value: id }] } });
+  const found = chain([{ id }]);
+  const missing = chain([]);
+  db.from.mockReturnValueOnce(segment).mockReturnValueOnce(missing);
+  expect((await query("?segment="+id)).status).toBe(409);
+  expect(missing.eq).toHaveBeenCalledWith("organization_id","org");
+  expect(db.rpc).not.toHaveBeenCalled();
+  db.from.mockReturnValueOnce(segment).mockReturnValueOnce(found).mockReturnValueOnce(missing);
+  db.rpc.mockReturnValueOnce(chain([contact])).mockReturnValue(chain([]));
+  expect((await query("?segment="+id)).status).toBe(409);
+  db.from.mockReturnValue(found);
+  expect((await query("?label="+id)).status).toBe(200);
 });

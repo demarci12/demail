@@ -5,12 +5,13 @@ import { Alert, Card, PageFrame } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { contactOrigin, type ContactOrigin } from "@/lib/contact-origin";
 import { Field, Input, Select } from "@/components/ui/input";
-import { COLUMN_TARGETS, mappingIssue, applyMapping, decodeCsvBytes, guessMapping, importEmail, leaveOutUnsubscribed, mergeDuplicateContacts, parseCsvText, readTimezones, type ColumnTarget } from "@/lib/csv";
-import { useT } from "@/lib/i18n/client";
+import { COLUMN_TARGETS, DUPLICATE_POLICIES, type DuplicatePolicy, subscriptionColumn, mappingIssue, applyMapping, decodeCsvBytes, guessMapping, leaveOutUnsubscribed, mergeDuplicateContacts, parseCsvText, readTimezones, type ColumnTarget } from "@/lib/csv";
+import { useLocale, useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n";
-import { MAX_SHEET_ROWS, looksOldOffice, looksZipped, readSheet, SheetFailure, sheetToTable, type SheetError } from "@/lib/xlsx";
+import { MAX_SHEET_ROWS, looksOldOffice, looksZipped, readSheet, SheetFailure, contactSheet, type SheetError } from "@/lib/xlsx";
 import { verifyPendingContacts, type ImportResult } from "../actions";
 
+import { partitionImport, rejectionReport } from "@/lib/import-rows";
 import { importCheckpoint } from "./checkpoint";
 import { planImport, continueImport, fingerprint, type ImportProgress } from "@/lib/contact-import-plan";
 
@@ -38,15 +39,17 @@ const SHEET_ERRORS: Record<SheetError, MessageKey> = {
 
 export default function ImportWizard({ workspace, actor }: { workspace: string; actor: string }) {
   const t = useT();
+  const locale = useLocale();
   const [headers, setHeaders] = useState<string[]>([]);
   const [rows, setRows] = useState<Record<string, string>[]>([]);
   const [mapping, setMapping] = useState<Record<string, ColumnTarget>>({});
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<ReturnType<typeof mergeDuplicateContacts> | null>(null);
+  const [preview, setPreview] = useState<(ReturnType<typeof partitionImport> & { skipped: number }) | null>(null);
   const [unreadable, setUnreadable] = useState(0);
   const [left, setLeft] = useState<string[]>([]);
+  const [policy, setPolicy] = useState<DuplicatePolicy>("merge");
   const [block, setBlock] = useState(true);
   const [blocked, setBlocked] = useState(0);
   const [origin, setOrigin] = useState<ContactOrigin | null>(null);
@@ -71,6 +74,7 @@ export default function ImportWizard({ workspace, actor }: { workspace: string; 
     setPreview(null);
     setLeft([]);
     setBlock(true);
+    setPolicy("merge");
     setBlocked(0);
     setVerify(null);
     setLabelId(null);
@@ -86,7 +90,8 @@ export default function ImportWizard({ workspace, actor }: { workspace: string; 
       if (version !== fileVersion.current) return;
       fileHash.current = digest;
       const csv = looksZipped(bytes) || looksOldOffice(bytes) ? null : parseCsvText(decodeCsvBytes(bytes));
-      const parsed = csv ?? sheetToTable(readSheet(bytes));
+      const parsed = csv ?? contactSheet(readSheet(bytes));
+      if (!parsed) return setError(t("ci.invalidColumns"));
       if (version !== fileVersion.current) return;
       if (parsed.rows.length >= MAX_SHEET_ROWS) throw new SheetFailure("too_large");
       if (csv) {
@@ -109,7 +114,8 @@ export default function ImportWizard({ workspace, actor }: { workspace: string; 
     setLeft(mailable.left);
     const zones = readTimezones(applyMapping(mailable.rows, mapping));
     setUnreadable(zones.unreadable);
-    setPreview(mergeDuplicateContacts(zones.rows));
+    const merged = mergeDuplicateContacts(zones.rows, policy);
+    setPreview({ ...partitionImport(merged.rows), skipped: merged.skipped });
   }
 
   async function run(restart: string | null = null) {
@@ -131,7 +137,7 @@ export default function ImportWizard({ workspace, actor }: { workspace: string; 
     try {
       const { batches, hashes, blocks } = await planImport(block ? left : [], valid);
       const scope = { workspace, actor, origin: record.data ?? null };
-      const source = await fingerprint(JSON.stringify([fileHash.current, headers.map(h => mapping[h]), block && left.length > 0]));
+      const source = await fingerprint(JSON.stringify([fileHash.current, headers.map(h => mapping[h]), block && left.length > 0, ...(policy === "merge" ? [] : [policy])]));
       if (paused.current) return;
       const opened = await importCheckpoint({ ...scope, type: "open", hashes, blocks, source,
         label: valid.length ? labelName.trim() || null : null, restart });
@@ -172,8 +178,15 @@ export default function ImportWizard({ workspace, actor }: { workspace: string; 
     }
   }
 
-  const valid = preview?.rows.filter((row) => importEmail(row.email)) ?? [];
-  const rejected = preview?.rows.filter((row) => !importEmail(row.email)) ?? [];
+  const valid = preview?.valid ?? [];
+  const rejected = preview?.rejected ?? [];
+  function downloadRejected() {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([rejectionReport(rejected, locale)], { type: "text/csv;charset=utf-8" }));
+    link.download = "demail-rejected.csv";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
   const processed = progress ? progress.created + progress.updated + progress.skipped + progress.blocked : 0;
   const stage = result ? 3 : preview ? 2 : headers.length ? 1 : 0;
   const stageHeading = useRef<HTMLHeadingElement>(null);
@@ -199,10 +212,11 @@ export default function ImportWizard({ workspace, actor }: { workspace: string; 
       {headers.length > 0 && !preview && (
         <Card className="flex flex-col gap-3">
           <h2 ref={stageHeading} tabIndex={-1} className="font-medium outline-none">{t("ci.map", { rows: rows.length })}</h2>
+          {headers.some(subscriptionColumn) && <Alert tone="info">{t("ci.fixedSubscription")}</Alert>}
           {headers.map((h) => (
             <div key={h} className="grid gap-1 text-sm sm:grid-cols-2 sm:items-center sm:gap-3">
               <span className="min-w-0 break-words">{h}</span>
-              <Select aria-label={h} value={mapping[h]} onChange={(e) => setMapping({ ...mapping, [h]: e.target.value as ColumnTarget })}>
+              <Select aria-label={h} disabled={!!subscriptionColumn(h)} value={mapping[h]} onChange={(e) => setMapping({ ...mapping, [h]: e.target.value as ColumnTarget })}>
                 {COLUMN_TARGETS.map((o) => (
                   <option key={o} value={o}>
                     {t(LABELS[o])}
@@ -212,6 +226,12 @@ export default function ImportWizard({ workspace, actor }: { workspace: string; 
             </div>
           ))}
           {issue && <Alert>{t(issue === "email" ? "ci.needEmail" : issue === "duplicate" ? "ci.duplicateTarget" : "ci.invalidColumns")}</Alert>}
+          <Field label={t("ci.duplicatePolicy")}>
+            <Select value={policy} onChange={(e) => setPolicy(e.target.value as DuplicatePolicy)}>
+              {DUPLICATE_POLICIES.map(option => <option key={option} value={option}>{t(`ci.policy.${option}`)}</option>)}
+            </Select>
+          </Field>
+          <p className="text-xs text-slate-600">{t("ci.policyHint")}</p>
           <Button onClick={review} disabled={!!issue || rows.length === 0}>
             {t("ci.review")}
           </Button>
@@ -220,7 +240,7 @@ export default function ImportWizard({ workspace, actor }: { workspace: string; 
       {preview && !result && (
         <Card className="flex flex-col gap-4">
           <h2 ref={stageHeading} tabIndex={-1} className="font-semibold outline-none">{t("ci.review")}</h2>
-          <p className="text-sm text-slate-600">{t("ci.previewCounts", { valid: valid.length, duplicates: preview.skipped, invalid: preview.rows.length - valid.length })}</p>
+          <p className="text-sm text-slate-600">{t("ci.previewCounts", { valid: valid.length, duplicates: preview.skipped, invalid: rejected.length })}</p>
           {left.length > 0 && (
             <div className="flex flex-col gap-2">
               <Alert tone="info">{t("ci.leftOut", { n: left.length })}</Alert>
@@ -235,8 +255,8 @@ export default function ImportWizard({ workspace, actor }: { workspace: string; 
             <div className="text-sm">
               <p className="text-slate-700">{t("ci.rejected")}</p>
               <ul className="mt-1 list-disc pl-5 text-slate-600">
-                {rejected.slice(0, 5).map((row, i) => (
-                  <li key={i} className="break-all">{row.email?.trim() ? row.email : t("ci.noEmail")}</li>
+                {rejected.slice(0, 5).map(({ row, reason }, i) => (
+                  <li key={i} className="break-all">{row.email?.trim() ? row.email : t("ci.noEmail")} — {t(reason === "invalid_email" ? "ci.invalidEmail" : "ci.longField")}</li>
                 ))}
               </ul>
               {rejected.length > 5 && <p className="text-xs text-slate-500">{t("ci.moreRejected", { n: rejected.length - 5 })}</p>}
@@ -315,6 +335,8 @@ export default function ImportWizard({ workspace, actor }: { workspace: string; 
           </div>
         </Card>
       )}
+      {rejected.length > 0 && <Button variant="secondary" onClick={downloadRejected}>{t("ci.downloadRejected", { n: rejected.length })}</Button>}
+      {progress && <p className="break-all text-sm text-slate-600">{t("ci.jobId")} <code className="select-all">{progress.id}</code></p>}
       {error && <Alert>{error}</Alert>}
       {result && (
         <Card className="flex flex-col gap-3">

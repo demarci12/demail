@@ -13,7 +13,7 @@ export function mappingIssue(headers: string[], targets: ColumnTarget[]) {
   if (!targets.includes("email")) return "email";
   const used = new Set<string>();
   for (const target of targets) {
-    if (target === "custom" || target === "ignore") continue;
+    if (target === "custom" || target === "ignore" || target === "subscribed" || target === "unsubscribed") continue;
     const fields = target === "full_name" || target === "full_name_last" ? ["first_name", "last_name"] : [target];
     for (const field of fields) {
       if (used.has(field)) return "duplicate";
@@ -50,7 +50,7 @@ function csvHeader(text: string): { offset: number; delimiter?: string; mixed: b
       for (const delimiter of counts.keys()) counts.set(delimiter, 0);
       offset = i + 1;
     } else if (!quoted && counts.has(char)) {
-      counts.set(char, (counts.get(char) ?? 0) + 1);
+      counts.set(char, counts.get(char)! + 1);
     } else if (char.trim()) {
       content = true;
     }
@@ -160,6 +160,8 @@ export function guessMapping(headers: string[], rows: Record<string, string>[] =
     const header = find(names);
     if (header !== undefined) mapping[header] = target;
   }
+  // Any opt-out wins, even when a file contains multiple aliases for the same flag.
+  for (const h of headers) mapping[h] = subscriptionColumn(h) ?? mapping[h];
   // Written by our own export; they say nothing new about the contact.
   for (const h of headers) if (mapping[h] === "custom" && (h === "verify_status" || h === "created_at")) mapping[h] = "ignore";
   const taken = new Set(Object.values(mapping));
@@ -205,7 +207,7 @@ const importedCell = (value: string) => value.replace(/^'(?=[=+\-@\t\r])/, "");
 
 // Takes out everyone the file marks as unsubscribed, on any of their rows, so an import never makes them mailable again.
 export function leaveOutUnsubscribed(rows: Record<string, string>[], mapping: Record<string, ColumnTarget>): { rows: Record<string, string>[]; left: string[] } {
-  const marks = Object.entries(mapping).filter(([, target]) => target === "subscribed" || target === "unsubscribed");
+  const marks = Object.entries(mapping).map(([h, target]) => [h, subscriptionColumn(h) ?? target] as const).filter(([, target]) => target === "subscribed" || target === "unsubscribed");
   if (marks.length === 0) return { rows, left: [] };
   const emails = Object.keys(mapping).filter((header) => mapping[header] === "email");
   const emailOf = (row: Record<string, string>) => importEmail(emails.map((header) => importedCell(row[header] ?? "")).filter((v) => v.trim()).at(-1));
@@ -249,7 +251,10 @@ export function importEmail(email?: string): string {
   return address.length <= 320 && EMAIL_PATTERN.test(address) ? address : "";
 }
 
-export function mergeDuplicateContacts(rows: ImportRow[]): { rows: ImportRow[]; skipped: number } {
+export const DUPLICATE_POLICIES = ["merge", "first", "last"] as const;
+export type DuplicatePolicy = (typeof DUPLICATE_POLICIES)[number];
+
+export function mergeDuplicateContacts(rows: ImportRow[], policy: DuplicatePolicy = "merge"): { rows: ImportRow[]; skipped: number } {
   const merged: ImportRow[] = [];
   const byEmail = new Map<string, ImportRow>();
   let skipped = 0;
@@ -267,6 +272,13 @@ export function mergeDuplicateContacts(rows: ImportRow[]): { rows: ImportRow[]; 
       continue;
     }
     skipped++;
+    if (policy === "first") continue;
+    if (policy === "last") {
+      // Replace the whole row without changing the order of distinct addresses.
+      for (const key of Object.keys(first) as (keyof ImportRow)[]) delete first[key];
+      Object.assign(first, row, { email });
+      continue;
+    }
     for (const field of CONTACT_FIELDS) {
       if (field !== "email" && row[field]?.trim()) first[field] = row[field];
     }

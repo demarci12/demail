@@ -18,8 +18,8 @@ import { DEFAULT_LIMIT, MAX_LIMIT } from "@/lib/api/pagination";
 import { readMailboxReadiness } from "@/lib/api/mailbox-readiness";
 import { contactOrigin } from "@/lib/contact-origin";
 import { filteredLabelInput, filteredLabel, previewId } from "@/lib/segments/filtered-label";
-import { COLUMN_TARGETS } from "@/lib/csv";
-import { checkedContactCsv, importContactCsv, reviewContactCsv } from "@/lib/api/contact-import";
+import { COLUMN_TARGETS, DUPLICATE_POLICIES } from "@/lib/csv";
+import { getContactImport, checkedContactCsv, importContactCsv, reviewContactCsv } from "@/lib/api/contact-import";
 import { listCampaignReplyThreads } from "@/lib/api/campaigns";
 
 export const runtime = "nodejs";
@@ -52,6 +52,7 @@ const updateCampaignArgs = pauseCampaignArgs.extend({ settings: campaignUpdate }
 const createContactArgs = z.strictObject({ idempotency_key: idempotencyKey, contact: contactCreate });
 const previewContactArgs = z.strictObject({
   csv: z.string().min(1).max(75_000),
+  duplicate_policy: z.enum(DUPLICATE_POLICIES).optional(),
   targets: z.array(z.enum(COLUMN_TARGETS)).min(1).max(500).optional(),
   origin: contactOrigin.optional(),
 });
@@ -105,6 +106,7 @@ const call = z.discriminatedUnion("name", [
   z.object({ name: z.literal("pause_campaign"), arguments: pauseCampaignArgs }),
   z.object({ name: z.literal("list_contacts"), arguments: contactListArgs.optional() }),
   z.object({ name: z.literal("export_contacts_csv"), arguments: listArgs.optional() }),
+  z.object({ name: z.literal("get_contact_import"), arguments: idArgs }),
   z.object({ name: z.literal("get_contact"), arguments: idArgs }),
   z.object({ name: z.literal("create_contact"), arguments: createContactArgs }),
   z.object({ name: z.literal("preview_filtered_label"), arguments: filteredLabelInput }),
@@ -144,6 +146,7 @@ const toolScopes: Record<z.infer<typeof call>["name"], Scope> = {
   pause_campaign: "campaigns:write",
   list_contacts: "contacts:read",
   export_contacts_csv: "contacts:read",
+  get_contact_import: "contacts:read",
   get_contact: "contacts:read",
   create_contact: "contacts:write",
   preview_filtered_label: "contacts:write",
@@ -173,13 +176,13 @@ const tools = [
   },
   {
     name: "preview_contacts_csv",
-    description: "Dry run for up to 500 CSV rows. Optionally supply one target per column in file order. Returns ordered targets, counts before workspace checks, and preview_id without contact values. Pass the identical CSV, targets and origin with preview_id to import_contacts_csv. No contacts or permissions are changed.",
+    description: "Dry run for up to 500 CSV rows. Optionally supply one target per column in file order. Returns ordered targets, counts before workspace checks, and preview_id without contact values. For duplicate emails in the file, merge uses later nonempty values, first or last keeps a whole row. Opt-outs always win. Pass the identical CSV, duplicate_policy, targets and origin with preview_id to import_contacts_csv. No contacts or permissions are changed.",
     inputSchema: z.toJSONSchema(previewContactArgs, { io: "input" }),
     annotations: { readOnlyHint: true },
   },
   {
     name: "import_contacts_csv",
-    description: "Use preview_contacts_csv first. Custom targets require its preview_id. Import up to 500 CSV rows into this workspace, using recognized headers such as email, first_name, company and timezone (an IANA name such as Europe/Budapest). Merges duplicates, skips suppressed addresses, preserves subscription status, and returns counts. Optional origin records source details on new contacts only. Use permission review to keep new contacts unsubscribed. Consent or other requires a supplied evidence reference. Never infer permission from CSV data. Retry with identical arguments.",
+    description: "Use preview_contacts_csv first. Custom targets and duplicate_policy require its preview_id. Import up to 500 CSV rows into this workspace, using recognized headers such as email, first_name, company and timezone (an IANA name such as Europe/Budapest). Merges duplicates by default, skips suppressed addresses, preserves subscription status, and returns counts. Optional origin records source details on new contacts only. Use permission review to keep new contacts unsubscribed. Consent or other requires a supplied evidence reference. Never infer permission from CSV data. Retry with identical arguments.",
     inputSchema: z.toJSONSchema(importContactArgs, { io: "input" }),
     annotations: { readOnlyHint: false, destructiveHint: false },
   },
@@ -247,6 +250,12 @@ const tools = [
     name: "export_contacts_csv",
     description: "Export a workspace contact page as CSV with the dashboard export columns and spreadsheet formula protection. Pass pagination.next_cursor unchanged to continue. Each page includes the same header.",
     inputSchema: z.toJSONSchema(listArgs),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "get_contact_import",
+    description: "Check committed batches and counts by dashboard import ID. Incomplete may mean uploading or paused. Only the original uploader can continue in the dashboard with the same file and settings. Completion excludes email verification.",
+    inputSchema: z.toJSONSchema(idArgs),
     annotations: { readOnlyHint: true },
   },
   {
@@ -491,6 +500,8 @@ const handle = api(null, async ({ body, db, orgId, keyId, scopes, runWrite, requ
           const write = await runWrite("campaigns:write", idempotency_key, toolRequest.name, { id },
             () => transition(db, id, "active", "paused"));
           result = write.body;
+        } else if (toolRequest.name === "get_contact_import") {
+          result = await getContactImport(db, toolRequest.arguments.id);
         } else if (toolRequest.name === "get_contact") {
           result = await getContact(db, toolRequest.arguments.id);
         } else if (toolRequest.name === "preview_filtered_label") {

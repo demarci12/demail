@@ -1,7 +1,7 @@
-import { strToU8, zipSync } from "fflate";
-import { describe, expect, test } from "vitest";
+import { strToU8, zipSync, unzipSync } from "fflate";
+import { describe, expect, test, vi } from "vitest";
 import { applyMapping, guessMapping } from "@/lib/csv";
-import { readSheet, SheetFailure, sheetToTable } from "@/lib/xlsx";
+import { contactSheet, looksZipped, MAX_SHEET_ROWS, readSheet, SheetFailure, sheetToTable } from "@/lib/xlsx";
 
 const workbook = (sheets: string, rels: string, pr = "") =>
   `<?xml version="1.0"?><workbook xmlns:r="r">${pr}<sheets>${sheets}</sheets></workbook>|<Relationships>${rels}</Relationships>`.split("|");
@@ -61,4 +61,47 @@ test("nonempty columns outside the supported sheet cannot silently lose an opt-o
   const sheet = '<row><c r="A1" t="inlineStr"><is><t>Email</t></is></c><c r="GS1" t="inlineStr"><is><t>Unsubscribed</t></is></c></row>';
   expect(code(() => readSheet(book({ sheet })))).toBe("too_large");
   expect(readSheet(book({ sheet: '<row><c r="GS1"></c></row>' }))).toEqual([[]]);
+});
+
+test("contact sheets refuse duplicate trimmed headers and ambiguous cell coordinates", () => {
+  expect(contactSheet([[],["Email","Opt out"," Opt out "],["a@example.org","no","yes"]])).toBeNull();
+  expect(contactSheet([])).toEqual({headers:[],rows:[]});
+  expect(contactSheet([["Column 2",""],["A","B"],["C"]])).toEqual({
+    headers:["Column 2","Column 2_1"],rows:[{"Column 2":"A","Column 2_1":"B"},{"Column 2":"C","Column 2_1":""}],
+  });
+  expect(code(() => readSheet(book({sheet:'<row><c r="1"><v>1</v></c></row>'})))).toBe("damaged");
+});
+
+test("supports absolute worksheet targets, sparse formats, booleans and XML escapes", () => {
+  const [wb, rels] = workbook('<sheet r:id="r1"/>', '<Relationship Id="r1" Target="/xl/worksheets/list.xml"/>');
+  const bytes = zipSync({
+    "xl/workbook.xml": strToU8(wb), "xl/_rels/workbook.xml.rels": strToU8(rels),
+    "xl/styles.xml": strToU8('<styleSheet><numFmt/><numFmt formatCode="yyy"/><cellXfs><xf/></cellXfs></styleSheet>'),
+    "xl/worksheets/list.xml": strToU8(`<row><c t='b'><v>0</v></c><c t="s"><v>99</v></c><c><v>NaN</v></c><c t="inlineStr"><is><t>&#x41;&#66;&#0;&unknown;</t></is></c></row>`),
+  });
+  expect(looksZipped(bytes)).toBe(true);
+  expect(looksZipped(new Uint8Array())).toBe(false);
+  expect(readSheet(bytes)).toEqual([["false","","NaN","AB&unknown;"]]);
+});
+
+test("refuses a worksheet above the row limit even for empty rows", () => {
+  expect(code(() => readSheet(book({sheet:"<row/>".repeat(MAX_SHEET_ROWS+1)})))).toBe("too_large");
+});
+
+test("duplicate cell references cannot silently replace an opt-out", () => {
+  const sheet = '<row><c r="A1" t="b"><v>1</v></c><c r="A1" t="b"><v>0</v></c></row>';
+  expect(code(() => readSheet(book({sheet})))).toBe("damaged");
+});
+
+vi.mock("fflate", async original => {
+  const actual = await original<typeof import("fflate")>();
+  return { ...actual, unzipSync: vi.fn(actual.unzipSync) };
+});
+
+test("rejects oversized worksheet metadata before extraction", () => {
+  vi.mocked(unzipSync).mockImplementationOnce((_bytes, options) => {
+    options?.filter?.({name:"xl/worksheets/sheet1.xml",originalSize:101 * 1024 * 1024, size:150_000, compression:8, attrs:0, mtime:new Date()});
+    return {};
+  });
+  expect(code(() => readSheet(new Uint8Array()))).toBe("too_large");
 });

@@ -39,6 +39,10 @@ export function openApiDocument(serverUrl: string) {
         get: list("List contacts", "contacts:read", [{ name: "email", in: "query", schema: { type: "string" } }]),
         post: { summary: "Create a contact", "x-scope": "contacts:write", parameters: [idem], requestBody: body(contactCreate), responses: { "201": { description: "Created" }, ...errors("400", "401", "403", "409", "422", "429") } },
       },
+      "/api/v1/contact-imports/{id}": {
+        get: { summary: "Inspect a dashboard contact import", "x-scope": "contacts:read", parameters: [idParam],
+          responses: { "200": { description: "Committed batch progress and cumulative counts. Incomplete imports require the original uploader to continue in the dashboard. Verification runs separately." }, ...errors("401", "403", "404", "429") } },
+      },
       "/api/v1/contacts/{id}": {
         get: { summary: "Get a contact", "x-scope": "contacts:read", parameters: [idParam], responses: { "200": { description: "The contact" }, ...errors("401", "403", "404", "429") } },
         patch: { summary: "Update a contact", "x-scope": "contacts:write", parameters: [idParam, idem], requestBody: body(contactUpdate), responses: { "200": { description: "The contact" }, ...errors("400", "401", "403", "404", "409", "422", "429") } },

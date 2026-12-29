@@ -42,9 +42,13 @@ In the CSV or Excel review step, enable **Record the source and email permission
 
 In the dashboard, leave opt-out blocking enabled to permanently suppress those addresses before importing other rows. Pause waits for the current batch. After closing the tab, use the same account and workspace, reselect the identical CSV or XLSX, repeat the mapping, label, opt-out and origin choices, then click **Import**. Saved batches are skipped. Changed settings create a separate import. A completed file shows its saved counts. **Import again** reapplies all rows and can overwrite newer edits. If the label was removed or renamed, restarting uses the original name and leaves earlier changes intact. Verification runs separately after the import.
 
+For repeated addresses within a file, choose **Merge later nonempty values** (default), **Keep the first row** or **Keep the last row**. An opt-out anywhere excludes that address across the file. Download the rejected CSV to review invalid addresses and oversized fields. Correct the original file before retrying. The report contains mapped contact data, so handle it like the original.
+
+Use **Import ID** with MCP `get_contact_import` or REST `GET /api/v1/contact-imports/{id}` and `contacts:read` to check committed counts. An incomplete upload may still be running in another tab. A completed upload does not indicate whether email verification finished. Explicit restarts replace the previous ID.
+
 For MCP, call `preview_contacts_csv` with `contacts:write` before importing. Send up to 500 records with a header, and optionally pass one target for every column in file order. For example, a file with headers `Recipient,Name,City` can use `["email","full_name","custom"]`. Review the counts and the ordered targets. The eligible count precedes workspace suppression and existing-contact checks. A row marked as opted out excludes that address across the file. The tool does not add existing contacts to the blocklist.
 
-Use the same CSV, targets and origin with the returned `preview_id` and a new `idempotency_key` for `import_contacts_csv`. Explicit targets require a matching preview. After a timeout, retry with identical arguments. If you edit the file, mapping or origin, preview again and use a new key. Legacy calls without explicit targets can still import recognized headers directly.
+Optional `duplicate_policy` accepts `merge`, `first` or `last` and requires preview. Use the same CSV, targets, duplicate policy and origin with the returned `preview_id` and a new `idempotency_key` for `import_contacts_csv`. Explicit targets require a matching preview. After a timeout, retry with identical arguments. If you edit the file, mapping or origin, preview again and use a new key. Legacy calls without explicit targets can still import recognized headers directly.
 
 For MCP, provide the following optional argument alongside the CSV and idempotency key in `import_contacts_csv`.
 

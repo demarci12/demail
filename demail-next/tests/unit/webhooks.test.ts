@@ -70,6 +70,7 @@ describe("openapi", () => {
     expect(doc.paths["/api/v1/campaigns/{id}/send-review/{messageId}"].post["x-scope"]).toBe("campaigns:write");
     expect(doc.paths["/api/v1/campaigns/{id}/readiness"].get["x-scope"]).toBe("campaigns:read");
     expect(doc.paths["/api/v1/campaigns/plan"].post["x-scope"]).toBe("campaigns:read");
-    expect(Object.keys(doc.paths)).toHaveLength(17);
+    expect(doc.paths["/api/v1/contact-imports/{id}"].get["x-scope"]).toBe("contacts:read");
+    expect(Object.keys(doc.paths)).toHaveLength(18);
   });
 });

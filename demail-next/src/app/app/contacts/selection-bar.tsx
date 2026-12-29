@@ -20,6 +20,7 @@ export function SelectionBar({ children }: { children: ReactNode }) {
   const clear = () => {
     const form = ref.current?.closest("form");
     form?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((box) => (box.checked = false));
+    form?.dispatchEvent(new Event("change"));
     setCount(0);
   };
   return (

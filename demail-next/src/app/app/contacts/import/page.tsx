@@ -5,10 +5,10 @@ import { Alert, Card, PageFrame } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { contactOrigin, type ContactOrigin } from "@/lib/contact-origin";
 import { Field, Input, Select } from "@/components/ui/input";
-import { applyMapping, decodeCsvBytes, guessMapping, importEmail, leaveOutUnsubscribed, mergeDuplicateContacts, parseCsvText, readTimezones, type ColumnTarget } from "@/lib/csv";
+import { COLUMN_TARGETS, mappingIssue, applyMapping, decodeCsvBytes, guessMapping, importEmail, leaveOutUnsubscribed, mergeDuplicateContacts, parseCsvText, readTimezones, type ColumnTarget } from "@/lib/csv";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n";
-import { looksOldOffice, looksZipped, readSheet, SheetFailure, sheetToTable, type SheetError } from "@/lib/xlsx";
+import { MAX_SHEET_ROWS, looksOldOffice, looksZipped, readSheet, SheetFailure, sheetToTable, type SheetError } from "@/lib/xlsx";
 import { blockUnsubscribed, importContacts, importLabel, verifyPendingContacts, type ImportResult } from "../actions";
 
 const LABELS: Record<ColumnTarget, MessageKey> = {
@@ -57,6 +57,8 @@ export default function ImportPage() {
     setResult(null);
     setError("");
     setPreview(null);
+    setLeft([]);
+    setBlocked(0);
     setVerify(null);
     setLabelId(null);
     setOrigin(null);
@@ -67,8 +69,14 @@ export default function ImportPage() {
     if (!file) return;
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
-      const parsed = looksZipped(bytes) || looksOldOffice(bytes) ? sheetToTable(readSheet(bytes)) : parseCsvText(decodeCsvBytes(bytes));
+      const csv = looksZipped(bytes) || looksOldOffice(bytes) ? null : parseCsvText(decodeCsvBytes(bytes));
+      const parsed = csv ?? sheetToTable(readSheet(bytes));
       if (version !== fileVersion.current) return;
+      if (parsed.rows.length >= MAX_SHEET_ROWS) throw new SheetFailure("too_large");
+      if (csv) {
+        if (csv.duplicateHeaders) return setError(t("ci.invalidColumns"));
+        if (csv.errors.some(e => e.type === "Quotes" || e.type === "FieldMismatch")) return setError(t("ci.badCsv"));
+      }
       setHeaders(parsed.headers);
       setRows(parsed.rows);
       setMapping(guessMapping(parsed.headers, parsed.rows));
@@ -77,9 +85,10 @@ export default function ImportPage() {
     }
   }
 
-  const hasEmail = Object.values(mapping).includes("email");
+  const issue = mappingIssue(headers, headers.map(h => mapping[h]));
 
   function review() {
+    if (issue) return;
     const mailable = leaveOutUnsubscribed(rows, mapping);
     setLeft(mailable.left);
     const zones = readTimezones(applyMapping(mailable.rows, mapping));
@@ -175,16 +184,16 @@ export default function ImportPage() {
             <div key={h} className="grid gap-1 text-sm sm:grid-cols-2 sm:items-center sm:gap-3">
               <span className="min-w-0 break-words">{h}</span>
               <Select aria-label={h} value={mapping[h]} onChange={(e) => setMapping({ ...mapping, [h]: e.target.value as ColumnTarget })}>
-                {["email", "first_name", "last_name", "full_name", "full_name_last", "company", "phone", "timezone", "subscribed", "unsubscribed", "custom", "ignore"].map((o) => (
+                {COLUMN_TARGETS.map((o) => (
                   <option key={o} value={o}>
-                    {t(LABELS[o as ColumnTarget])}
+                    {t(LABELS[o])}
                   </option>
                 ))}
               </Select>
             </div>
           ))}
-          {!hasEmail && <Alert>{t("ci.needEmail")}</Alert>}
-          <Button onClick={review} disabled={!hasEmail || rows.length === 0}>
+          {issue && <Alert>{t(issue === "email" ? "ci.needEmail" : issue === "duplicate" ? "ci.duplicateTarget" : "ci.invalidColumns")}</Alert>}
+          <Button onClick={review} disabled={!!issue || rows.length === 0}>
             {t("ci.review")}
           </Button>
         </Card>

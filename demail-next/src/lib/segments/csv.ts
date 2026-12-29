@@ -12,12 +12,41 @@ const customOf = (row: Record<string, unknown>) => {
 // escapeFormulae prefixes a quote to any cell that starts with = + - @ tab or CR, so a spreadsheet never runs imported text as a formula.
 // With custom, every custom field found gets its own column after the fixed ones, the opening line last.
 export function contactsToCsv(rows: Record<string, unknown>[], { custom = false, delimiter = "," }: { custom?: boolean; delimiter?: string } = {}): string {
-  const names = custom ? [...new Set(rows.flatMap((r) => Object.keys(customOf(r))))].slice(0, MAX_CUSTOM) : [];
+  return encodeContactPage(rows, custom ? exportFields(rows).names : [], delimiter, true);
+}
+
+export function exportFields(rows: Record<string, unknown>[], limit = MAX_CUSTOM) {
+  const keys = new Set<string>();
+  for (const row of rows) {
+    for (const key of Object.keys(customOf(row))) {
+      keys.add(key);
+      if (keys.size > limit) break;
+    }
+    if (keys.size > limit) break;
+  }
+  const names = [...keys].slice(0, limit);
   names.sort((a, b) => Number(a === OPENING_LINE_FIELD) - Number(b === OPENING_LINE_FIELD));
+  return { names, truncated: keys.size > limit };
+}
+
+export function contactTable(rows: Record<string, unknown>[], names: string[]) {
   const cell = (v: unknown) => (v === null || v === undefined ? "" : typeof v === "object" ? JSON.stringify(v) : String(v));
-  const header = names.map((name) => ((EXPORT_COLUMNS as readonly string[]).includes(name) ? `${name}_custom` : name));
-  return Papa.unparse(
-    { fields: [...EXPORT_COLUMNS, ...header], data: rows.map((r) => [...EXPORT_COLUMNS.map((c) => cell(r[c])), ...names.map((name) => cell(customOf(r)[name]))]) },
-    { escapeFormulae: true, newline: "\r\n", delimiter },
-  );
+  const used = new Set<string>(EXPORT_COLUMNS);
+  const header = names.map(name => {
+    let candidate = name;
+    while (used.has(candidate)) candidate += "_custom";
+    used.add(candidate);
+    return candidate;
+  });
+  return {
+    fields: [...EXPORT_COLUMNS, ...header],
+    data: rows.map(row => {
+      const custom = customOf(row);
+      return [...EXPORT_COLUMNS.map(key => cell(row[key])), ...names.map(name => cell(Object.hasOwn(custom, name) ? custom[name] : null))];
+    }),
+  };
+}
+
+export function encodeContactPage(rows: Record<string, unknown>[], names: string[], delimiter: string, includeHeader: boolean) {
+  return Papa.unparse(contactTable(rows, names), { header: includeHeader, escapeFormulae: true, newline: "\r\n", delimiter });
 }

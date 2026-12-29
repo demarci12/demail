@@ -40,6 +40,10 @@ A workspace owner can use **Settings → Security → Pause all campaigns** to s
 
 In the CSV or Excel review step, enable **Record the source and email permission for new contacts**. Enter the source and select **Keep unsubscribed pending review**. Existing contacts retain their current subscription. To stop sending to an existing address, use Suppression.
 
+For MCP, call `preview_contacts_csv` with `contacts:write` before importing. Send up to 500 records with a header, and optionally pass one target for every column in file order. For example, a file with headers `Recipient,Name,City` can use `["email","full_name","custom"]`. Review the counts and the ordered targets. The eligible count precedes workspace suppression and existing-contact checks. A row marked as opted out excludes that address across the file. The tool does not add existing contacts to the blocklist.
+
+Use the same CSV, targets and origin with the returned `preview_id` and a new `idempotency_key` for `import_contacts_csv`. Explicit targets require a matching preview. After a timeout, retry with identical arguments. If you edit the file, mapping or origin, preview again and use a new key. Legacy calls without explicit targets can still import recognized headers directly.
+
 For MCP, provide the following optional argument alongside the CSV and idempotency key in `import_contacts_csv`.
 
 ```json

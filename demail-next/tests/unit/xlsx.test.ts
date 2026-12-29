@@ -56,3 +56,9 @@ describe("readSheet", () => {
     });
   });
 });
+
+test("nonempty columns outside the supported sheet cannot silently lose an opt-out", () => {
+  const sheet = '<row><c r="A1" t="inlineStr"><is><t>Email</t></is></c><c r="GS1" t="inlineStr"><is><t>Unsubscribed</t></is></c></row>';
+  expect(code(() => readSheet(book({ sheet })))).toBe("too_large");
+  expect(readSheet(book({ sheet: '<row><c r="GS1"></c></row>' }))).toEqual([[]]);
+});

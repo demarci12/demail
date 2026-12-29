@@ -2972,6 +2972,10 @@ export type Database = {
       reserve_enrichment_call: { Args: { p_org: string }; Returns: boolean };
       set_contact_enrichment: { Args: { p_org: string; p_results: Json }; Returns: number };
       set_contact_consensus: { Args: { p_org: string; p_results: Json }; Returns: number };
+      filtered_contact_label: {
+        Args: { p_org: string; p_label: string; p_assign: boolean; p_rules: Json | null; p_segment: string | null; p_q: string | null; p_exclude: string[]; p_preview: string | null };
+        Returns: Json;
+      };
       contacts_search: {
         Args: { p_org: string; p_rules: Json | null; p_extra: Json | null; p_q: string | null };
         Returns: Database["public"]["Tables"]["contacts"]["Row"][];

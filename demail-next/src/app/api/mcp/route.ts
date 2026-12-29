@@ -17,6 +17,7 @@ import { listMailboxes } from "@/lib/api/mailboxes";
 import { DEFAULT_LIMIT, MAX_LIMIT } from "@/lib/api/pagination";
 import { readMailboxReadiness } from "@/lib/api/mailbox-readiness";
 import { contactOrigin } from "@/lib/contact-origin";
+import { filteredLabelInput, filteredLabel, previewId } from "@/lib/segments/filtered-label";
 import { COLUMN_TARGETS } from "@/lib/csv";
 import { checkedContactCsv, importContactCsv, reviewContactCsv } from "@/lib/api/contact-import";
 import { listCampaignReplyThreads } from "@/lib/api/campaigns";
@@ -59,6 +60,7 @@ const importContactArgs = previewContactArgs.extend({
   preview_id: z.string().regex(/^[a-f0-9]{64}$/).optional(),
 });
 const suppressRecipientArgs = z.strictObject({ idempotency_key: idempotencyKey, recipient: suppressionCreate });
+const applyFilteredLabel = filteredLabelInput.extend({ preview_id: previewId, idempotency_key: idempotencyKey });
 const createLabelArgs = z.strictObject({ idempotency_key: idempotencyKey, label: labelCreate });
 const assignLabelArgs = z.strictObject({ idempotency_key: idempotencyKey, contact_id: z.uuid(), label_id: z.uuid() });
 const updateContactArgs = idArgs.extend({ idempotency_key: idempotencyKey, contact: contactUpdate });
@@ -105,6 +107,8 @@ const call = z.discriminatedUnion("name", [
   z.object({ name: z.literal("export_contacts_csv"), arguments: listArgs.optional() }),
   z.object({ name: z.literal("get_contact"), arguments: idArgs }),
   z.object({ name: z.literal("create_contact"), arguments: createContactArgs }),
+  z.object({ name: z.literal("preview_filtered_label"), arguments: filteredLabelInput }),
+  z.object({ name: z.literal("apply_filtered_label"), arguments: applyFilteredLabel }),
   z.object({ name: z.literal("preview_contacts_csv"), arguments: previewContactArgs }),
   z.object({ name: z.literal("import_contacts_csv"), arguments: importContactArgs }),
   z.object({ name: z.literal("update_contact"), arguments: updateContactArgs }),
@@ -142,6 +146,8 @@ const toolScopes: Record<z.infer<typeof call>["name"], Scope> = {
   export_contacts_csv: "contacts:read",
   get_contact: "contacts:read",
   create_contact: "contacts:write",
+  preview_filtered_label: "contacts:write",
+  apply_filtered_label: "contacts:write",
   preview_contacts_csv: "contacts:write",
   import_contacts_csv: "contacts:write",
   update_contact: "contacts:write",
@@ -153,6 +159,18 @@ const toolScopes: Record<z.infer<typeof call>["name"], Scope> = {
   remove_contact_label: "contacts:write",
 };
 const tools = [
+  {
+    name: "preview_filtered_label",
+    description: "Preview adding or removing one workspace label across all contacts matching a nonempty filter. Up to 1,000 matches before optional exclusions. Returns counts and preview_id only. No writes.",
+    inputSchema: z.toJSONSchema(filteredLabelInput, { io: "input" }),
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "apply_filtered_label",
+    description: "Apply the reviewed label change with identical filters, exclusions, label, operation and preview_id. Retry with the same idempotency key. If the selection changed, preview again and use a new key.",
+    inputSchema: z.toJSONSchema(applyFilteredLabel, { io: "input" }),
+    annotations: { readOnlyHint: false },
+  },
   {
     name: "preview_contacts_csv",
     description: "Dry run for up to 500 CSV rows. Optionally supply one target per column in file order. Returns ordered targets, counts before workspace checks, and preview_id without contact values. Pass the identical CSV, targets and origin with preview_id to import_contacts_csv. No contacts or permissions are changed.",
@@ -475,6 +493,13 @@ const handle = api(null, async ({ body, db, orgId, keyId, scopes, runWrite, requ
           result = write.body;
         } else if (toolRequest.name === "get_contact") {
           result = await getContact(db, toolRequest.arguments.id);
+        } else if (toolRequest.name === "preview_filtered_label") {
+          result = await filteredLabel(db, toolRequest.arguments);
+        } else if (toolRequest.name === "apply_filtered_label") {
+          const { idempotency_key, preview_id, ...input } = toolRequest.arguments;
+          const write = await runWrite("contacts:write", idempotency_key, toolRequest.name, { ...input, preview_id },
+            async () => ok(await filteredLabel(db, input, preview_id)));
+          result = write.body;
         } else if (toolRequest.name === "preview_contacts_csv") {
           result = reviewContactCsv(orgId, toolRequest.arguments).preview;
         } else if (toolRequest.name === "import_contacts_csv") {

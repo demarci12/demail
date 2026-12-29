@@ -18,6 +18,8 @@ export function scopedDb(client: SupabaseClient, orgId: string) {
     return rest;
   };
   return {
+    filteredLabel: (args: Omit<Database["public"]["Functions"]["filtered_contact_label"]["Args"], "p_org">) =>
+      client.rpc("filtered_contact_label", { ...args, p_org: orgId }),
     hasUsableGooglePlacesKey: async () => Boolean(await readGooglePlacesKey(client, orgId)),
     leadSettings: () => client.from("lead_settings")
       .select("google_enabled, daily_search_limit, google_daily_limit").eq("organization_id", orgId).maybeSingle(),

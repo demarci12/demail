@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getOrgContext } from "@/lib/org";
+import { FilteredLabelForm } from "./filtered-label-form";
 import { ExportButton } from "./export-button";
 import { Filter, Plus, Search, Tag, Upload } from "lucide-react";
 import { Alert } from "@/components/ui/card";
@@ -146,6 +147,9 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
         {filtered && <Link href="/app/contacts" className="text-[13px] text-sky-700 hover:underline">{t("contacts.clear")}</Link>}
       </form>
 
+      {canWrite && filtered && total > 0 && labels && labels.length > 0 && (
+        <FilteredLabelForm key={org.id + query(null)} workspace={org.id} search={query(null)} labels={labels} total={total} />
+      )}
       <form key={org.id + here} action={bulkContacts}>
         <input type="hidden" name="return" value={here} />
         <div className="overflow-x-auto">

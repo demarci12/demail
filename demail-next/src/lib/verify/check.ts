@@ -5,8 +5,16 @@ import { staticChecks, type VerifyResult } from "./syntax";
 const TIMEOUT_MS = 4000;
 type MailHost = "yes" | "no" | "unknown";
 
-function withTimeout<T>(p: Promise<T>): Promise<T> {
-  return Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(Object.assign(new Error("dns timeout"), { code: "ETIMEOUT" })), TIMEOUT_MS))]);
+async function withTimeout<T>(p: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error("dns timeout"), { code: "ETIMEOUT" })), TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([p, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // Only an answer that the name has no data counts as "no"; a timeout or a server failure stays "unknown".
@@ -15,7 +23,7 @@ const NO_DATA = new Set(["ENOTFOUND", "ENODATA"]);
 async function hasMailHost(domain: string): Promise<MailHost> {
   try {
     const mx = await withTimeout(resolveMx(domain));
-    if (mx.length === 1 && mx[0].exchange === "" && mx[0].priority === 0) return "no";
+    if (mx.length === 1 && (mx[0].exchange === "" || mx[0].exchange === ".") && mx[0].priority === 0) return "no";
     if (mx.length > 0) return "yes";
   } catch (e) {
     const code = (e as { code?: string }).code ?? "";
@@ -34,8 +42,8 @@ async function hasMailHost(domain: string): Promise<MailHost> {
 }
 
 // Verifies addresses with a per-run cache so one domain is looked up once. No SMTP probe is ever made.
-export async function verifyEmails(emails: string[]): Promise<VerifyResult[]> {
-  const cache = new Map<string, Promise<MailHost>>();
+export type VerificationCache = Map<string, Promise<MailHost>>;
+export async function verifyEmails(emails: string[], cache: VerificationCache = new Map()): Promise<VerifyResult[]> {
   const lookup = (domain: string) => {
     let hit = cache.get(domain);
     if (!hit) {

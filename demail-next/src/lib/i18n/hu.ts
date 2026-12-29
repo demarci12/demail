@@ -838,6 +838,8 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "origin.held": "Az új névjegyek felülvizsgálatig nem kapnak kampánylevelet. Engedélyezés előtt ellenőrizze a jogosultságot a névjegy adatlapján.",
   "ci.labelHint": "Így pontosan ennek az importnak küldhet kampányt. Hagyja üresen, ha nem kér címkét.",
   "ci.result": "Létrehozva: {created}, frissítve: {updated}, kihagyva: {skipped}, érvénytelen: {invalid}.",
+  "ci.verifyPending": "Az importálás kész, de az ellenőrzés nem fejeződött be. A függőben lévő címek a kapcsolatoknál ellenőrizhetők.",
+  "cd.retryVerification": "Az ellenőrzés eredményét nem sikerült menteni. Ellenőrizze az aktuális címet, majd próbálja újra.",
   "ci.verified": "Ellenőrzött címek: {checked}, ebből érvénytelen: {invalid}. Érvénytelen címet nem iratunk be kampányba.",
   "ci.remaining": "Még {remaining} cím vár ellenőrzésre.",
   "st.draft": "vázlat",

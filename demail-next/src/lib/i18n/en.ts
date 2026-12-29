@@ -837,6 +837,8 @@ export const en = {
   "origin.held": "New contacts are unsubscribed pending review. Check permission before allowing email from a contact’s page.",
   "ci.labelHint": "Lets you send a campaign to exactly this import. Leave it empty for no label.",
   "ci.result": "Created {created}, updated {updated}, skipped {skipped}, invalid {invalid}.",
+  "ci.verifyPending": "Import complete. Verification could not finish. Check pending addresses in Contacts.",
+  "cd.retryVerification": "No verification result was saved. Check the current address and try again.",
   "ci.verified": "Checked {checked} addresses, {invalid} invalid. Invalid addresses are never enrolled in a campaign.",
   "ci.remaining": "{remaining} still to check.",
   "st.draft": "draft",

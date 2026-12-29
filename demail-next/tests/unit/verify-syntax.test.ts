@@ -62,3 +62,17 @@ describe("staticChecks", () => {
     expect(staticChecks("ada@gmial.com").result).toMatchObject({ status: "risky", reason: "typo", suggestion: "ada@gmail.com" });
   });
 });
+
+test("rejects URL-style hosts before IDN conversion and preserves legitimate IDNs", () => {
+  for (const host of ["example.org/path","example.org?x","example.org#x","%65xample.org","exa\tmple.org"]) {
+    expect(parseAddress("a@"+host)).toBeNull();
+  }
+  expect(parseAddress("a@bücher.example")?.domain).toBe("xn--bcher-kva.example");
+});
+
+test("suggestions cover insertions, deletions, substitutions and adjacent swaps", () => {
+  for (const host of ["gmail.comz","gmail.co","gmajl.com","gamil.com","gmaill.com","gmail.cmo"]) {
+    expect(suggestDomain(host)).toBe("gmail.com");
+  }
+  expect(suggestDomain("gmaixxcom")).toBeNull();
+});

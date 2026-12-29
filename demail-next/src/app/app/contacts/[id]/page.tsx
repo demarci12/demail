@@ -3,7 +3,7 @@ import { contactOrigin } from "@/lib/contact-origin";
 import { loadCustomFields } from "../../campaigns/email-fields";
 import { Field, Input } from "@/components/ui/input";
 import { CUSTOM_PREFIX, editableCustomFields } from "@/lib/custom-fields";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getOrgContext } from "@/lib/org";
 import { cleanText } from "@/lib/input";
 import Link from "next/link";
@@ -30,7 +30,7 @@ export default async function ContactPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; saved?: string; allowed?: string; msg?: string; rs_error?: string; permission?: string; rs_msg?: string }>;
+  searchParams: Promise<{ verification?: string; error?: string; saved?: string; allowed?: string; msg?: string; rs_error?: string; permission?: string; rs_msg?: string }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -119,6 +119,7 @@ export default async function ContactPage({
 
   return (
     <PageFrame label={t("nav.contacts")} back={{ href: "/app/contacts", text: t("nav.contacts") }} meta={<span className="font-medium text-slate-900">{contact.email}</span>} className="max-w-xl">
+      {sp.verification === "retry" && <Alert>{t("cd.retryVerification")}</Alert>}
       {sp.error && <Alert>{sp.error}</Alert>}
       {sp.saved && <Alert tone="info">{t("cd.saved")}</Alert>}
       {sp.allowed && contact.subscribed && <Alert tone="info">{t("cd.allowed")}</Alert>}
@@ -128,7 +129,8 @@ export default async function ContactPage({
         {canWrite && <form
           action={async () => {
             "use server";
-            await verifyContacts([id]);
+            const result = await verifyContacts([id]);
+            if (result.error || result.checked === 0) redirect(`/app/contacts/${id}?verification=retry`);
           }}
         >
           <Button type="submit" variant="secondary">

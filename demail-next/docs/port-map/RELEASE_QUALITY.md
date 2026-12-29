@@ -261,3 +261,9 @@ WB-039 follows Warmbly's `internal/app/contact/selection.go` (`ResolveSelection`
 The preview and write resolve the same list filters through `contacts_search`. At least one filter is required. More than 1,000 matches before exclusions stops the operation. The fingerprint binds the workspace, target, operation, filters, selected IDs and changes. Applying a stale preview fails. A successful response reports the changed row count. The dashboard requires a writable current workspace. MCP requires `contacts:write` and the normal write claim. Other bulk operations retain their existing permissions and checked-row scope.
 
 Local evidence includes `tests/db/filtered-labels.test.ts`, `tests/unit/contact-bulk-actions.test.ts` and `tests/unit/mcp-route.test.ts`. Check authenticated large lists, concurrent edits and role changes on staging before rollout. Adding or removing labels may trigger existing workspace automations.
+
+## Warmup delivery recovery
+
+Following the warmup workflow in Warmbly `docs/content/docs/guides/warmup.mdx`, Demail checks mailbox health, limits, pacing and partner history before handoff. The worker uses the existing 001400 claim timestamp to conditionally mark a pending start or reply failed with an unconfirmed delivery message before calling the provider. A crash before dispatch can leave an unsent job held. If the result is uncertain, inspect the sending mailbox and recorded thread before any manual retry. Confirmed transient refusals use at least ten minutes of backoff and honor longer provider delays. Failed reads leave the provider untouched. Checks keep the original placement if the message subsequently moves.
+
+`warmup-tick.test.ts` uses simulated database and provider responses. `warmup-delivery-hold.test.ts` exercises the claim and conditional transition in embedded PostgreSQL. No migration or live mail is required for these checks. Live provider recovery and an agent-facing review workflow remain open.

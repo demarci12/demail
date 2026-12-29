@@ -27,9 +27,9 @@ type Result =
   | { kind: "done"; did?: "start" | "reply" | "check" }
   | { kind: "defer"; at: Date }
   | { kind: "skip"; reason: string }
-  | { kind: "retry"; message: string }
+  | { kind: "retry"; message: string; retryAfterMs?: number }
   | { kind: "fail"; message: string };
-type Ctx = { admin: Admin; mailboxes: Map<string, Mailbox | null>; bands: Map<string, { band: Band; changedAt: string | null }>; bank: Map<string, LibraryThread[]>; imapBoxes: Map<string, Set<string>>; imap: { spentMs: number; failed: Set<string> }; elapsed: () => number };
+type Ctx = { dispatching: boolean; admin: Admin; mailboxes: Map<string, Mailbox | null>; bands: Map<string, { band: Band; changedAt: string | null }>; bank: Map<string, LibraryThread[]>; imapBoxes: Map<string, Set<string>>; imap: { spentMs: number; failed: Set<string> }; elapsed: () => number };
 const BUDGET_MS = 45_000;
 const MAX_ATTEMPTS = 3;
 const BACKOFF_MS = 10 * 60_000;
@@ -64,17 +64,21 @@ function withTag(text: string, recipient: Mailbox) {
   return recipient.warmup_filter_tag_enabled && recipient.warmup_filter_tag ? `${text}\n\n${recipient.warmup_filter_tag}` : text;
 }
 async function mailboxOf(ctx: Ctx, id: string, orgId: string): Promise<Mailbox | null> {
-  if (ctx.mailboxes.has(id)) return ctx.mailboxes.get(id) ?? null;
-  const { data } = await ctx.admin.from("mailboxes").select("*").eq("id", id).eq("organization_id", orgId).maybeSingle();
-  ctx.mailboxes.set(id, data);
+  const key = orgId + ":" + id;
+  if (ctx.mailboxes.has(key)) return ctx.mailboxes.get(key) ?? null;
+  const { data, error } = await ctx.admin.from("mailboxes").select("*").eq("id", id).eq("organization_id", orgId).maybeSingle();
+  if (error) throw new Error("Could not read warmup mailbox");
+  ctx.mailboxes.set(key, data);
   return data;
 }
 async function bandOf(ctx: Ctx, id: string, orgId: string) {
-  const known = ctx.bands.get(id);
+  const key = orgId + ":" + id;
+  const known = ctx.bands.get(key);
   if (known) return known;
-  const { data } = await ctx.admin.from("mailbox_health").select("band, band_changed_at").eq("mailbox_id", id).eq("organization_id", orgId).maybeSingle();
+  const { data, error } = await ctx.admin.from("mailbox_health").select("band, band_changed_at").eq("mailbox_id", id).eq("organization_id", orgId).maybeSingle();
+  if (error) throw new Error("Could not read mailbox health");
   const value = { band: (data?.band ?? "healthy") as Band, changedAt: data?.band_changed_at ?? null };
-  ctx.bands.set(id, value);
+  ctx.bands.set(key, value);
   return value;
 }
 // SMTP mailboxes of the workspace that have an IMAP server, without which arrivals cannot be checked.
@@ -102,7 +106,7 @@ async function guard(ctx: Ctx, m: Mailbox, now: Date, kind: "start" | "reply", s
     const next = intoWorkday(now, m);
     return next ? { kind: "defer", at: after(next, rand(0, 10 * 60_000)) } : skip("No workday configured");
   }
-  const [{ count }, signals, campaignMailboxes] = await Promise.all([
+  const [{ count, error: countError }, signals, campaignMailboxes] = await Promise.all([
     ctx.admin
       .from("warmup_messages")
       .select("id", { count: "exact", head: true })
@@ -112,18 +116,19 @@ async function guard(ctx: Ctx, m: Mailbox, now: Date, kind: "start" | "reply", s
     readPlacementSignals(ctx.admin, m.organization_id, [m.id], now),
     readActiveCampaignMailboxes(ctx.admin, m.organization_id, [m.id]),
   ]);
+  if (countError || count === null) throw new Error("Could not read warmup send count");
   const placement = signals.get(m.id);
   const inCampaign = campaignMailboxes.has(m.id);
   const target = dailyTarget(m.warmup_started_at, now, m.timezone, band, changedAt, placement, inCampaign);
   if ((inCampaign || placement?.latest_at) && startSlot != null && startSlot > Math.round(target * WARMUP_START_SHARE)) {
     return skip("Daily warmup start share reached");
   }
-  if ((count ?? 0) >= target) {
+  if (count >= target) {
     if (kind === "start") return skip("Daily warmup target reached");
     const next = intoWorkday(after(localDayStart(now, m.timezone), 25 * 3_600_000), m);
     return next ? { kind: "defer", at: after(next, rand(0, 10 * 60_000)) } : skip("No workday configured");
   }
-  const { data: last } = await ctx.admin
+  const { data: last, error: lastError } = await ctx.admin
     .from("warmup_messages")
     .select("sent_at")
     .eq("sender_mailbox_id", m.id)
@@ -131,13 +136,27 @@ async function guard(ctx: Ctx, m: Mailbox, now: Date, kind: "start" | "reply", s
     .order("sent_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+  if (lastError) throw new Error("Could not read warmup state");
   if (last && now.getTime() - new Date(last.sent_at).getTime() < MIN_GAP_MS) {
     return { kind: "defer", at: after(new Date(last.sent_at), MIN_GAP_MS + rand(0, 60_000)) };
   }
   return null;
 }
+// Only pending jobs can be reclaimed. Hold the exact lease before contacting a
+// provider so a crash or an unconfirmed final write cannot replay a send.
+const UNCERTAIN = "Warmup delivery unconfirmed. Check the sending mailbox before retrying.";
+async function holdDelivery(ctx: Ctx, job: Job) {
+  const { data, error } = await ctx.admin.from("warmup_jobs")
+    .update({ status: "failed", error: UNCERTAIN })
+    .eq("organization_id", job.organization_id).eq("id", job.id)
+    .eq("run_at", job.run_at).eq("status", "pending").select("id").maybeSingle();
+  if (error || !data) throw new Error("Warmup lease unavailable");
+  ctx.dispatching = true;
+}
+
 function outcomeToResult(outcome: Extract<Awaited<ReturnType<typeof sendThrough>>, { ok: false }>): Result {
-  return outcome.retryable ? { kind: "retry", message: outcome.message } : { kind: "fail", message: outcome.message };
+  if (outcome.retryable && !outcome.rejected) return { kind: "fail", message: UNCERTAIN };
+  return outcome.retryable ? { kind: "retry", message: outcome.message, retryAfterMs: outcome.retryAfterMs } : { kind: "fail", message: outcome.message };
 }
 // The message's own id travels as X-Demail-Ref when an SMTP server is involved, since such a server may rewrite the Message-ID.
 const refFor = (from: Mailbox, to: Mailbox, messageId: string) => (from.provider === "smtp" || to.provider === "smtp" ? { ref: messageId } : {});
@@ -176,7 +195,7 @@ async function doStart(ctx: Ctx, job: Job, now: Date): Promise<Result> {
   if (!mb) return skip("Mailbox no longer exists");
   const blocked = await guard(ctx, mb, now, "start", job.slot);
   if (blocked) return blocked;
-  const { data: others } = await admin
+  const { data: others, error: othersError } = await admin
     .from("mailboxes")
     .select("*")
     .eq("organization_id", mb.organization_id)
@@ -184,19 +203,21 @@ async function doStart(ctx: Ctx, job: Job, now: Date): Promise<Result> {
     .eq("status", "active")
     .in("provider", PROVIDERS as Mailbox["provider"][])
     .neq("id", mb.id);
+  if (othersError) throw new Error("Could not read warmup state");
   const candidates: Mailbox[] = [];
   for (const o of others ?? []) {
-    ctx.mailboxes.set(o.id, o);
+    ctx.mailboxes.set(o.organization_id + ":" + o.id, o);
     if ((await eligible(ctx, o)) && (await bandOf(ctx, o.id, o.organization_id)).band !== "paused") candidates.push(o);
   }
   if (candidates.length === 0) return skip("No partner mailbox available");
-  const { data: recent } = await admin
+  const { data: recent, error: recentError } = await admin
     .from("warmup_messages")
     .select("recipient_mailbox_id")
     .eq("sender_mailbox_id", mb.id)
     .eq("organization_id", mb.organization_id)
     .order("sent_at", { ascending: false })
     .limit(RECENT_PARTNERS);
+  if (recentError) throw new Error("Could not read warmup state");
   const avoid = new Set((recent ?? []).map((r) => r.recipient_mailbox_id));
   const fresh = candidates.filter((c) => !avoid.has(c.id));
   const pool = fresh.length > 0 ? fresh : candidates;
@@ -235,6 +256,7 @@ async function doStart(ctx: Ctx, job: Job, now: Date): Promise<Result> {
   const text = withTag(body, partner);
   const messageId = randomUUID();
   const mail: OutgoingMail = { from: senderAddress(mb), to: partner.email, subject, text, unsubscribeUrl: "", oneClickUrl: "", idempotencyKey: job.id, plain: true, ...refFor(mb, partner, messageId) };
+  await holdDelivery(ctx, job);
   const outcome = await sendThrough(admin, mb, mail);
   if (!outcome.ok) return outcomeToResult(outcome);
   const threadId = randomUUID();
@@ -276,10 +298,13 @@ async function doReply(ctx: Ctx, job: Job, now: Date): Promise<Result> {
   if (!job.message_id) return skip("Reply job has no message");
   const mb = await mailboxOf(ctx, job.mailbox_id, job.organization_id);
   if (!mb) return skip("Mailbox no longer exists");
-  const { data: prev } = await admin.from("warmup_messages").select("*").eq("id", job.message_id).eq("organization_id", job.organization_id).maybeSingle();
+  const { data: prev, error: prevError } = await admin.from("warmup_messages").select("*").eq("id", job.message_id).eq("organization_id", job.organization_id).maybeSingle();
+  if (prevError) throw new Error("Could not read warmup state");
   if (!prev || prev.recipient_mailbox_id !== mb.id) return skip("Message to reply to is gone");
-  const { data: thread } = await admin.from("warmup_threads").select("*").eq("id", prev.thread_id).eq("organization_id", job.organization_id).maybeSingle();
+  const { data: thread, error: threadError } = await admin.from("warmup_threads").select("*").eq("id", prev.thread_id).eq("organization_id", job.organization_id).maybeSingle();
+  if (threadError) throw new Error("Could not read warmup state");
   if (!thread || thread.status !== "open") return skip("Thread is closed");
+  if (thread.turns_sent !== prev.turn || prev.turn >= thread.turns_total) return skip("Reply turn is stale");
   const blocked = await guard(ctx, mb, now, "reply");
   if (blocked) return blocked;
   const partner = await mailboxOf(ctx, prev.sender_mailbox_id, job.organization_id);
@@ -289,7 +314,8 @@ async function doReply(ctx: Ctx, job: Job, now: Date): Promise<Result> {
     return skip("Thread cannot continue");
   }
   if (mb.provider === "google" && !prev.recipient_provider_thread_id) return skip("Thread not located in the mailbox");
-  const { data: earlier } = await admin.from("warmup_messages").select("rfc_message_id").eq("thread_id", thread.id).eq("organization_id", job.organization_id).order("turn");
+  const { data: earlier, error: earlierError } = await admin.from("warmup_messages").select("rfc_message_id").eq("thread_id", thread.id).eq("organization_id", job.organization_id).order("turn");
+  if (earlierError) throw new Error("Could not read warmup state");
   const references = (earlier ?? []).map((m) => m.rfc_message_id).filter((v): v is string => !!v);
   const vars = greetingNames(mb, partner, entry.language ?? "en");
   const subject = `Re: ${prev.subject.replace(/^(re:\s*)+/i, "")}`;
@@ -298,6 +324,7 @@ async function doReply(ctx: Ctx, job: Job, now: Date): Promise<Result> {
   const text = withTag(body, partner);
   const threadRef: MailThread = { providerThreadId: prev.recipient_provider_thread_id ?? "", inReplyToRfcId: prev.rfc_message_id, references };
   const messageId = randomUUID();
+  await holdDelivery(ctx, job);
   const outcome = await sendThrough(admin, mb, {
     from: senderAddress(mb),
     to: partner.email,
@@ -325,12 +352,12 @@ async function doReply(ctx: Ctx, job: Job, now: Date): Promise<Result> {
     subject,
     sent_at: now.toISOString(),
   });
-  await admin
+  const { error: turnError } = await admin
     .from("warmup_threads")
     .update({ turns_sent: turn, last_turn_at: now.toISOString(), status: turn >= thread.turns_total ? "closed" : "open" })
     .eq("id", thread.id)
     .eq("organization_id", job.organization_id);
-  if (mErr || !(await scheduleCheck(ctx, job.organization_id, partner.id, messageId, thread.id, now))) {
+  if (mErr || turnError || !(await scheduleCheck(ctx, job.organization_id, partner.id, messageId, thread.id, now))) {
     return { kind: "fail", message: "Sent, but the result could not be recorded" };
   }
   return { kind: "done", did: "reply" };
@@ -339,53 +366,67 @@ async function doCheck(ctx: Ctx, job: Job, now: Date): Promise<Result> {
   const { admin } = ctx;
   if (!job.message_id) return skip("Check job has no message");
   const recipient = await mailboxOf(ctx, job.mailbox_id, job.organization_id);
-  const { data: msg } = await admin.from("warmup_messages").select("*").eq("id", job.message_id).eq("organization_id", job.organization_id).maybeSingle();
+  const { data: msg, error: msgError } = await admin.from("warmup_messages").select("*").eq("id", job.message_id).eq("organization_id", job.organization_id).maybeSingle();
+  if (msgError) throw new Error("Could not read warmup state");
   if (!recipient || !msg || msg.recipient_mailbox_id !== recipient.id) return skip("Message or mailbox is gone");
   if (recipient.status === "disconnected") return skip("Mailbox needs reconnecting");
   if (recipient.provider === "smtp") {
     if (!(await imapBoxes(ctx, recipient.organization_id)).has(recipient.id)) return skip("Mailbox has no IMAP server");
     if (ctx.imap.failed.has(recipient.id) || ctx.imap.spentMs > IMAP_BUDGET_MS || ctx.elapsed() > SLOW_START_MS) return soon(now);
   }
-  const patch = (values: Database["public"]["Tables"]["warmup_messages"]["Update"]) =>
-    admin.from("warmup_messages").update(values).eq("id", msg.id).eq("organization_id", msg.organization_id);
-  const { data: thread } = await admin.from("warmup_threads").select("*").eq("id", msg.thread_id).eq("organization_id", msg.organization_id).maybeSingle();
-  const found = msg.rfc_message_id ? await findSent(ctx, recipient, msg, msg.rfc_message_id) : null;
-  if (!found) {
-    const attempts = msg.check_attempts + 1;
-    if (msg.rfc_message_id && attempts < MAX_CHECKS) {
-      await patch({ check_attempts: attempts });
-      return { kind: "defer", at: after(now, CHECK_RETRY_MS) };
+  const patch = async (values: Database["public"]["Tables"]["warmup_messages"]["Update"]) => {
+    const { error } = await admin.from("warmup_messages").update(values).eq("id", msg.id).eq("organization_id", msg.organization_id);
+    if (error) throw new Error("Could not save warmup placement");
+  };
+  const { data: thread, error: threadError } = await admin.from("warmup_threads").select("*").eq("id", msg.thread_id).eq("organization_id", msg.organization_id).maybeSingle();
+  if (threadError) throw new Error("Could not read warmup state");
+  const { count, error: replyError } = thread?.status === "open" ? await admin.from("warmup_jobs").select("id", { count: "exact", head: true }).eq("organization_id", msg.organization_id).eq("kind", "reply").eq("message_id", msg.id) : { count: 0, error: null };
+  if (replyError || count === null) throw new Error("Could not read warmup replies");
+  // A retry after moving spam must retain the original placement.
+  let placement = msg.placement;
+  if (!placement) {
+    const found = msg.rfc_message_id ? await findSent(ctx, recipient, msg, msg.rfc_message_id) : null;
+    if (!found) {
+      const attempts = msg.check_attempts + 1;
+      if (msg.rfc_message_id && attempts < MAX_CHECKS) {
+        await patch({ check_attempts: attempts });
+        return { kind: "defer", at: after(now, CHECK_RETRY_MS) };
+      }
+      await patch({ check_attempts: attempts, placement: "missing", placement_checked_at: now.toISOString() });
+      if (thread) await closeThread(ctx, thread);
+      return { kind: "done", did: "check" };
     }
-    await patch({ check_attempts: attempts, placement: "missing", placement_checked_at: now.toISOString() });
+    placement = found.placement;
+    await patch({
+      placement,
+      placement_checked_at: now.toISOString(),
+      check_attempts: msg.check_attempts + 1,
+      recipient_provider_message_id: found.providerMessageId,
+      recipient_provider_thread_id: found.providerThreadId,
+      // A reply answers the id the recipient really holds.
+      ...(found.rfcMessageId ? { rfc_message_id: found.rfcMessageId } : {}),
+    });
+    if (found.placement === "spam" && recipient.provider !== "google") {
+      const began = Date.now();
+      try {
+        const moved = await rescueFromSpam(admin, recipient, found.providerMessageId);
+        if (moved) await patch({ rescued: true, recipient_provider_message_id: moved });
+      } catch (e) {
+        if (e instanceof MailAuthError) throw e;
+      }
+      if (recipient.provider === "smtp") ctx.imap.spentMs += Date.now() - began;
+    }
+  }
+  if (placement === "missing") {
     if (thread) await closeThread(ctx, thread);
     return { kind: "done", did: "check" };
   }
-  await patch({
-    placement: found.placement,
-    placement_checked_at: now.toISOString(),
-    check_attempts: msg.check_attempts + 1,
-    recipient_provider_message_id: found.providerMessageId,
-    recipient_provider_thread_id: found.providerThreadId,
-    // A reply answers the id the recipient really holds.
-    ...(found.rfcMessageId ? { rfc_message_id: found.rfcMessageId } : {}),
-  });
-  if (found.placement === "spam" && recipient.provider !== "google") {
-    const began = Date.now();
-    try {
-      const moved = await rescueFromSpam(admin, recipient, found.providerMessageId);
-      if (moved) await patch({ rescued: true, recipient_provider_message_id: moved });
-    } catch (e) {
-      if (e instanceof MailAuthError) throw e;
-    }
-    if (recipient.provider === "smtp") ctx.imap.spentMs += Date.now() - began;
-  }
   if (!thread || thread.status !== "open") return { kind: "done", did: "check" };
-  const { count } = await admin.from("warmup_jobs").select("id", { count: "exact", head: true }).eq("organization_id", msg.organization_id).eq("kind", "reply").eq("message_id", msg.id);
   const turnsLeft = thread.turns_sent < thread.turns_total;
   const chance = msg.turn === 1 ? 0.7 : 0.5;
-  if ((count ?? 0) === 0 && turnsLeft && found.placement !== "other" && Math.random() < chance) {
+  if (count === 0 && turnsLeft && placement !== "other" && Math.random() < chance) {
     const at = after(now, rand(45 * 60_000, 5 * 3_600_000));
-    await admin.from("warmup_jobs").insert({
+    const { error } = await admin.from("warmup_jobs").insert({
       organization_id: msg.organization_id,
       mailbox_id: recipient.id,
       kind: "reply",
@@ -393,20 +434,23 @@ async function doCheck(ctx: Ctx, job: Job, now: Date): Promise<Result> {
       message_id: msg.id,
       run_at: (intoWorkday(at, recipient) ?? at).toISOString(),
     });
-  } else if ((count ?? 0) === 0) {
+    if (error) throw new Error("Could not schedule warmup reply");
+  } else if (count === 0) {
     await closeThread(ctx, thread);
   }
   return { kind: "done", did: "check" };
 }
-async function finish(admin: Admin, job: Job, r: Result, now: Date) {
-  const where = (values: Database["public"]["Tables"]["warmup_jobs"]["Update"]) => admin.from("warmup_jobs").update(values).eq("id", job.id).eq("organization_id", job.organization_id);
+async function finish(ctx: Ctx, job: Job, r: Result, now: Date) {
+  const where = (values: Database["public"]["Tables"]["warmup_jobs"]["Update"]) =>
+    ctx.admin.from("warmup_jobs").update(values).eq("id", job.id).eq("organization_id", job.organization_id)
+      .eq("run_at", job.run_at).eq("status", ctx.dispatching ? "failed" : "pending").select("id").single();
   if (r.kind === "done") return where({ status: "done", error: null });
   if (r.kind === "defer") return where({ status: "pending", run_at: r.at.toISOString() });
   if (r.kind === "skip") return where({ status: "skipped", error: r.reason });
   if (r.kind === "fail") return where({ status: "failed", error: r.message.slice(0, 300) });
   const attempts = job.attempts + 1;
   if (attempts >= MAX_ATTEMPTS) return where({ status: "failed", attempts, error: r.message.slice(0, 300) });
-  return where({ status: "pending", attempts, run_at: after(now, BACKOFF_MS).toISOString(), error: r.message.slice(0, 300) });
+  return where({ status: "pending", attempts, run_at: after(now, Math.max(BACKOFF_MS, r.retryAfterMs ?? 0)).toISOString(), error: r.message.slice(0, 300) });
 }
 // Claims due jobs and runs them one by one; the unfinished rest is released when the time budget ends.
 export async function runWarmupTick(now = new Date()): Promise<WarmupTickResult> {
@@ -415,29 +459,34 @@ export async function runWarmupTick(now = new Date()): Promise<WarmupTickResult>
   if (error) throw new Error("Could not claim warmup jobs");
   const jobs = data ?? [];
   const began = Date.now();
-  const ctx: Ctx = { admin, mailboxes: new Map(), bands: new Map(), bank: new Map(), imapBoxes: new Map(), imap: { spentMs: 0, failed: new Set() }, elapsed: () => Date.now() - began };
+  const ctx: Ctx = { dispatching: false, admin, mailboxes: new Map(), bands: new Map(), bank: new Map(), imapBoxes: new Map(), imap: { spentMs: 0, failed: new Set() }, elapsed: () => Date.now() - began };
   const out: WarmupTickResult = { claimed: jobs.length, started: 0, replied: 0, checked: 0, skipped: 0, failed: 0 };
   for (let i = 0; i < jobs.length; i++) {
     if (Date.now() - began > BUDGET_MS) {
       const rest = jobs.slice(i).map((j) => j.id);
-      await admin.from("warmup_jobs").update({ run_at: new Date().toISOString() }).in("id", rest);
+      // claim_due_warmup_jobs gives every row in the batch the same lease.
+      const { error } = await admin.from("warmup_jobs").update({ run_at: new Date().toISOString() })
+        .in("id", rest).eq("status", "pending").eq("run_at", jobs[i].run_at);
+      if (error) throw new Error("Could not release warmup jobs");
       break;
     }
     const job = jobs[i];
     const at = after(now, Date.now() - began);
+    ctx.dispatching = false;
     let result: Result;
     try {
       result = job.kind === "start" ? await doStart(ctx, job, at) : job.kind === "reply" ? await doReply(ctx, job, at) : await doCheck(ctx, job, at);
     } catch (e) {
       if (e instanceof MailAuthError) {
         await admin.from("mailboxes").update({ status: "disconnected", last_error: "Reconnect this mailbox" }).eq("id", job.mailbox_id).eq("organization_id", job.organization_id);
-        ctx.mailboxes.delete(job.mailbox_id);
+        ctx.mailboxes.delete(job.organization_id + ":" + job.mailbox_id);
         result = skip("Mailbox needs reconnecting");
       } else {
-        result = { kind: "retry", message: e instanceof Error ? e.name : "Unexpected error" };
+        result = ctx.dispatching ? { kind: "fail", message: UNCERTAIN } : { kind: "retry", message: e instanceof Error ? e.name : "Unexpected error" };
       }
     }
-    await finish(admin, job, result, at);
+    const settled = await finish(ctx, job, result, at);
+    if (settled.error) throw new Error("Could not settle warmup job");
     if (result.kind === "done") {
       if (result.did === "start") out.started++;
       else if (result.did === "reply") out.replied++;

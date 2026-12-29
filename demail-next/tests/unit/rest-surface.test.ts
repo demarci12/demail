@@ -15,6 +15,7 @@ import * as inspect from "@/app/api/v1/campaigns/[id]/readiness/route";
 import * as replies from "@/app/api/v1/campaigns/[id]/reply-threads/route";
 import * as pause from "@/app/api/v1/campaigns/[id]/pause/route";
 import * as resume from "@/app/api/v1/campaigns/[id]/resume/route";
+import * as importStatus from "@/app/api/v1/contact-imports/[id]/route";
 import * as resolve from "@/app/api/v1/campaigns/[id]/send-review/[messageId]/route";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { bearerToken, isScope, generateKey, SCOPES } from "@/lib/api/keys";
@@ -299,4 +300,19 @@ test("paged campaign subresources verify workspace ownership before scrolling", 
     expect(await list(page(() => Response.json(null)).db, id, 1)).toMatchObject({ data: [] });
     await expect(list(page(failure).db, id, 1)).rejects.toMatchObject({ status: 409 });
   }
+});
+
+test("import inspection scopes by workspace and job, exposing only committed counts", async () => {
+  const counts = { id, created:2, updated:1, blocked:0, skipped:0, tagged:1 };
+  const {calls} = fixture(() => Response.json([{ ...counts, next_batch:1, hashes:["private"], actor:org, touched_at:"now" }]));
+  for (const params of [{},{id:"bad"}] as Record<string,string>[]) expect((await call(importStatus.GET,"GET",undefined,params)).status).toBe(404);
+  expect(calls).toHaveLength(0);
+  const response = await call(importStatus.GET);
+  expect(await response.json()).toEqual({...counts,status:"completed",completed_batches:1,total_batches:1,last_checkpoint:"now"});
+  expect(calls[0].url.searchParams.get("organization_id")).toBe("eq."+org);
+  expect(calls[0].url.searchParams.get("id")).toBe("eq."+id);
+  fixture(() => Response.json([]));
+  expect((await call(importStatus.GET)).status).toBe(404);
+  fixture(failure);
+  expect((await call(importStatus.GET)).status).toBe(409);
 });

@@ -103,10 +103,12 @@ export function readSheet(bytes: Uint8Array): string[][] {
   for (const row of elements(xml, "row")) {
     if (rows.length >= MAX_SHEET_ROWS) throw new SheetFailure("too_large");
     const cells: string[] = [];
+    const seen = new Set<number>();
     for (const { attributes, inner } of elements(row.inner, "c")) {
       const ref = attribute(attributes, "r");
       const at = ref ? columnIndex(ref) : cells.length;
-      if (at < 0) continue;
+      if (at < 0 || seen.has(at)) throw new SheetFailure("damaged");
+      seen.add(at);
       const type = attribute(attributes, "t") ?? "n";
       const [v] = elements(inner, "v");
       const raw = unescapeXml(v?.inner ?? "");
@@ -151,4 +153,11 @@ export function sheetToTable(cells: string[][]): { headers: string[]; rows: Reco
     columns.push({ header, at });
   }
   return { headers: columns.map((c) => c.header), rows: body.map((row) => Object.fromEntries(columns.map((c) => [c.header, row[c.at] ?? ""]))) };
+}
+
+// Renaming duplicate flags (e.g. "Opt out_1") could hide an unsubscribe.
+export function contactSheet(cells: string[][]) {
+  const headers = cells.find(row => row.some(cell => cell.trim()))?.map(cell => cell.trim()).filter(Boolean) ?? [];
+  if (new Set(headers).size !== headers.length) return null;
+  return sheetToTable(cells);
 }

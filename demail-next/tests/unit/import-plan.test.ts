@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+import { partitionImport, rejectionReport } from "@/lib/import-rows";
 import { BATCH_BYTES, continueImport, fingerprint, planImport } from "@/lib/contact-import-plan";
 
 const start = { id: "job", label_id: null, next_batch: 0, created: 0, updated: 0, skipped: 0, blocked: 0, tagged: 0 };
@@ -40,4 +41,19 @@ test("pause settles the in-flight batch and resume accepts progress from another
   for (const next of [start,{...start,next_batch:4},{...start,id:"other",next_batch:1}]) {
     await expect(continueImport(start,batches,()=>false,async()=>next,report)).rejects.toThrow("Invalid checkpoint");
   }
+});
+
+test("isolates oversized mapped fields before committing and escapes rejected rows for Excel", () => {
+  const ok = { email:"a@example.org", company:"x".repeat(200) };
+  const wide = { email:"b@example.org", custom:{city:"ő".repeat(1001)} };
+  const invalid = { email:"=2+2", company:"@name", first_name:"Ana" };
+  const { valid,rejected } = partitionImport([ok,wide,invalid,{}]);
+  expect(valid).toEqual([ok]);
+  expect(rejected.map(item => item.reason)).toEqual(["field_too_long","invalid_email","invalid_email"]);
+  const report = rejectionReport(rejected,"hu");
+  expect(report.startsWith("\uFEFFreason;email;")).toBe(true);
+  expect(report).toContain("'=2+2");
+  expect(report).toContain("'@name");
+  expect(report).not.toContain(ok.email);
+  expect(rejectionReport(rejected,"en")).toContain("reason,email,");
 });

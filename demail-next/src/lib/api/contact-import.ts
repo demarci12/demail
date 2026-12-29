@@ -1,12 +1,13 @@
 import type { ContactOrigin } from "@/lib/contact-origin";
 import { canonicalJson, requestHash } from "./idempotency";
-import { mappingIssue, type ColumnTarget, applyMapping, subscriptionColumn, guessTarget, importEmail, leaveOutUnsubscribed, mergeDuplicateContacts, parseCsvText, readTimezones, type ImportRow } from "@/lib/csv";
+import { mappingIssue, type DuplicatePolicy, type ColumnTarget, applyMapping, subscriptionColumn, guessTarget, importEmail, leaveOutUnsubscribed, mergeDuplicateContacts, parseCsvText, readTimezones, type ImportRow } from "@/lib/csv";
 import { validateDisplayName } from "@/lib/input";
 import { ApiError } from "./errors";
-import { dbFail } from "./handler";
+import { isUuid } from "./pagination";
+import { dbFail, notFound } from "./handler";
 import type { ScopedDb } from "./scope";
 
-export function prepareContactCsv(csv: string, selected?: ColumnTarget[]) {
+export function prepareContactCsv(csv: string, selected?: ColumnTarget[], policy?: DuplicatePolicy) {
   const { headers, rows, errors, duplicateHeaders } = parseCsvText(csv);
   const targets = selected ?? headers.map(guessTarget);
   const issue = mappingIssue(headers, targets);
@@ -32,7 +33,7 @@ export function prepareContactCsv(csv: string, selected?: ColumnTarget[]) {
   const mailable = leaveOutUnsubscribed(rows, mapping);
   const excluded = new Set(rows.filter((_, i) => malformed.has(i)));
   const zones = readTimezones(applyMapping(mailable.rows.filter(row => !excluded.has(row)), mapping));
-  const merged = mergeDuplicateContacts(zones.rows);
+  const merged = mergeDuplicateContacts(zones.rows, policy);
   let invalid = malformed.size;
   const accepted: ImportRow[] = [];
   for (const row of merged.rows) {
@@ -52,17 +53,17 @@ export function prepareContactCsv(csv: string, selected?: ColumnTarget[]) {
   return { columns, input_rows: rows.length, rows: accepted, unsubscribed: mailable.left.length, invalid, duplicates: merged.skipped, unreadable_timezones: zones.unreadable };
 }
 
-type CsvInput = { csv: string; targets?: ColumnTarget[]; origin?: ContactOrigin };
+type CsvInput = { csv: string; duplicate_policy?: DuplicatePolicy; targets?: ColumnTarget[]; origin?: ContactOrigin };
 
 export function reviewContactCsv(orgId: string, input: CsvInput) {
-  const prepared = prepareContactCsv(input.csv, input.targets);
+  const prepared = prepareContactCsv(input.csv, input.targets, input.duplicate_policy);
   const { rows, ...counts } = prepared;
   const preview_id = requestHash("preview_contacts_csv", orgId, canonicalJson({ input, prepared }));
   return { prepared, preview: { ...counts, eligible_before_workspace_checks: rows.length, preview_id } };
 }
 
 export function checkedContactCsv(orgId: string, input: CsvInput, previewId?: string) {
-  if (input.targets && !previewId) throw new ApiError(400, "invalid_request", "Preview this mapping with preview_contacts_csv first.");
+  if ((input.targets || input.duplicate_policy) && !previewId) throw new ApiError(400, "invalid_request", "Preview these settings with preview_contacts_csv first.");
   const { prepared, preview } = reviewContactCsv(orgId, input);
   if (previewId && previewId !== preview.preview_id) throw new ApiError(409, "conflict", "The import changed. Run preview_contacts_csv again.");
   return prepared;
@@ -75,4 +76,18 @@ export async function importContactCsv(db: ScopedDb, prepared: ReturnType<typeof
   if (error || !data?.[0]) dbFail(error ?? {});
   const { created, updated, skipped } = data[0];
   return { created, updated, suppressed: skipped + unsubscribed, invalid, duplicates, unreadable_timezones };
+}
+
+// Report committed work only. The browser may have stopped or still be uploading.
+export async function getContactImport(db: ScopedDb, id: string) {
+  if (!isUuid(id)) notFound("Contact import");
+  const { data, error } = await db.contactImportStatus(id);
+  if (error) dbFail(error);
+  if (!data) notFound("Contact import");
+  const total = data.hashes.length;
+  return {
+    id: data.id, status: data.next_batch === total ? "completed" : "incomplete",
+    completed_batches: data.next_batch, total_batches: total, last_checkpoint: data.touched_at,
+    created: data.created, updated: data.updated, skipped: data.skipped, blocked: data.blocked, tagged: data.tagged,
+  };
 }

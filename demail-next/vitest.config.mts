@@ -17,7 +17,7 @@ export default defineConfig({
       thresholds: {
         lines: 40, statements: 39, functions: 37, branches: 31,
         "src/app/app/contacts/import/checkpoint.ts": complete,
-        "src/lib/{contact-import-plan,import-rows}.ts": complete,
+        "src/lib/{contact-import-plan,import-rows,contact-origin,csv,xlsx}.ts": complete,
         "src/app/app/contacts/{bulk-actions,filtered-label-action}.ts": complete,
         "src/lib/segments/filtered-label.ts": complete,
         "src/lib/segments/{download,read-download}.ts": complete,

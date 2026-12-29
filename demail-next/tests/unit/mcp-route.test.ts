@@ -57,6 +57,7 @@ beforeEach(() => {
           expect(params.p_rules.conditions[0]).toMatchObject({ field: "company", value: "Team" });
           return Response.json({ matched: 3, selected: 3, would_change: 2, changed: params.p_preview ? 2 : 0, preview_id: "a".repeat(64) });
         }
+        case "contact_import_checkpoints": return Response.json([{ id, next_batch: 1, hashes: ["private", "private"] }]);
         case "mailboxes": return Response.json([]);
         case "api_idempotency":
           if (init?.method === "POST") claimed.push(JSON.parse(String(init.body)).idem_key);
@@ -118,6 +119,7 @@ const csv = "email\n"+email;
 const filtered = { filters: { company: "Team" }, operation: "add", label_id: id };
 const reads = {
   preview_filtered_label: filtered,
+  get_contact_import: { id },
   preview_contacts_csv: { csv },
   lead_provider_readiness: {}, mailbox_readiness: {}, plan_mailboxes: { domain: "example.org", names: ["ana"] },
   plan_campaign_sequence: { locale: "en", goal: "meeting" }, inspect_campaign_launch: { id },
@@ -168,7 +170,7 @@ test("CSV previews require import scope and reject mapping drift before claiming
   expect(preview).toMatchObject({ columns: input.targets, eligible_before_workspace_checks: 1 });
   expect(JSON.stringify(preview)).not.toContain("person@example.org");
   const args = { ...input, idempotency_key: "write", preview_id: preview.preview_id };
-  for (const change of [{ preview_id: undefined }, { csv: input.csv+"!" }, { targets: ["email","ignore"] }, { origin: { source: "Pilot", permission: "review" } }]) {
+  for (const change of [{ preview_id: undefined }, { duplicate_policy: "last" }, { csv: input.csv+"!" }, { targets: ["email","ignore"] }, { origin: { source: "Pilot", permission: "review" } }]) {
     expect((await call("import_contacts_csv", { ...args, ...change })).result.isError).toBe(true);
   }
   expect(claimed).toEqual([]);
@@ -188,4 +190,13 @@ test("filtered labels require write scope, a nonempty filter and an exact previe
   const applied = await call("apply_filtered_label",{ ...filtered, preview_id:review.preview_id, idempotency_key:"change" });
   expect(applied.result.structuredContent.changed).toBe(2);
   expect(claimed).toEqual(["change"]);
+});
+
+test("dashboard import progress requires contact read and excludes file fingerprints", async () => {
+  scopes = ["campaigns:read"];
+  expect((await call("get_contact_import",{id})).error.code).toBe(-32000);
+  scopes = ["contacts:read"];
+  const result = await call("get_contact_import",{id});
+  expect(result.result.structuredContent).toMatchObject({status:"incomplete",completed_batches:1,total_batches:2});
+  expect(JSON.stringify(result)).not.toContain("private");
 });

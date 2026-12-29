@@ -62,3 +62,9 @@ Retry with identical arguments. For a different batch use a fresh key. Check `im
 ## Review your paid period
 
 In **Settings → Billing**, review the messages sent, contacts who replied and meetings booked during your paid period. A workspace owner can indicate whether they want to continue and update that answer until the period ends. Feedback has no effect on billing or sending. To purchase another period, request a new invoice once the previous order has been closed.
+
+## Review a label change across contact pages
+
+Filter Contacts, then open the label control above the table. Select an existing label, choose add or remove, and preview the counts before applying. This affects the filtered list across pages. Use the checkbox toolbar for individual rows. Check any workspace automations that react to label changes before applying.
+
+With a `contacts:write` key, call `preview_filtered_label` with `label_id`, `operation` (`add` or `remove`) and `filters` such as `{"company":"Example","subscribed":"yes"}`. Optional `exclude` contains matching contact IDs to omit. Check `matched`, `selected` and `would_change`. The limit is 1,000 matches before exclusions. Send the same arguments with the returned `preview_id` and a fresh `idempotency_key` to `apply_filtered_label`. Check `changed` or retry a timed-out request with identical arguments and key. After a stale selection error, repeat preview and review with a new key.

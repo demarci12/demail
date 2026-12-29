@@ -51,6 +51,12 @@ beforeEach(() => {
         case "api_keys": return Response.json([{ id, organization_id: id, created_by: id, scopes, secret_hash: key.hash }]);
         case "organization_members": return Response.json([{ role: "member" }]);
         case "api_rate_hit": return Response.json(1);
+        case "filtered_contact_label": {
+          const params = JSON.parse(String(init?.body));
+          expect(params.p_org).toBe(id);
+          expect(params.p_rules.conditions[0]).toMatchObject({ field: "company", value: "Team" });
+          return Response.json({ matched: 3, selected: 3, would_change: 2, changed: params.p_preview ? 2 : 0, preview_id: "a".repeat(64) });
+        }
         case "mailboxes": return Response.json([]);
         case "api_idempotency":
           if (init?.method === "POST") claimed.push(JSON.parse(String(init.body)).idem_key);
@@ -109,7 +115,9 @@ test("MCP returns expected tool errors and redacts unexpected errors", async () 
 const ids = [id.toUpperCase(),id];
 const assignment = { contact_id: id, label_id: id };
 const csv = "email\n"+email;
+const filtered = { filters: { company: "Team" }, operation: "add", label_id: id };
 const reads = {
+  preview_filtered_label: filtered,
   preview_contacts_csv: { csv },
   lead_provider_readiness: {}, mailbox_readiness: {}, plan_mailboxes: { domain: "example.org", names: ["ana"] },
   plan_campaign_sequence: { locale: "en", goal: "meeting" }, inspect_campaign_launch: { id },
@@ -120,6 +128,7 @@ const reads = {
   export_contacts_csv: undefined, list_mailboxes: undefined, list_suppression: {}, list_labels: {},
 };
 const writes = {
+  apply_filtered_label: { ...filtered, preview_id: "a".repeat(64) },
   enroll_campaign_contacts: { id, contact_ids: ids }, replace_campaign_senders: { id, mailbox_ids: ids },
   resolve_campaign_send: { id, message_id: id, operator_confirmed: true, evidence: {
     outcome: "sent", reference: "ref", rfc_message_id: "id", sent_at: "2026-01-01T00:00:00Z",
@@ -165,4 +174,18 @@ test("CSV previews require import scope and reject mapping drift before claiming
   expect(claimed).toEqual([]);
   expect((await call("import_contacts_csv", args)).result.structuredContent).toEqual({ data: { created: 1 } });
   expect(claimed).toEqual(["write"]);
+});
+
+test("filtered labels require write scope, a nonempty filter and an exact preview on apply", async () => {
+  scopes = ["contacts:read"];
+  expect((await call("preview_filtered_label", filtered)).error.code).toBe(-32000);
+  scopes = ["contacts:write"];
+  expect((await call("preview_filtered_label", { ...filtered, filters: {} })).error.code).toBe(-32602);
+  expect((await call("apply_filtered_label", { ...filtered, idempotency_key: "change" })).error.code).toBe(-32602);
+  const review = (await call("preview_filtered_label", filtered)).result.structuredContent;
+  expect(review).toMatchObject({matched:3, selected:3, would_change:2, changed:0});
+  expect(claimed).toEqual([]);
+  const applied = await call("apply_filtered_label",{ ...filtered, preview_id:review.preview_id, idempotency_key:"change" });
+  expect(applied.result.structuredContent.changed).toBe(2);
+  expect(claimed).toEqual(["change"]);
 });

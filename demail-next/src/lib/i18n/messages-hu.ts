@@ -154,6 +154,8 @@ export const messagesHu: Record<string, string> = {
   "Pick a campaign": "Válasszon kampányt.",
   "Pick a campaign that has not completed": "Olyan kampányt válasszon, amely még nem fejeződött be.",
   "Enrolled {} of {} contacts. Unsubscribed, suppressed and already enrolled contacts are skipped": "Felvett kapcsolatok: {} / {}. A leiratkozott, tiltólistás és már felvett kapcsolatokat kihagytuk.",
+  "Enrollment count unavailable. Check the campaign before retrying": "A hozzáadott névjegyek száma nem ismert. Újabb próbálkozás előtt ellenőrizze a kampányt.",
+  "Deletion count unavailable. Refresh the list before retrying": "A törölt névjegyek száma nem ismert. Újabb próbálkozás előtt frissítse a listát.",
   "Could not delete the contacts": "A kapcsolatokat nem sikerült törölni.",
   "Deleted {} contacts": "Törölt kapcsolatok száma: {}.",
   "Pick an action": "Válasszon műveletet.",

@@ -16,6 +16,8 @@ export default defineConfig({
       provider: "v8",
       thresholds: {
         lines: 39, statements: 38, functions: 37, branches: 30,
+        "src/app/app/contacts/{bulk-actions,filtered-label-action}.ts": complete,
+        "src/lib/segments/filtered-label.ts": complete,
         "src/lib/segments/{download,read-download}.ts": complete,
         "src/app/app/contacts/export/route.ts": complete,
         "src/lib/api/**/*.ts": complete,

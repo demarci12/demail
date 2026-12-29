@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getOrgContext } from "@/lib/org";
 import { excelDelimiter } from "@/lib/csv";
 import { getLocale } from "@/lib/i18n/server";
+import { contactFilters } from "@/lib/segments/filtered-label";
 import { buildContactDownload } from "@/lib/segments/download";
 import { z } from "zod";
 import { filtersToRules, rulesOrNull } from "@/lib/segments/filters";
@@ -10,15 +11,7 @@ import type { Rules } from "@/lib/segments/rules";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-const filters = z.object({
-  format: z.enum(["csv","json","xlsx"]).default("csv"),
-  segment: z.uuid().optional(),
-  label: z.uuid().optional(),
-  subscribed: z.enum(["yes","no"]).optional(),
-  verify: z.enum(["valid","risky","invalid","unknown","unverified"]).optional(),
-  company: z.string().trim().min(1).max(200).optional(),
-  q: z.string().trim().min(1).max(200).optional(),
-}).strict();
+const filters = contactFilters.extend({ format: z.enum(["csv","json","xlsx"]).default("csv") });
 
 // Keep the same filters as the contact list. Reject invalid filters before querying a wider audience.
 export async function GET(request: Request) {

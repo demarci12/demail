@@ -8,7 +8,7 @@ import { getOrgContext } from "@/lib/org";
 import { blockAddresses, findBlock } from "@/lib/suppress";
 import { recordAudit } from "@/lib/audit";
 import { EMAIL_PATTERN, importEmail } from "@/lib/csv";
-import { verifyTargets } from "@/lib/verify/run";
+import { VerificationWriteError, verifyTargets } from "@/lib/verify/run";
 import { contactPersonName } from "@/lib/contact-name";
 import { applyCustomFields } from "@/lib/custom-fields";
 import type { Json } from "@/lib/database.types";
@@ -206,13 +206,14 @@ export async function verifyContacts(ids: string[]): Promise<{ checked: number; 
   if (!canWrite) return { checked: 0, invalid: 0, error: VIEW_ONLY };
   const list = z.array(z.string().uuid()).max(100).safeParse(ids);
   if (!list.success) return { checked: 0, invalid: 0, error: "Could not read the contact list." };
-  const { data } = await supabase.from("contacts").select("id, organization_id, email").eq("organization_id", org.id).in("id", list.data);
+  const { data, error } = await supabase.from("contacts").select("id, organization_id, email").eq("organization_id", org.id).in("id", list.data);
   try {
-    const out = await verifyTargets(data ?? []);
+    if (error || !data) throw new Error();
+    const out = await verifyTargets(data);
     revalidatePath("/app/contacts");
     return out;
-  } catch {
-    return { checked: 0, invalid: 0, error: "Verification failed. Try again." };
+  } catch (e) {
+    return { ...(e instanceof VerificationWriteError ? e.saved : { checked: 0, invalid: 0 }), error: "Verification failed. Try again." };
   }
 }
 
@@ -220,14 +221,16 @@ export async function verifyContacts(ids: string[]): Promise<{ checked: number; 
 export async function verifyPendingContacts(workspace?: string): Promise<{ checked: number; invalid: number; remaining: number; error?: string }> {
   const { supabase, org, canWrite } = await getOrgContext();
   if (!canWrite || (workspace !== undefined && workspace !== org.id)) return { checked: 0, invalid: 0, remaining: 0, error: VIEW_ONLY };
-  const { data } = await supabase.from("contacts").select("id, organization_id, email").eq("organization_id", org.id).is("verify_status", null).order("created_at").limit(50);
+  const { data, error } = await supabase.from("contacts").select("id, organization_id, email").eq("organization_id", org.id).is("verify_status", null).order("created_at").limit(8);
   try {
-    const out = await verifyTargets(data ?? []);
-    const { count } = await supabase.from("contacts").select("id", { count: "exact", head: true }).eq("organization_id", org.id).is("verify_status", null);
+    if (error || !data) throw new Error();
+    const out = await verifyTargets(data);
+    const { count, error: countError } = await supabase.from("contacts").select("id", { count: "exact", head: true }).eq("organization_id", org.id).is("verify_status", null);
+    if (countError || count === null) throw new VerificationWriteError(out);
     revalidatePath("/app/contacts");
-    return { ...out, remaining: count ?? 0 };
-  } catch {
-    return { checked: 0, invalid: 0, remaining: 0, error: "Verification failed. Try again." };
+    return { ...out, remaining: count };
+  } catch (e) {
+    return { ...(e instanceof VerificationWriteError ? e.saved : { checked: 0, invalid: 0 }), remaining: 0, error: "Verification failed. Try again." };
   }
 }
 

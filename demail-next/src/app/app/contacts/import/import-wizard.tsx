@@ -162,10 +162,16 @@ export default function ImportWizard({ workspace, actor }: { workspace: string; 
       if (done.next_batch < batches.length) return;
       setResult({ created: done.created, updated: done.updated, skipped: preview.skipped + done.skipped, invalid: rejected.length });
       if (start.next_batch === batches.length) return setPrevious(true);
+      failure = "ci.verifyPending";
       const seen = { checked: 0, invalid: 0, remaining: 1 };
       while (!paused.current && seen.remaining > 0) {
         const part = await verifyPendingContacts(workspace);
-        if (part.error || part.checked === 0) break;
+        if (part.error || (part.checked === 0 && part.remaining > 0)) {
+          setVerify({ checked: seen.checked + part.checked, invalid: seen.invalid + part.invalid, remaining: part.remaining });
+          setError(t("ci.verifyPending"));
+          break;
+        }
+        if (part.checked === 0) break;
         seen.checked += part.checked;
         seen.invalid += part.invalid;
         seen.remaining = part.remaining;

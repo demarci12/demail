@@ -17,7 +17,10 @@ export function parseAddress(raw: string): Parsed | null {
   const at = email.lastIndexOf("@");
   if (at < 1) return null;
   const local = email.slice(0, at);
-  const domain = domainToASCII(email.slice(at + 1).toLowerCase());
+  const host = email.slice(at + 1);
+  // URL conversion can otherwise discard a path or decode a percent escape.
+  if (/[\s/%?#\\]/.test(host)) return null;
+  const domain = domainToASCII(host.toLowerCase());
   if (local.length > 64 || !LOCAL.test(local) || local.startsWith(".") || local.endsWith(".") || local.includes("..")) return null;
   const labels = domain.split(".");
   if (!domain || domain.length > 253 || labels.length < 2) return null;
@@ -26,7 +29,7 @@ export function parseAddress(raw: string): Parsed | null {
 }
 
 function distanceOne(a: string, b: string): boolean {
-  if (a === b) return false;
+  // The caller already excluded exact provider domains.
   if (Math.abs(a.length - b.length) > 1) return false;
   let i = 0;
   while (i < a.length && i < b.length && a[i] === b[i]) i++;

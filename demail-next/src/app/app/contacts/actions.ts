@@ -7,12 +7,12 @@ import { getT } from "@/lib/i18n/server";
 import { getOrgContext } from "@/lib/org";
 import { blockAddresses, findBlock } from "@/lib/suppress";
 import { recordAudit } from "@/lib/audit";
-import { EMAIL_PATTERN, importEmail, mergeDuplicateContacts, readTimezones } from "@/lib/csv";
+import { EMAIL_PATTERN, importEmail } from "@/lib/csv";
 import { verifyTargets } from "@/lib/verify/run";
 import { contactPersonName } from "@/lib/contact-name";
 import { applyCustomFields } from "@/lib/custom-fields";
 import type { Json } from "@/lib/database.types";
-import { validateDisplayName } from "@/lib/input";
+import { importRow, normalizeImportRows } from "@/lib/import-rows";
 import { normalizeTimezone } from "@/lib/timezone";
 
 const text = z.string().trim().max(200).optional().transform((v) => v || null);
@@ -121,17 +121,7 @@ export async function setContactLabel(contactId: string, labelId: string, on: bo
   revalidatePath(`/app/contacts/${contactId}`);
 }
 
-const importSchema = z.array(
-  z.object({
-    email: z.string().max(320).optional(),
-    first_name: z.string().max(200).optional(),
-    last_name: z.string().max(200).optional(),
-    company: z.string().max(200).optional(),
-    phone: z.string().max(200).optional(),
-    timezone: z.string().max(200).optional(),
-    custom: z.record(z.string().max(100), z.string().max(1000)).optional(),
-  }),
-).max(50000);
+const importSchema = z.array(importRow).max(50000);
 
 export type ImportResult = { created: number; updated: number; skipped: number; invalid: number; error?: string };
 
@@ -178,11 +168,7 @@ export async function importContacts(rows: unknown, labelId?: string, origin?: C
   if (!parsed.success) return { ...result, error: "The file could not be read. Check the column mapping." };
   if (labelId !== undefined && !z.string().uuid().safeParse(labelId).success) return { ...result, error: "Could not create the label." };
 
-  const merged = mergeDuplicateContacts(readTimezones(parsed.data).rows.map((row) => ({
-    ...row,
-    first_name: validateDisplayName(row.first_name, "person", true) || undefined,
-    last_name: validateDisplayName(row.last_name, "person", true) || undefined,
-  })));
+  const merged = normalizeImportRows(parsed.data);
   result.skipped = merged.skipped;
   const audience = merged.rows.flatMap((row) => {
     const email = importEmail(row.email);
@@ -231,9 +217,9 @@ export async function verifyContacts(ids: string[]): Promise<{ checked: number; 
 }
 
 // Verifies the next slice of this workspace's contacts that have no result yet; the import page calls it until none remain.
-export async function verifyPendingContacts(): Promise<{ checked: number; invalid: number; remaining: number; error?: string }> {
+export async function verifyPendingContacts(workspace?: string): Promise<{ checked: number; invalid: number; remaining: number; error?: string }> {
   const { supabase, org, canWrite } = await getOrgContext();
-  if (!canWrite) return { checked: 0, invalid: 0, remaining: 0, error: VIEW_ONLY };
+  if (!canWrite || (workspace !== undefined && workspace !== org.id)) return { checked: 0, invalid: 0, remaining: 0, error: VIEW_ONLY };
   const { data } = await supabase.from("contacts").select("id, organization_id, email").eq("organization_id", org.id).is("verify_status", null).order("created_at").limit(50);
   try {
     const out = await verifyTargets(data ?? []);

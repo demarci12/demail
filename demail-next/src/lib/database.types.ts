@@ -2875,6 +2875,14 @@ export type Database = {
         Returns: boolean;
       };
       apply_contact_unsubscribe: { Args: { p_org: string; p_contact: string }; Returns: boolean };
+      open_contact_import: {
+        Args: { p_org: string; p_actor: string; p_hashes: string[]; p_blocks: number; p_label: string | null; p_origin: Json | null; p_source: string; p_restart: string | null };
+        Returns: Json;
+      };
+      apply_contact_import: {
+        Args: { p_org: string; p_actor: string; p_job: string; p_index: number; p_hash: string; p_rows: Json; p_origin: Json | null; p_reason: string | null };
+        Returns: Json;
+      };
       import_contact_batch_with_origin: {
         Args: { p_org: string; p_rows: Json; p_origin: Json };
         Returns: { created: number; updated: number; skipped: number }[];

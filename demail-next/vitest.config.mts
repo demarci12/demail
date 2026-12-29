@@ -16,6 +16,8 @@ export default defineConfig({
       provider: "v8",
       thresholds: {
         lines: 39, statements: 38, functions: 37, branches: 30,
+        "src/lib/segments/{download,read-download}.ts": complete,
+        "src/app/app/contacts/export/route.ts": complete,
         "src/lib/api/**/*.ts": complete,
         "src/app/api/**/*.ts": complete,
         "src/lib/{campaign-*,guided-audience,cron-*,poller-auth}.ts": complete,

@@ -23,7 +23,9 @@ vi.mock("@/lib/api/campaigns", () => ({
 }));
 vi.mock("@/lib/api/labels", () => ({ changeContactLabel: vi.fn(), listLabels: () => [], createLabel: () => ({}) }));
 vi.mock("@/lib/api/campaign-state", () => ({ transition: () => ({ status: 200, body: { status: "paused" } }) }));
-vi.mock("@/lib/api/contact-import", () => ({ prepareContactCsv: (csv: string) => csv, importContactCsv: () => ({}) }));
+vi.mock("@/lib/api/contact-import", async original => ({
+  ...await original<typeof import("@/lib/api/contact-import")>(), importContactCsv: vi.fn().mockResolvedValue({ created: 1 }),
+}));
 vi.mock("@/lib/api/mailbox-readiness", () => ({ readMailboxReadiness: () => ({}) }));
 vi.mock("@/lib/api/lead-readiness", () => ({ readLeadProviderReadiness: () => ({}) }));
 vi.mock("@/lib/api/suppression", () => ({ listSuppression: () => [], suppressRecipient: () => ({}) }));
@@ -108,6 +110,7 @@ const ids = [id.toUpperCase(),id];
 const assignment = { contact_id: id, label_id: id };
 const csv = "email\n"+email;
 const reads = {
+  preview_contacts_csv: { csv },
   lead_provider_readiness: {}, mailbox_readiness: {}, plan_mailboxes: { domain: "example.org", names: ["ana"] },
   plan_campaign_sequence: { locale: "en", goal: "meeting" }, inspect_campaign_launch: { id },
   list_campaign_steps: { id }, preview_campaign_email: { id, step_id: id, contact_id: id },
@@ -145,4 +148,21 @@ test("every advertised tool accepts a valid call, returns consistent content and
   expect((await call("import_contacts_csv",{ csv, origin: { source: "Pilot", permission: "review" }, idempotency_key: "origin" })).result.isError).toBeUndefined();
   for (const name of ["list_contacts","list_campaigns","list_labels","export_contacts_csv"])
     expect((await call(name,{ limit: 1 })).result.structuredContent).toBeDefined();
+});
+
+test("CSV previews require import scope and reject mapping drift before claiming a write", async () => {
+  const input = { csv: "Recipient,Name\nperson@example.org,Anna Kovacs", targets: ["email","full_name"] };
+  scopes = ["contacts:read"];
+  expect((await call("preview_contacts_csv", input)).error.code).toBe(-32000);
+  scopes = ["contacts:write"];
+  const preview = (await call("preview_contacts_csv", input)).result.structuredContent;
+  expect(preview).toMatchObject({ columns: input.targets, eligible_before_workspace_checks: 1 });
+  expect(JSON.stringify(preview)).not.toContain("person@example.org");
+  const args = { ...input, idempotency_key: "write", preview_id: preview.preview_id };
+  for (const change of [{ preview_id: undefined }, { csv: input.csv+"!" }, { targets: ["email","ignore"] }, { origin: { source: "Pilot", permission: "review" } }]) {
+    expect((await call("import_contacts_csv", { ...args, ...change })).result.isError).toBe(true);
+  }
+  expect(claimed).toEqual([]);
+  expect((await call("import_contacts_csv", args)).result.structuredContent).toEqual({ data: { created: 1 } });
+  expect(claimed).toEqual(["write"]);
 });

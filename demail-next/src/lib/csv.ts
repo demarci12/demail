@@ -4,7 +4,25 @@ import { normalizeTimezone } from "@/lib/timezone";
 export const CONTACT_FIELDS = ["email", "first_name", "last_name", "company", "phone", "timezone"] as const;
 export type ContactField = (typeof CONTACT_FIELDS)[number];
 // A column maps to a core field, to a whole name that is split in two, to a custom field under its own header, or is ignored.
-export type ColumnTarget = ContactField | "full_name" | "full_name_last" | "subscribed" | "unsubscribed" | "custom" | "ignore";
+export const COLUMN_TARGETS = [...CONTACT_FIELDS, "full_name", "full_name_last", "subscribed", "unsubscribed", "custom", "ignore"] as const;
+export type ColumnTarget = (typeof COLUMN_TARGETS)[number];
+
+export function mappingIssue(headers: string[], targets: ColumnTarget[]) {
+  if (headers.length !== targets.length || headers.some(h => !h.trim() || h === "__proto__" || h === "__parsed_extra") ||
+      new Set(headers).size !== headers.length) return "columns";
+  if (!targets.includes("email")) return "email";
+  const used = new Set<string>();
+  for (const target of targets) {
+    if (target === "custom" || target === "ignore") continue;
+    const fields = target === "full_name" || target === "full_name_last" ? ["first_name", "last_name"] : [target];
+    for (const field of fields) {
+      if (used.has(field)) return "duplicate";
+      used.add(field);
+    }
+  }
+  return null;
+}
+
 export type ImportRow = Partial<Record<ContactField, string>> & { custom?: Record<string, string> };
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -94,7 +112,7 @@ export function parseCsvText(text: string) {
   if (mixed && parsed.errors.some((error) => error.code === "UndetectableDelimiter")) {
     parsed = Papa.parse<Record<string, string>>(input, { ...options, delimiter });
   }
-  return { headers: parsed.meta.fields ?? [], rows: parsed.data, errors: parsed.errors };
+  return { headers: parsed.meta.fields ?? [], rows: parsed.data, errors: parsed.errors, duplicateHeaders: !!parsed.meta.renamedHeaders };
 }
 
 export function guessTarget(header: string): ColumnTarget {
@@ -120,6 +138,14 @@ const WHOLE_NAMES: [ColumnTarget, string[]][] = [
 ];
 const BUSINESS = /(^|[\s,])(kft|bt|zrt|nyrt|kkt|llc|ltd|inc|gmbh|corp)\.?$/i;
 const plain = (header: string) => header.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+const subscriptionColumns = new Map<string, "subscribed" | "unsubscribed">();
+for (const [target, names] of NAMES) {
+  if (target === "subscribed" || target === "unsubscribed") for (const name of names) subscriptionColumns.set(name, target);
+}
+export function subscriptionColumn(header: string) {
+  return subscriptionColumns.get(plain(header));
+}
 
 // First guess for the import screen. Each field gets at most one column, so a second e-mail or phone column is kept as a custom field.
 export function guessMapping(headers: string[], rows: Record<string, string>[] = []): Record<string, ColumnTarget> {

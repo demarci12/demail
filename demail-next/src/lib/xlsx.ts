@@ -9,7 +9,7 @@ export class SheetFailure extends Error {
 }
 
 const MAX_PART = 100 * 1024 * 1024;
-const MAX_ROWS = 200_000;
+export const MAX_SHEET_ROWS = 200_000;
 const MAX_COLUMNS = 200;
 
 export const looksZipped = (bytes: Uint8Array) => bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 3 && bytes[3] === 4;
@@ -101,12 +101,12 @@ export function readSheet(bytes: Uint8Array): string[][] {
 
   const rows: string[][] = [];
   for (const row of elements(xml, "row")) {
-    if (rows.length >= MAX_ROWS) throw new SheetFailure("too_large");
+    if (rows.length >= MAX_SHEET_ROWS) throw new SheetFailure("too_large");
     const cells: string[] = [];
     for (const { attributes, inner } of elements(row.inner, "c")) {
       const ref = attribute(attributes, "r");
       const at = ref ? columnIndex(ref) : cells.length;
-      if (at < 0 || at >= MAX_COLUMNS) continue;
+      if (at < 0) continue;
       const type = attribute(attributes, "t") ?? "n";
       const [v] = elements(inner, "v");
       const raw = unescapeXml(v?.inner ?? "");
@@ -122,6 +122,10 @@ export function readSheet(bytes: Uint8Array): string[][] {
           value = new Date(Math.floor(n + (from1904 ? 1462 : 0) - 25_569) * 86_400_000).toISOString().slice(0, 10);
           // A long number such as a phone number is stored as 3.612345678E10; 15 digits is all Excel keeps.
         } else value = String(Number(n.toPrecision(15)));
+      }
+      if (at >= MAX_COLUMNS) {
+        if (value.trim()) throw new SheetFailure("too_large");
+        continue;
       }
       while (cells.length < at) cells.push("");
       cells[at] = value;

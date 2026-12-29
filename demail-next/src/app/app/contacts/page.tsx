@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getOrgContext } from "@/lib/org";
-import { Download, Filter, Plus, Search, Tag, Upload } from "lucide-react";
+import { ExportButton } from "./export-button";
+import { Filter, Plus, Search, Tag, Upload } from "lucide-react";
 import { Alert } from "@/components/ui/card";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
@@ -88,10 +89,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
             <Filter aria-hidden="true" className="size-3.5" />
             {t("contacts.segments")}
           </Link>
-          <Link href={`/app/contacts/export${query(null) ? `?${query(null)}` : ""}`} prefetch={false} className={buttonClass("secondary")}>
-            <Download aria-hidden="true" className="size-3.5" />
-            {t("contacts.export")}
-          </Link>
+          <ExportButton href={`/app/contacts/export${query(null) ? `?${query(null)}` : ""}`} />
           {canWrite && (
             <>
               <Link href="/app/contacts/import" className={buttonClass("secondary")}>

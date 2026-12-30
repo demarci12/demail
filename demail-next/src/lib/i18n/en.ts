@@ -2128,6 +2128,7 @@ export const en = {
   "crm.dismiss": "Dismiss",
   "crm.replace": "Replace the token",
   "crm.connect": "Connect HubSpot",
+  "crm.switchHint": "Changing HubSpot accounts removes old contact links and skipped replies. Contacts are pulled again. Only new replies go to the new account.",
   "crm.tokenHint": "In HubSpot, open Settings, Integrations, Private apps and create an app with the scopes crm.objects.contacts.read and crm.objects.contacts.write. Paste its access token here. The token is sealed before it is stored and is never shown again.",
   "crm.tokenPlaceholder": "Private app access token",
   "crm.saveToken": "Save token",

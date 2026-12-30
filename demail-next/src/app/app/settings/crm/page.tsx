@@ -66,7 +66,7 @@ export default async function CrmSettingsPage({ searchParams }: { searchParams: 
           )}
         </dl>
         {conn && canWrite && (
-          <form action={syncCrmNow}>
+          <form action={syncCrmNow.bind(null, org.id)}>
             <Button type="submit" variant="secondary">
               {t("ub.sync")}
             </Button>
@@ -106,13 +106,13 @@ export default async function CrmSettingsPage({ searchParams }: { searchParams: 
           {canManage && (
             <div className="flex gap-2">
               {canRetry && (
-                <form action={retrySkippedReplies}>
+                <form action={retrySkippedReplies.bind(null, org.id)}>
                   <Button type="submit" variant="secondary">
                     {t("crm.retry")}
                   </Button>
                 </form>
               )}
-              <form action={dismissSkippedReplies}>
+              <form action={dismissSkippedReplies.bind(null, org.id)}>
                 <Button type="submit" variant="danger">
                   {t("crm.dismiss")}
                 </Button>
@@ -128,7 +128,8 @@ export default async function CrmSettingsPage({ searchParams }: { searchParams: 
             <p className="text-sm text-slate-600">
               {t("crm.tokenHint")}
             </p>
-            <form action={connectHubSpot} className="flex gap-2">
+            {conn && <p className="text-sm text-slate-600">{t("crm.switchHint")}</p>}
+            <form action={connectHubSpot.bind(null, org.id)} className="flex gap-2">
               <Input type="password" name="token" autoComplete="off" placeholder={t("crm.tokenPlaceholder")} required />
               <Button type="submit">{conn ? t("crm.saveToken") : t("crm.connectBtn")}</Button>
             </form>
@@ -136,7 +137,7 @@ export default async function CrmSettingsPage({ searchParams }: { searchParams: 
           {conn && (
             <Card className="flex flex-col gap-3">
               <h2 className="text-[13px] font-semibold text-slate-900">{t("crm.options")}</h2>
-              <form action={saveCrmOptions} className="flex flex-col gap-3">
+              <form action={saveCrmOptions.bind(null, org.id)} className="flex flex-col gap-3">
                 <label className="flex items-center gap-2 text-sm">
                   <input type="checkbox" name="enabled" className="wb-check" defaultChecked={conn.enabled} /> {t("ai.enabled")}
                 </label>
@@ -160,7 +161,7 @@ export default async function CrmSettingsPage({ searchParams }: { searchParams: 
                   <Button type="submit">{t("crm.saveOptions")}</Button>
                 </div>
               </form>
-              <form action={disconnectCrm}>
+              <form action={disconnectCrm.bind(null, org.id)}>
                 <Button type="submit" variant="danger">
                   {t("crm.disconnect")}
                 </Button>

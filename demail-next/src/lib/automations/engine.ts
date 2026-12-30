@@ -85,7 +85,8 @@ async function doTest(db: SupabaseClient, run: Claimed, n: Extract<Node, { kind:
   const t = n.test;
   if (t.type === "random_split") return randomSplit(t.percent);
   if (t.type === "label_has") {
-    const { data } = await db.from("contact_labels").select("label_id").match({ contact_id: run.contact_id, label_id: t.label_id, organization_id: run.organization_id }).maybeSingle();
+    const { data, error } = await db.from("contact_labels").select("label_id").match({ contact_id: run.contact_id, label_id: t.label_id, organization_id: run.organization_id }).maybeSingle();
+    if (error) throw new Error("Label lookup failed");
     return !!data;
   }
   const c = await loadContact(db, run.organization_id, run.contact_id);
@@ -98,12 +99,28 @@ async function doTest(db: SupabaseClient, run: Claimed, n: Extract<Node, { kind:
   }
 }
 
+class CheckpointError extends Error {}
+
 // Runs a claimed run until it waits, ends, fails or uses its step budget for this tick.
 export async function processRun(db: SupabaseClient, run: Claimed): Promise<"done" | "waiting" | "failed" | "more"> {
   const log: LogEntry[] = [...(run.log ?? [])];
   const add = (node: string, note: string) => log.push({ node, at: new Date().toISOString(), note: note.slice(0, 200) });
   const save = async (patch: Record<string, unknown>) => {
-    await db.from("automation_runs").update({ ...patch, log: log.slice(-80), lease_until: null }).eq("id", run.id).eq("organization_id", run.organization_id);
+    try {
+      const update = db.from("automation_runs")
+        .update({ ...patch, log: log.slice(-80), lease_until: null })
+        .eq("id", run.id).eq("organization_id", run.organization_id)
+        .eq("status", "running").eq("attempts", run.attempts);
+      // Attempts reset after a wait. An acyclic graph cannot revisit the claimed node.
+      const current = run.current_node === null
+        ? update.is("current_node", null)
+        : update.eq("current_node", run.current_node);
+      const { data, error } = await current.select("id");
+      if (!error && data?.length) return;
+    } catch (cause) {
+      throw new CheckpointError("Automation checkpoint was not saved", { cause });
+    }
+    throw new CheckpointError("Automation checkpoint was not saved");
   };
   const parsed = parseGraph(run.graph);
   if (!parsed.ok) {
@@ -145,6 +162,8 @@ export async function processRun(db: SupabaseClient, run: Claimed): Promise<"don
     await save({ status: "done", current_node: null, error: null, finished_at: new Date().toISOString() });
     return "done";
   } catch (e) {
+    // A failed or ambiguous save must not cause another write over a newer claim.
+    if (e instanceof CheckpointError) throw e;
     const message = e instanceof Error ? e.message : "Step failed";
     add(cur ?? "-", `failed: ${message}`);
     await save({ status: "failed", error: message.slice(0, 300), finished_at: new Date().toISOString() });
@@ -159,9 +178,16 @@ export async function runAutomations() {
   const { data, error } = await db.rpc("automation_claim_runs", { p_limit: CLAIM_BATCH });
   if (error) throw new Error("claim failed");
   const out = { started: Number(started ?? 0), claimed: 0, done: 0, waiting: 0, failed: 0, more: 0 };
+  let checkpointFailure: CheckpointError | undefined;
   for (const run of (data ?? []) as Claimed[]) {
     out.claimed++;
-    out[await processRun(db, run)]++;
+    try {
+      out[await processRun(db, run)]++;
+    } catch (e) {
+      if (!(e instanceof CheckpointError)) throw e;
+      checkpointFailure = e;
+    }
   }
+  if (checkpointFailure) throw checkpointFailure;
   return out;
 }

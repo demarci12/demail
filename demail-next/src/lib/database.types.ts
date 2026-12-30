@@ -2997,6 +2997,7 @@ export type Database = {
       sync_live_segments: { Args: Record<string, never>; Returns: number };
       evaluate_step_promotion: { Args: { p_step: string }; Returns: Json };
       can_write_org: { Args: { org: string }; Returns: boolean };
+      remove_campaign_variant: { Args: { p_org: string; p_campaign: string; p_variant: string }; Returns: string };
       undo_promotion: { Args: { p_step: string }; Returns: boolean };
       run_campaign_rules: { Args: Record<string, never>; Returns: number };
       promote_variant_winners: { Args: Record<string, never>; Returns: number };

@@ -15,7 +15,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       thresholds: {
-        lines: 44, statements: 43, functions: 40, branches: 35,
+        lines: 46, statements: 45, functions: 41, branches: 36,
         "src/app/app/contacts/import/checkpoint.ts": complete,
         "src/lib/{contact-import-plan,import-rows,contact-origin,csv,xlsx}.ts": complete,
         "src/app/app/contacts/{bulk-actions,filtered-label-action}.ts": complete,
@@ -24,6 +24,7 @@ export default defineConfig({
         "src/app/app/contacts/export/route.ts": complete,
         "src/lib/verify/**/*.ts": complete,
         "src/lib/crm/**/*.ts": complete,
+        "src/lib/migrate/run.ts": complete,
         "src/app/app/settings/crm/actions.ts": complete,
         "src/lib/warmup/run.ts": { lines: 100, statements: 100, functions: 100, branches: 80 },
         "src/lib/api/**/*.ts": complete,

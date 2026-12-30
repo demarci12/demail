@@ -10,7 +10,7 @@ The Demail Next workflow runs the same checks, then builds and starts a disposab
 
 Run `npm run verify:build` on a clean candidate with a populated local pnpm store, Google Fonts access and localhost port 3197 available. It archives the committed app, installs offline, exercises the Git hooks and runs the build and smoke checks with placeholder settings in a temporary directory. It rejects revision changes during the run. Use alongside the clean verification report.
 
-After the workflow is available on GitHub and passes, require **Demail Next quality** on main. A local file or report cannot enforce a remote merge rule. Do not promote the deferred pilot as part of CI setup. The production environment separately checks six REST projections for migrations 009600–009900. See `tests/unit/production-schema.test.ts` for missing schema, failed requests and configuration checks.
+After the workflow is available on GitHub and passes, require **Demail Next quality** on main. A local file or report cannot enforce a remote merge rule. Do not promote the deferred pilot as part of CI setup. The production environment separately checks eight REST projections for migrations 009600–009900, contact import checkpoints and CRM reply cursors. See `tests/unit/production-schema.test.ts` for missing schema, failed requests and configuration checks.
 
 For read-only worktree triage run `node scripts/worktree-inventory.mjs`. Its private output includes local paths. Ancestry alone does not detect cherry-picked work, ignored files or active agents. Inspect before removing anything.
 
@@ -19,6 +19,8 @@ For read-only worktree triage run `node scripts/worktree-inventory.mjs`. Its pri
 Run `npm run test:coverage` from `demail-next` for Vitest with V8 coverage. The local verifier and CI also run it. The report includes unimported TypeScript and TSX files in `src` and TypeScript and MJS files in `scripts`. Open `.verification/coverage/index.html` locally. CI uploads `coverage-summary.json` in the `demail-checks` artifact.
 
 The initial coverage gate requires 100% of lines, statements, functions and branches in all API routes, shared API modules and selected campaign, scheduler, poller and dispatch modules. See `vitest.config.mts` for exact paths and whole-project floors. A new route must meet the same gate. When a check fails, inspect the highlighted branch and add an assertion for the behavior it controls.
+
+The tool migration worker now requires full coverage across all four metrics. `tests/unit/migrate-tick.test.ts` exercises both connector factories, checkpoint recovery, stale leases, authorization failures, history lookups and retry limits with simulated HTTP. `tests/db/import-checkpoint.test.ts` exercises agency membership and unlinking in PGlite. These checks do not transfer customer data or grant agent access.
 
 The first local run with all 41 route files and 19 shared API files fully covered measured 37.49% lines, 36.69% statements, 36.11% functions and 29.00% branches across 530 files. The largest remaining gaps were the send worker, campaign actions and warmup worker. Route tests use simulated dependencies. Real provider delivery, database privileges and signed-in browser workflows still require release checks.
 

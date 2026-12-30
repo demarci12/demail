@@ -7,6 +7,8 @@ const required = [
   ["009800", "workspace_security", "campaign_hold,campaign_countries,require_campaign_dns"],
   ["009800", "contact_permission_events", "decision,country,evidence"],
   ["009900", "pilot_feedback", "order_id,answer,created_at"],
+  ["20261229130855", "contact_import_checkpoints", "organization_id,actor,next_batch"],
+  ["20261229203312", "crm_connections", "push_cursor_id,pull_after"],
 ] as const;
 
 export async function assertProductionSchema() {

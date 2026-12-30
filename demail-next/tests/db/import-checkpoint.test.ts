@@ -69,3 +69,29 @@ test("contact import checkpoints keep opt-outs, links and writes atomic and reco
     await expect(step(2,batch)).rejects.toMatchObject({code:"PT409"});
   } finally { await db.close(); }
 });
+
+test("agency imports recheck the client relationship and role for every batch", async () => {
+  const db = await createDb();
+  try {
+    const { orgId } = await createOrg(db);
+    const { ownerId: actor } = await createOrg(db);
+    await db.query("insert into organization_members(organization_id,user_id,role) values ($1,$2,'member')", [orgId, actor]);
+    await db.query("update organizations set is_agency=true where id=$1", [orgId]);
+    const client = (await db.query<{ id: string }>(
+      "insert into organizations(name,agency_id) values ('Client',$1) returning id", [orgId])).rows[0].id;
+    const hash = "a".repeat(64);
+    const start = () => asRole(db, "service_role", null, () => db.query<{ job: Progress }>(
+      "select public.open_contact_import($1,$2,$3,0,null,null,$4,null) job", [client, actor, [hash], hash]));
+    const job = (await start()).rows[0].job;
+    const apply = () => asRole(db, "service_role", null, () => db.query<{ job: Progress }>(
+      "select public.apply_contact_import($1,$2,$3,0,$4,$5,null,null) job",
+      [client, actor, job.id, hash, JSON.stringify([{ email: "agency@example.org" }])]));
+    await db.query("update organization_members set role='viewer' where organization_id=$1 and user_id=$2", [orgId, actor]);
+    await expect(start()).rejects.toMatchObject({ code: "42501" });
+    await expect(apply()).rejects.toMatchObject({ code: "42501" });
+    await db.query("update organization_members set role='member' where organization_id=$1 and user_id=$2", [orgId, actor]);
+    expect((await apply()).rows[0].job).toMatchObject({ next_batch: 1, created: 1 });
+    await db.query("update organizations set agency_id=null where id=$1", [client]);
+    await expect(apply()).rejects.toMatchObject({ code: "42501" });
+  } finally { await db.close(); }
+});

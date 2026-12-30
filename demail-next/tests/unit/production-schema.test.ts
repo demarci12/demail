@@ -11,7 +11,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("checks all six pilot projections without requesting rows or following redirects", async () => {
+test("checks all eight pilot projections without requesting rows or following redirects", async () => {
   const request = vi.fn<typeof fetch>(async () => ok());
   vi.stubGlobal("fetch", request);
   await assertProductionSchema();
@@ -30,6 +30,8 @@ test("checks all six pilot projections without requesting rows or following redi
     ["/rest/v1/workspace_security", "campaign_hold,campaign_countries,require_campaign_dns"],
     ["/rest/v1/contact_permission_events", "decision,country,evidence"],
     ["/rest/v1/pilot_feedback", "order_id,answer,created_at"],
+    ["/rest/v1/contact_import_checkpoints", "organization_id,actor,next_batch"],
+    ["/rest/v1/crm_connections", "push_cursor_id,pull_after"],
   ]);
 });
 

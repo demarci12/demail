@@ -160,7 +160,7 @@ async function runStep(ctx: Ctx): Promise<boolean> {
   const selected = new Set(options.campaign_ids);
   const campaigns = (ctx.preview.campaigns ?? []).filter((c) => selected.has(c.id));
   // Leads the tool keeps outside campaigns come along only when everything else does.
-  const loose = session.looseLeads && campaigns.length === (ctx.preview.campaigns ?? []).length;
+  const loose = session.looseLeads && !ctx.preview.truncated && campaigns.length === (ctx.preview.campaigns ?? []).length;
   const ids: (string | null)[] = campaigns.map((c) => c.id);
   if (phase === "leads" && loose) ids.push(null);
 
@@ -176,6 +176,12 @@ async function runStep(ctx: Ctx): Promise<boolean> {
   const json = (v: unknown) => v as Json;
 
   if (phase === "blocklist") {
+    // Only after(true) sets i on a blocklist-only run. The last page committed
+    // atomically with that checkpoint, even if the separate finish write failed.
+    if (!nextPhase && progress.i !== undefined && !progress.page) {
+      await finish(ctx.admin, ctx.job, "done");
+      return true;
+    }
     const page = await session.blocklist(progress.page ?? null);
     const rows = page.items.map(cleanBlock).filter((b) => b !== null);
     const next: Progress = page.next ? { phase, page: page.next } : after(true);

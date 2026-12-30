@@ -13,7 +13,7 @@ The December 24 pilot integration and the follow-up integration of delivery chec
 
 ## Verify sender editing before release
 
-The six column probes cover the earlier pilot migrations. Separately confirm the ledger includes `20261228101014` and refresh the REST schema cache if needed. The dashboard calls `save_reviewed_senders` with the sorted prior assignments. With dispatch held, open the same disposable draft in two tabs, change the sender in one and save the old selection from the other. The stale tab must request a reload. Confirm the first selection survived. Verify that only an explicit confirmation clears the whole list. Save and review must return to the same campaign without activating it.
+The eight column probes cover the earlier pilot migrations, import checkpoints and CRM cursor columns. Before promotion, require empty pending and unexpected lists from pilot-readiness.mjs. Confirm the ledger includes `20261228101014` (review guards), `20261229124239` (filtered labels), `20261229130855` (import checkpoints) and `20261229203312` (CRM cursor). Column probes cannot detect missing RPCs. Verify the review and filtered-label functions on a disposable workspace and refresh the REST schema cache if needed. The dashboard calls `save_reviewed_senders` with the sorted prior assignments. With dispatch held, open the same disposable draft in two tabs, change the sender in one and save the old selection from the other. The stale tab must request a reload. Confirm the first selection survived. Verify that only an explicit confirmation clears the whole list. Save and review must return to the same campaign without activating it.
 
 Check that REST resume and dashboard launch remain blocked during the hold. MCP `inspect_campaign_launch` must report `dispatch_status: held` and no launch handoff. Check the active campaign inventory before lifting the hold. Rollback can leave this migration installed. Older clients still use the original replacement function and lack the stale-form check.
 
@@ -44,9 +44,15 @@ supabase db push --remote=PROJECT_REF --dry-run --skip-vault
 
 On Dec 24 the linked production dry run listed only campaign_health_limits (009600), contact_import_origin (009700), campaign_permissions (009800) and pilot_feedback (009900). No seeds or roles were listed. Reconcile any difference with the migration ledger. Verify backup recovery and hold dispatch before applying changes.
 
-The production build in next.config.ts calls scripts/production-schema.ts during the Next production build phase when VERCEL_ENV is production. It uses the configured Supabase server key for six HTTPS HEAD requests. Each checks columns needed by the release. Response bodies, keys and URLs are excluded from diagnostics. A missing column, failed request or response without the expected REST range header aborts the build. Investigate the project URL, service role access and REST schema cache before retrying. Do not send credentials in support reports.
+The production build in next.config.ts calls scripts/production-schema.ts during the Next production build phase when VERCEL_ENV is production. It uses the configured Supabase server key for eight HTTPS HEAD requests. Each checks columns needed by the release. Response bodies, keys and URLs are excluded from diagnostics. A missing column, failed request or response without the expected REST range header aborts the build. Investigate the project URL, service role access and REST schema cache before retrying. Do not send credentials in support reports.
 
 This check runs at build time only. Local builds and previews without VERCEL_ENV=production skip it. Promoting an existing preview can bypass the production build step. Always run the full release checks against the intended database before promotion. Column visibility cannot establish that functions, triggers, backups, sender policies or the release hold are correct.
+
+## Production preflight · 30 December 2026
+
+At 09:59–10:02 UTC the production alias pointed to `d7de4a599`. The linked database was at `20261228101014`. The dry run listed only the three December 29 migrations, with no seeds or roles. Review the thread_messages index write lock before applying. The pending checkpoint migration now checks inherited agency access. If an environment already applied the earlier definition, reconcile both import functions before promotion.
+
+The send, sync and warmup counters each advanced twice in 129 seconds with dispatch held at both samples. No queued or uncertain sends appeared. All three campaigns were paused. The two active Resend SMTP mailboxes provided zero eligible outreach senders. Connect a compatible mailbox before a controlled pilot. The linked report showed no listed backup or PITR. Verify hosted recovery availability with the operator. Repeat checks against the release candidate after migration.
 
 ## Local upgrade rehearsal · 24 December 2026
 

@@ -33,9 +33,12 @@ declare
   target uuid;
   stale boolean := false;
 begin
-  -- Hold the current writer membership until this transaction commits.
-  perform 1 from public.organization_members where organization_id = p_org and user_id = p_actor
-    and role in ('owner','admin','member') for share;
+  -- The action checks can_write_org with the user's session. Lock the
+  -- client relationship and current direct or inherited writer for this batch.
+  perform 1 from public.organizations o join public.organization_members m
+    on m.organization_id in (o.id, o.agency_id)
+    where o.id = p_org and m.user_id = p_actor and m.role in ('owner','admin','member')
+    for share of o, m;
   if not found then raise insufficient_privilege using message = 'Workspace access required'; end if;
   if p_hashes is null or cardinality(p_hashes) not between 1 and 5000 or p_blocks is null
     or p_blocks not between 0 and cardinality(p_hashes)
@@ -82,9 +85,12 @@ declare
   outcome record;
   linked integer := 0;
 begin
-  -- Hold the current writer membership until this transaction commits.
-  perform 1 from public.organization_members where organization_id = p_org and user_id = p_actor
-    and role in ('owner','admin','member') for share;
+  -- The action checks can_write_org with the user's session. Lock the
+  -- client relationship and current direct or inherited writer for this batch.
+  perform 1 from public.organizations o join public.organization_members m
+    on m.organization_id in (o.id, o.agency_id)
+    where o.id = p_org and m.user_id = p_actor and m.role in ('owner','admin','member')
+    for share of o, m;
   if not found then raise insufficient_privilege using message = 'Workspace access required'; end if;
   select * into job from public.contact_import_checkpoints
     where organization_id = p_org and actor = p_actor and id = p_job for update;

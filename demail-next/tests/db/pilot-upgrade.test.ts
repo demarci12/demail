@@ -64,9 +64,18 @@ beforeAll(async () => {
     ["contact_permission_events","pilot_feedback","workspace_security"], ["pilot_feedback"], []];
   for (let n = 95; n <= 99; n++) {
     if (n > 95) await migrateDb(db, version(n - 1), version(n));
-    expect(await probe(n === 99), "schema at " + version(n)).toEqual([...remaining[n - 95]].sort());
+    expect(await probe(false), "schema at " + version(n)).toEqual([
+      ...remaining[n - 95], "contact_import_checkpoints", "crm_connections",
+    ].sort());
     expect((await db.query("select held from public.campaign_dispatch_control where singleton")).rows).toEqual([{ held: true }]);
   }
+  await migrateDb(db, version(99), "20261229124239");
+  expect(await probe(false)).toEqual(["contact_import_checkpoints", "crm_connections"]);
+  await migrateDb(db, "20261229124239", "20261229130855");
+  expect(await probe(false)).toEqual(["crm_connections"]);
+  await migrateDb(db, "20261229130855", "20261229203312");
+  expect(await probe(true)).toEqual([]);
+  expect((await db.query("select held from public.campaign_dispatch_control where singleton")).rows).toEqual([{ held: true }]);
 });
 afterAll(async () => { await db?.close(); });
 

@@ -27,16 +27,6 @@ export function mapHubSpotContact(props: Record<string, string | null | undefine
     modifiedMs: millis(props.lastmodifieddate),
   };
 }
-// Only fields that are blank in Demail and set in HubSpot; existing values are never overwritten.
-export function fillBlanks(existing: Partial<ContactFields>, incoming: Partial<ContactFields>): Partial<ContactFields> {
-  const out: Partial<ContactFields> = {};
-  for (const key of ["first_name", "last_name", "company", "phone"] as const) {
-    const current = existing[key];
-    const next = incoming[key];
-    if ((current === null || current === undefined || current.trim() === "") && next) out[key] = next;
-  }
-  return out;
-}
 export function replyNoteBody(input: { subject: string | null; fromEmail: string | null; campaignName: string | null; body: string | null }): string {
   return [
     "Reply received in Demail",

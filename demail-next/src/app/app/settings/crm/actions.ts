@@ -15,13 +15,14 @@ const done = (message: string): never => {
   revalidatePath(PATH);
   return redirect(`${PATH}?msg=${encodeURIComponent(message)}`);
 };
-async function manager() {
+async function manager(workspace: string) {
   const ctx = await getOrgContext();
+  if (ctx.org.id !== workspace) return fail("Reopen CRM settings in the original workspace.");
   if (!ctx.canManage) return fail("Only owners and admins can change the HubSpot connection.");
   return ctx;
 }
-export async function connectHubSpot(formData: FormData) {
-  const { org, user } = await manager();
+export async function connectHubSpot(workspace: string, formData: FormData) {
+  const { org, user } = await manager(workspace);
   if (!canSeal()) return fail("Set MAILBOX_ENCRYPTION_KEY on the server to store a HubSpot token.");
   const token = String(formData.get("token") ?? "").trim();
   if (token.length < 10 || token.length > 500 || /\s/.test(token)) return fail("Paste the whole private app token: 10 to 500 characters with no spaces.");
@@ -33,35 +34,19 @@ export async function connectHubSpot(formData: FormData) {
   }
   if (problem) return fail(problem);
   const portal = await portalId(token);
-  const admin = createAdminClient();
-  const { data: existing } = await admin.from("crm_connections").select("portal_id").eq("organization_id", org.id).eq("provider", PROVIDER).maybeSingle();
-  // A token for another HubSpot account starts over: old links point at records that do not exist there.
-  const otherPortal = !!existing && portal !== null && existing.portal_id !== portal;
-  if (otherPortal) {
-    const { error } = await admin.from("crm_contact_links").delete().eq("organization_id", org.id).eq("provider", PROVIDER);
-    if (error) return fail("Could not reset the HubSpot links.");
-  }
-  const { error: connError } = await admin.from("crm_connections").upsert({
-    organization_id: org.id,
-    provider: PROVIDER,
-    portal_id: portal ?? existing?.portal_id ?? null,
-    enabled: true,
-    next_sync_at: new Date().toISOString(),
-    last_error: null,
-    consecutive_errors: 0,
-    ...(otherPortal ? { pull_cursor: null } : {}),
+  const { error } = await createAdminClient().rpc("crm_configure_hubspot", {
+    p_org: org.id, p_actor: user.id, p_disconnect: false, p_portal: portal,
+    p_ciphertext: sealFor("crm-token", token), p_hint: token.slice(-4),
   });
-  if (connError) return fail("Could not save the HubSpot connection.");
-  const { error: credError } = await admin
-    .from("crm_credentials")
-    .upsert({ organization_id: org.id, provider: PROVIDER, ciphertext: sealFor("crm-token", token), key_hint: token.slice(-4) });
-  if (credError) return fail("Could not store the HubSpot token.");
+  if (error?.code === "PT409") return fail("A HubSpot sync is running. Try again after it finishes.");
+  if (error?.code === "PT422") return fail("Could not confirm the HubSpot account. The existing connection is unchanged.");
+  if (error) return fail("Could not save the HubSpot connection.");
   await recordAudit({ orgId: org.id, actor: user.id, action: "crm.connected", targetType: "crm", metadata: { provider: PROVIDER } });
   return done("HubSpot connected. The first sync starts within 5 minutes.");
 }
 const uuid = z.string().uuid();
-export async function saveCrmOptions(formData: FormData) {
-  const { supabase, org } = await manager();
+export async function saveCrmOptions(workspace: string, formData: FormData) {
+  const { supabase, org } = await manager(workspace);
   const rawLabel = String(formData.get("label_id") ?? "");
   let labelId: string | null = null;
   if (rawLabel) {
@@ -85,8 +70,9 @@ export async function saveCrmOptions(formData: FormData) {
   if (!data || data.length === 0) return fail("Connect HubSpot first.");
   return done("HubSpot options saved.");
 }
-export async function syncCrmNow() {
+export async function syncCrmNow(workspace: string) {
   const { supabase, org, canWrite } = await getOrgContext();
+  if (org.id !== workspace) return fail("Reopen CRM settings in the original workspace.");
   if (!canWrite) return fail("This action requires workspace write access.");
   const { data: conn } = await supabase
     .from("crm_connections")
@@ -119,8 +105,8 @@ export async function syncCrmNow() {
   const skipped = result.skipped > 0 ? ` ${result.skipped} replies were skipped because HubSpot refused the contact.` : "";
   return done(`Synced: ${result.pulled} HubSpot contacts read, ${result.created} created here, ${result.pushed} replies added as notes.${resolved}${skipped}`);
 }
-export async function retrySkippedReplies() {
-  const { org } = await manager();
+export async function retrySkippedReplies(workspace: string) {
+  const { org } = await manager(workspace);
   const admin = createAdminClient();
   const { data: conn } = await admin.from("crm_connections").select("enabled, push_replies").eq("organization_id", org.id).eq("provider", PROVIDER).maybeSingle();
   if (!conn?.enabled || !conn.push_replies) return fail("Turn on Enabled and Push replies under Options to retry skipped replies.");
@@ -136,18 +122,17 @@ export async function retrySkippedReplies() {
   if (connError) return fail("Could not schedule the retry.");
   return done("Skipped replies will be retried with the next sync, within 5 minutes.");
 }
-export async function dismissSkippedReplies() {
-  const { org } = await manager();
+export async function dismissSkippedReplies(workspace: string) {
+  const { org } = await manager(workspace);
   const { error } = await createAdminClient().from("crm_push_skips").delete().eq("organization_id", org.id).eq("provider", PROVIDER);
   if (error) return fail("Could not dismiss the skipped replies.");
   return done("Skipped replies dismissed. They stay out of HubSpot.");
 }
-export async function disconnectCrm() {
-  const { org, user } = await manager();
-  const admin = createAdminClient();
-  const { error: linkError } = await admin.from("crm_contact_links").delete().eq("organization_id", org.id).eq("provider", PROVIDER);
-  if (linkError) return fail("Could not remove the HubSpot links.");
-  const { error } = await admin.from("crm_connections").delete().eq("organization_id", org.id).eq("provider", PROVIDER);
+export async function disconnectCrm(workspace: string) {
+  const { org, user } = await manager(workspace);
+  const { error } = await createAdminClient().rpc("crm_configure_hubspot", {
+    p_org: org.id, p_actor: user.id, p_disconnect: true, p_portal: null, p_ciphertext: null, p_hint: null,
+  });
   if (error) return fail("Could not disconnect HubSpot.");
   await recordAudit({ orgId: org.id, actor: user.id, action: "crm.disconnected", targetType: "crm", metadata: { provider: PROVIDER } });
   return done("HubSpot disconnected. The token and contact links were removed; your contacts stay.");

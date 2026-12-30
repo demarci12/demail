@@ -1962,6 +1962,8 @@ export type Database = {
           portal_id: string | null;
           pull_cursor: number | null;
           push_cursor: string;
+          push_cursor_id: string | null;
+          pull_after: string | null;
           next_sync_at: string;
           lease_until: string | null;
           last_synced_at: string | null;
@@ -1980,6 +1982,8 @@ export type Database = {
           portal_id?: string | null;
           pull_cursor?: number | null;
           push_cursor?: string;
+          push_cursor_id?: string | null;
+          pull_after?: string | null;
           next_sync_at?: string;
           lease_until?: string | null;
           last_synced_at?: string | null;
@@ -1998,6 +2002,8 @@ export type Database = {
           portal_id?: string | null;
           pull_cursor?: number | null;
           push_cursor?: string;
+          push_cursor_id?: string | null;
+          pull_after?: string | null;
           next_sync_at?: string;
           lease_until?: string | null;
           last_synced_at?: string | null;
@@ -3074,6 +3080,30 @@ export type Database = {
       claim_reply_classifications: {
         Args: { batch: number };
         Returns: Database["public"]["Tables"]["reply_intents"]["Row"][];
+      };
+      crm_configure_hubspot: {
+        Args: { p_org: string; p_actor: string; p_disconnect: boolean; p_portal: string | null; p_ciphertext: string | null; p_hint: string | null };
+        Returns: undefined;
+      };
+      crm_update_link: {
+        Args: { p_org: string; p_lease: string; p_contact: string; p_external: string; p_remove: boolean };
+        Returns: boolean;
+      };
+      crm_sync_allowed: {
+        Args: { p_org: string; p_lease: string; p_portal: string | null; p_credential_at: string; p_push: boolean };
+        Returns: boolean;
+      };
+      crm_settle_reply: {
+        Args: { p_org: string; p_lease: string; p_message: string; p_rejected: boolean };
+        Returns: boolean;
+      };
+      crm_apply_contacts: {
+        Args: { p_org: string; p_lease: string; p_portal: string | null; p_credential_at: string; p_rows: Json };
+        Returns: number;
+      };
+      crm_reply_page: {
+        Args: { p_org: string; p_lease: string };
+        Returns: Pick<Database["public"]["Tables"]["thread_messages"]["Row"], "id" | "thread_id" | "from_email" | "subject" | "body_text" | "sent_at" | "created_at">[];
       };
       claim_due_crm_syncs: {
         Args: { batch: number; p_org?: string };

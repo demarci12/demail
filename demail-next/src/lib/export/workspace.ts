@@ -138,7 +138,7 @@ export const EXCLUDED_COLUMNS: readonly { table: string; column: string; reason:
   { table: "report_links", column: "token", reason: "secret: shared report link token" },
   { table: "placement_tests", column: "token", reason: "internal: header value that matches a test email" },
   { table: "portal_domains", column: "verify_token", reason: "secret: domain verification token" },
-  { table: "crm_connections", column: "pull_cursor, push_cursor, lease_until", reason: "internal: sync checkpoints" },
+  { table: "crm_connections", column: "pull_cursor, pull_after, push_cursor, push_cursor_id, lease_until", reason: "internal: sync checkpoints" },
   { table: "tool_migrations", column: "progress, lease_token, lease_until", reason: "internal: import checkpoints" },
   { table: "contact_research", column: "attempts, next_attempt_at, lease_token, lease_until", reason: "internal: research queue state" },
   { table: "slack_connections", column: "url_sealed", reason: "secret: Slack webhook address (ciphertext); connect Slack again after import" },

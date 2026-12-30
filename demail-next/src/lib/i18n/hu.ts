@@ -2129,6 +2129,7 @@ export const hu: Partial<Record<MessageKey, string>> = {
   "crm.dismiss": "Elvetés",
   "crm.replace": "Token cseréje",
   "crm.connect": "HubSpot csatlakoztatása",
+  "crm.switchHint": "A HubSpot-fiók cseréje törli a régi összerendeléseket és a kihagyott válaszok listáját. A kapcsolatok ismét betöltődnek. Az új fiókba csak az új válaszok kerülnek át.",
   "crm.tokenHint": "A HubSpotban nyissa meg a Beállítások, Integrációk, Privát alkalmazások oldalt, és hozzon létre egy alkalmazást a crm.objects.contacts.read és a crm.objects.contacts.write jogosultsággal. A hozzáférési tokent illessze be ide. A tokent tárolás előtt lezárjuk, és soha többé nem jelenítjük meg.",
   "crm.tokenPlaceholder": "Privát alkalmazás hozzáférési tokenje",
   "crm.saveToken": "Token mentése",

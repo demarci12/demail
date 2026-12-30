@@ -22,6 +22,8 @@ The initial coverage gate requires 100% of lines, statements, functions and bran
 
 The tool migration worker now requires full coverage across all four metrics. `tests/unit/migrate-tick.test.ts` exercises both connector factories, checkpoint recovery, stale leases, authorization failures, history lookups and retry limits with simulated HTTP. `tests/db/import-checkpoint.test.ts` exercises agency membership and unlinking in PGlite. These checks do not transfer customer data or grant agent access.
 
+The 50% project line floor includes unimported modules. The deals, forms and lead action suites use `tests/unit/workflow-db.ts` with Supabase query construction and simulated responses. The lead worker and automation engine have separate line gates. Test fixtures cover provider caps, invalid lead addresses, contact reuse, stage operations, form settings, notifications and automation checkpoints. Database policies, hosted concurrency and real provider effects still need separate verification.
+
 The first local run with all 41 route files and 19 shared API files fully covered measured 37.49% lines, 36.69% statements, 36.11% functions and 29.00% branches across 530 files. The largest remaining gaps were the send worker, campaign actions and warmup worker. Route tests use simulated dependencies. Real provider delivery, database privileges and signed-in browser workflows still require release checks.
 
 Run `node scripts/check-port-coverage.mjs --check` from a full checkout to verify all legacy manifest paths exist and have exact ledger references. That inventory measures traceability only.

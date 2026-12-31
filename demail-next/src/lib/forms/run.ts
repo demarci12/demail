@@ -50,6 +50,14 @@ export async function runFormsTick(): Promise<FormsTickResult> {
 async function finish(admin: Admin, job: Job, patch: Partial<Pick<Job, "status" | "last_error" | "sent_at" | "next_attempt_at">>) {
   await admin.from("form_mail_jobs").update(patch).eq("id", job.id).eq("organization_id", job.organization_id);
 }
+// The claim increments attempts before capacity checks. Refund unsent claims only while we own the lease.
+async function deferBeforeSend(admin: Admin, job: Job, delay: number, reason: string): Promise<"deferred" | "failed"> {
+  const { data, error } = await admin.from("form_mail_jobs").update({
+    attempts: Math.max(0, job.attempts - 1), next_attempt_at: plus(delay), last_error: reason,
+  }).eq("id", job.id).eq("organization_id", job.organization_id)
+    .eq("status", "pending").eq("next_attempt_at", job.next_attempt_at).select("id").single();
+  return error || data?.id !== job.id ? "failed" : "deferred";
+}
 const skip = async (admin: Admin, job: Job, why: string): Promise<"skipped"> => {
   await finish(admin, job, { status: "skipped", last_error: why });
   return "skipped";
@@ -63,8 +71,7 @@ async function handle(admin: Admin, job: Job): Promise<"sent" | "skipped" | "def
   const { data: mailbox } = await admin.from("mailboxes").select("*").eq("id", form.mail_mailbox_id).eq("organization_id", job.organization_id).maybeSingle();
   if (!mailbox) return skip(admin, job, "Sender mailbox is gone");
   if (mailbox.status !== "active") {
-    await finish(admin, job, { next_attempt_at: plus(DEFER_MS), last_error: "Sender mailbox is not active" });
-    return "deferred";
+    return deferBeforeSend(admin, job, DEFER_MS, "Sender mailbox is not active");
   }
   const { data: submission } = await admin.from("form_submissions").select("*").eq("id", job.submission_id).eq("organization_id", job.organization_id).maybeSingle();
   if (!submission) return skip(admin, job, "Submission is gone");
@@ -109,16 +116,21 @@ async function handle(admin: Admin, job: Job): Promise<"sent" | "skipped" | "def
   }
 
   // The mailbox's daily limit also counts form mail sent by this workspace in the last day (shortcut: workspace-wide, not per mailbox).
-  const { data: sentToday } = await admin.rpc("count_sent_today", { p_mailbox: mailbox.id });
-  const { count: formSent } = await admin
+  const { data: sentToday, error: sentError } = await admin.rpc("count_sent_today", { p_mailbox: mailbox.id });
+  const { count: formSent, error: formError } = await admin
     .from("form_mail_jobs")
     .select("id", { count: "exact", head: true })
     .eq("organization_id", job.organization_id)
     .eq("status", "sent")
     .gte("sent_at", plus(-24 * 60 * 60_000));
-  if ((sentToday ?? 0) + (formSent ?? 0) >= mailbox.daily_limit) {
-    await finish(admin, job, { next_attempt_at: plus(DEFER_MS), last_error: "Mailbox daily limit reached" });
-    return "deferred";
+  if (sentError || formError || sentToday === null || formSent === null ||
+      !Number.isSafeInteger(sentToday) || !Number.isSafeInteger(formSent) || sentToday < 0 || formSent < 0) {
+    return deferBeforeSend(admin, job, RETRY_MS, "Could not verify mailbox usage");
+  }
+  // Recheck the claim RPC's rolling workspace cap between jobs in the same batch.
+  if (formSent >= 200) return deferBeforeSend(admin, job, DEFER_MS, "Workspace form mail limit reached");
+  if (sentToday + formSent >= mailbox.daily_limit) {
+    return deferBeforeSend(admin, job, DEFER_MS, "Mailbox daily limit reached");
   }
 
   try {

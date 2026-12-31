@@ -22,7 +22,11 @@ The initial coverage gate requires 100% of lines, statements, functions and bran
 
 The tool migration worker now requires full coverage across all four metrics. `tests/unit/migrate-tick.test.ts` exercises both connector factories, checkpoint recovery, stale leases, authorization failures, history lookups and retry limits with simulated HTTP. `tests/db/import-checkpoint.test.ts` exercises agency membership and unlinking in PGlite. These checks do not transfer customer data or grant agent access.
 
-The 60% project line floor includes unimported modules. The deals, forms and lead action suites use `tests/unit/workflow-db.ts` with Supabase query construction and simulated responses. The lead worker and automation engine have separate line gates. Test fixtures cover provider caps, invalid lead addresses, contact reuse, stage operations, form settings, notifications and automation checkpoints. Database policies, hosted concurrency and real provider effects still need separate verification.
+The IMAP client and mailbox import actions require 100% across all four metrics. Simulated sockets test TLS negotiation, fragmented reads, stale command tags and UID operations. The import and guided campaign wizards use jsdom with simulated server actions. Provider migration and enrichment tests use fixtures. Live account behavior and browser layout require separate checks.
+
+Form mail rechecks the rolling workspace limit of 200 between jobs and defers when either usage read is unreliable. Pre-send deferrals refund the attempt under the current lease. A failed or unmatched refund counts as a worker failure. The sequential check cannot reserve capacity across concurrent workers. The tests simulate the database and storage transports.
+
+The 70% project line floor includes unimported modules. The deals, forms and lead action suites use `tests/unit/workflow-db.ts` with Supabase query construction and simulated responses. The lead worker and automation engine have separate line gates. Test fixtures cover provider caps, invalid lead addresses, contact reuse, stage operations, form settings, notifications and automation checkpoints. Database policies, hosted concurrency and real provider effects still need separate verification.
 
 The campaign server actions require 100% line and function coverage, 87% statements and 76% branches. Exercise them with the guided audience, copy review, sender editor and campaign action suites together. See the release run for the required variant history migration.
 

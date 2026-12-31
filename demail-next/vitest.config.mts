@@ -15,7 +15,12 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       thresholds: {
-        lines: 60, statements: 60, functions: 54, branches: 50,
+        lines: 70, statements: 67, functions: 64, branches: 56,
+        "src/lib/mail/imap/client.ts": complete,
+        "src/app/app/mailboxes/import/actions.ts": complete,
+        "src/lib/migrate/providers/*.ts": { lines: 100, statements: 100, functions: 100, branches: 84 },
+        "src/lib/{forms,enrichment}/run.ts": { lines: 100, statements: 90, functions: 90, branches: 80 },
+        "src/app/app/{automations,segments}/actions.ts": { lines: 100, statements: 90, functions: 100, branches: 80 },
         "src/app/app/mailboxes/actions.ts": { lines: 95, functions: 95, statements: 80, branches: 70 },
         "src/app/app/contacts/import/checkpoint.ts": complete,
         "src/lib/{contact-import-plan,import-rows,contact-origin,csv,xlsx}.ts": complete,

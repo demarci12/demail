@@ -502,20 +502,15 @@ export async function updateVariant(id: string, variantId: string, formData: For
 }
 export async function deleteVariant(id: string, variantId: string) {
   const { supabase, org } = await stepsEditable(id);
-  const variant = await campaignVariant(supabase, org.id, id, variantId);
-  if (!variant) back(id, "error", "Variant not found.");
-  const { count } = await supabase.from("messages").select("id", { count: "exact", head: true }).eq("variant_id", variantId).eq("organization_id", org.id);
-  // A variant that already sent is archived so its results keep their label.
-  if (count) {
-    const { error } = await supabase.from("campaign_step_variants").update({ active: false }).eq("id", variantId).eq("organization_id", org.id);
-    if (error) back(id, "error", "Could not archive the variant.");
-    revalidatePath(`/app/campaigns/${id}`);
-    back(id, "msg", "Variant archived. Its results are kept.");
+  if (!uuid.safeParse(variantId).success) back(id, "error", "Variant not found.");
+  const { data, error } = await supabase.rpc("remove_campaign_variant", {
+    p_org: org.id, p_campaign: id, p_variant: variantId,
+  });
+  if (error || (data !== "archived" && data !== "deleted")) {
+    back(id, "error", "Could not remove the variant. Reload the campaign and try again.");
   }
-  const { error } = await supabase.from("campaign_step_variants").delete().eq("id", variantId).eq("organization_id", org.id);
-  if (error) back(id, "error", "Could not delete the variant.");
   revalidatePath(`/app/campaigns/${id}`);
-  back(id, "msg", "Variant deleted.");
+  back(id, "msg", data === "archived" ? "Variant archived. Its results are kept." : "Variant deleted.");
 }
 const testSchema = z.object({ variant: z.union([z.literal("a"), uuid]), mailbox: uuid });
 // A test changes no campaign state, so it is allowed while the campaign is active.
@@ -558,7 +553,9 @@ export async function sendTestStep(id: string, stepId: string, formData: FormDat
 }
 export async function enrollContacts(id: string, formData: FormData) {
   const { supabase, org } = await editableCampaign(id);
-  const label = String(formData.get("label") ?? "all");
+  const labels = formData.getAll("label");
+  const label = labels[0];
+  if (labels.length !== 1 || typeof label !== "string") return back(id, "error", "Choose a valid label.");
   let ids: string[] = [];
   if (label === "all") {
     for (let from = 0; ; from += 1000) {
@@ -574,12 +571,17 @@ export async function enrollContacts(id: string, formData: FormData) {
       ids = ids.concat((data ?? []).map((c) => c.contact_id));
       if (!data || data.length < 1000) break;
     }
+  } else {
+    back(id, "error", "Choose a valid label.");
   }
   let added = 0;
   for (let i = 0; i < ids.length; i += 1000) {
-    const { data, error } = await supabase.rpc("enroll_contacts", { p_campaign: id, p_contact_ids: ids.slice(i, i + 1000) });
-    if (error) back(id, "error", "Could not enroll contacts.");
-    added += data ?? 0;
+    const batch = ids.slice(i, i + 1000);
+    const { data, error } = await supabase.rpc("enroll_contacts", { p_campaign: id, p_contact_ids: batch });
+    if (error || data === null || !Number.isInteger(data) || data < 0 || data > batch.length) {
+      return back(id, "error", "Could not confirm enrollment. Check the campaign audience before retrying.");
+    }
+    added += data;
   }
   revalidatePath(`/app/campaigns/${id}`);
   back(id, "msg", `Enrolled ${added} contacts. Unsubscribed and suppressed contacts are skipped.`);
@@ -655,9 +657,13 @@ export async function setPromotion(id: string, stepId: string, formData: FormDat
   back(id, "msg", on ? "Winner promotion is on for this step." : "Winner promotion is off for this step.");
 }
 export async function undoPromotion(id: string, stepId: string) {
-  const { supabase } = await editableCampaign(id);
+  const { supabase, org } = await editableCampaign(id);
   if (!uuid.safeParse(stepId).success) back(id, "error", "Step not found.");
-  const { data } = await supabase.rpc("undo_promotion", { p_step: stepId });
+  const { data: step } = await supabase.from("campaign_steps").select("id")
+    .eq("id", stepId).eq("campaign_id", id).eq("organization_id", org.id).eq("type", "email").maybeSingle();
+  if (!step) back(id, "error", "Step not found.");
+  const { data, error } = await supabase.rpc("undo_promotion", { p_step: stepId });
+  if (error) back(id, "error", "Could not undo winner promotion.");
   revalidatePath(`/app/campaigns/${id}`);
   if (!data) back(id, "error", "Nothing to undo.");
   back(id, "msg", "Promotion undone. Every variant sends again and promotion is off for this step.");

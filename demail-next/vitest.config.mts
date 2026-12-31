@@ -15,7 +15,8 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       thresholds: {
-        lines: 52, statements: 50, functions: 45, branches: 40,
+        lines: 60, statements: 60, functions: 54, branches: 50,
+        "src/app/app/mailboxes/actions.ts": { lines: 95, functions: 95, statements: 80, branches: 70 },
         "src/app/app/contacts/import/checkpoint.ts": complete,
         "src/lib/{contact-import-plan,import-rows,contact-origin,csv,xlsx}.ts": complete,
         "src/app/app/contacts/{bulk-actions,filtered-label-action}.ts": complete,

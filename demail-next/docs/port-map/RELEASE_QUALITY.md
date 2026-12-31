@@ -22,9 +22,17 @@ The initial coverage gate requires 100% of lines, statements, functions and bran
 
 The tool migration worker now requires full coverage across all four metrics. `tests/unit/migrate-tick.test.ts` exercises both connector factories, checkpoint recovery, stale leases, authorization failures, history lookups and retry limits with simulated HTTP. `tests/db/import-checkpoint.test.ts` exercises agency membership and unlinking in PGlite. These checks do not transfer customer data or grant agent access.
 
-The 52% project line floor includes unimported modules. The deals, forms and lead action suites use `tests/unit/workflow-db.ts` with Supabase query construction and simulated responses. The lead worker and automation engine have separate line gates. Test fixtures cover provider caps, invalid lead addresses, contact reuse, stage operations, form settings, notifications and automation checkpoints. Database policies, hosted concurrency and real provider effects still need separate verification.
+The 60% project line floor includes unimported modules. The deals, forms and lead action suites use `tests/unit/workflow-db.ts` with Supabase query construction and simulated responses. The lead worker and automation engine have separate line gates. Test fixtures cover provider caps, invalid lead addresses, contact reuse, stage operations, form settings, notifications and automation checkpoints. Database policies, hosted concurrency and real provider effects still need separate verification.
 
 The campaign server actions require 100% line and function coverage, 87% statements and 76% branches. Exercise them with the guided audience, copy review, sender editor and campaign action suites together. See the release run for the required variant history migration.
+
+### Dashboard and mailbox verification
+
+`tests/unit/dashboard-pages.test.ts` renders 50 routes under `src/app/app` with React server rendering and checks each page for expected content. It exercises viewer restrictions, missing campaign and contact records, Hungarian campaign controls, variant results, migration progress, mailbox setup and paused domains. The database, session and request context are simulated. The suite rejects unexpected fetch calls. Browser interaction, hydration and live tenant isolation still require separate testing.
+
+`tests/unit/mailbox-actions.test.ts` follows the warmup setup described in Warmbly `docs/content/docs/guides/warmup.mdx` through Demail's mailbox server actions. It checks manager permissions, sender removal, provider revocation order, warmup eligibility, short and long pauses, ramp limits and connection links. The dashboard requires a successful provider lookup and a matching deleted row before it can revoke a Google token or record mailbox removal. Provider tokens and revocation are simulated. Agents can inspect mailbox inventory with MCP `list_mailboxes` and campaign readiness with `inspect_campaign_launch`. These tests grant no agent permissions and send no messages.
+
+### Historical baseline
 
 The first local run with all 41 route files and 19 shared API files fully covered measured 37.49% lines, 36.69% statements, 36.11% functions and 29.00% branches across 530 files. The largest remaining gaps were the send worker, campaign actions and warmup worker. Route tests use simulated dependencies. Real provider delivery, database privileges and signed-in browser workflows still require release checks.
 

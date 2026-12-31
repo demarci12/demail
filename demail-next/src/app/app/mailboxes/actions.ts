@@ -54,11 +54,14 @@ export async function setMailboxStatus(id: string, status: "active" | "paused") 
 export async function deleteMailbox(id: string) {
   const { supabase, org, user, canManage } = await getOrgContext();
   if (!canManage) return fail("Only owners and admins can remove senders.");
-  const { data: mailbox } = await supabase.from("mailboxes").select("provider").eq("id", id).eq("organization_id", org.id).maybeSingle();
+  const { data: mailbox, error: lookupError } = await supabase.from("mailboxes").select("id, provider")
+    .eq("id", id).eq("organization_id", org.id).maybeSingle();
+  if (lookupError || !mailbox) return fail("Could not remove the sender.");
   // Read before the row goes, used only once it is gone: a mailbox that stays must keep its access.
-  const token = mailbox?.provider === "google" ? await readRefreshToken(createAdminClient(), id, org.id) : null;
-  const { error } = await supabase.from("mailboxes").delete().eq("id", id).eq("organization_id", org.id);
-  if (error) return fail("Could not remove the sender.");
+  const token = mailbox.provider === "google" ? await readRefreshToken(createAdminClient(), mailbox.id, org.id) : null;
+  const { data: removed, error } = await supabase.from("mailboxes").delete()
+    .eq("id", mailbox.id).eq("organization_id", org.id).eq("provider", mailbox.provider).select("id").maybeSingle();
+  if (error || removed?.id !== mailbox.id) return fail("Could not remove the sender.");
   if (token) await revokeGoogle(token);
   await recordAudit({ orgId: org.id, actor: user.id, action: "mailbox.removed", targetType: "mailbox", targetId: id });
   revalidatePath("/app/mailboxes");

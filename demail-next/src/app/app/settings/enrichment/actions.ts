@@ -52,11 +52,12 @@ export async function addProvider(formData: FormData) {
     baseUrl = checked.url;
   }
   const label = cleanText(formData.get("label"), 60) || DEFAULT_LABEL[kind];
-  const { count } = await supabase.from("enrichment_providers").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("role", role.data);
-  if ((count ?? 0) >= MAX_PROVIDERS) return fail(`A list holds at most ${MAX_PROVIDERS} providers.`);
+  const { count, error: countError } = await supabase.from("enrichment_providers").select("id", { count: "exact", head: true }).eq("organization_id", org.id).eq("role", role.data);
+  if (countError || count === null) return fail("Could not check the provider limit.");
+  if (count >= MAX_PROVIDERS) return fail(`A list holds at most ${MAX_PROVIDERS} providers.`);
   const { data: row, error } = await supabase
     .from("enrichment_providers")
-    .insert({ organization_id: org.id, role: role.data, kind: kind as "hunter", label, base_url: baseUrl, position: count ?? 0 })
+    .insert({ organization_id: org.id, role: role.data, kind: kind as "hunter", label, base_url: baseUrl, position: count })
     .select("id")
     .single();
   if (error || !row) return fail("Could not add the provider.");

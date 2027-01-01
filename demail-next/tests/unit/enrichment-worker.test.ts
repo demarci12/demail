@@ -101,3 +101,26 @@ test("uses a company hint for personal addresses and reports storage failures",a
   expect(api.findContact).toHaveBeenCalledWith(expect.anything(),"test-b",expect.objectContaining({company:"Acme",domain:null}));
   expect((await verify()).ok).toBe(false);
 });
+
+test("unavailable lists and missing contacts never initiate paid requests",async()=>{
+  db.failures.add("GET:contacts");
+  db.failures.add("GET:contact_enrichment");
+  expect((await enrich()).message).toContain("Used 0 provider calls");
+  expect((await verify()).message).toContain("Used 0 provider calls");
+  db.failures.add("GET:enrichment_credentials");
+  expect((await enrich()).ok).toBe(false);
+  db.failures.add("GET:enrichment_providers");
+  expect((await verify()).ok).toBe(false);
+  expect(db.all("POST:reserve_enrichment_call")).toHaveLength(0);
+});
+
+test("does not inflate missing storage counts and skips addresses without a domain or company",async()=>{
+  db.rows["GET:contacts"]=[{...contact,email:"incomplete"}];
+  expect((await enrich()).message).toContain("skipped 1");
+  db.rows["GET:contacts"]=[contact];
+  db.rows["POST:set_contact_enrichment"]=null;
+  db.rows["POST:set_contact_consensus"]=null;
+  api.findContact.mockResolvedValue({phone:"123"});
+  expect((await enrich()).message).toContain("Found 0 values");
+  expect((await verify()).message).toContain("Stored 0 consensus");
+});

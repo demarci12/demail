@@ -42,6 +42,7 @@ test("notification recipients must still be members of the selected form",async(
   expect(await runFormsTick()).toMatchObject({skipped:1});
   expect(send).not.toHaveBeenCalled();
   db.rows["GET:form_notify_recipients"] = [{user_id:"member"}];
+  db.rows["GET:forms"]=[{...form,fields:[{key:"email",type:"email",maps_to:"email",required:true,label:"Email"}]}];
   db.rows["GET:form_files"] = [{original_name:"note.txt",content_type:"text/plain"}];
   vi.spyOn(db.client.auth.admin,"getUserById").mockResolvedValue({data:{user:{
     id:"member",email:"member@example.org",app_metadata:{},user_metadata:{},aud:"authenticated",created_at:job.created_at,
@@ -141,4 +142,54 @@ test("failed or expired leases never count as successful deferrals",async()=>{
   db.failures.add("PATCH:form_mail_jobs");
   expect(await runFormsTick()).toMatchObject({failed:1,deferred:0});
   expect(send).not.toHaveBeenCalled();
+});
+
+test("honors disabled options and missing recipient email after the job was queued",async()=>{
+  db.rows["GET:forms"]=[{...form,double_opt_in:false,notify_enabled:false}];
+  const notify={...job,kind:"notify",recipient_user_id:"member"};
+  db.rows["POST:claim_form_mail"]=[job,notify];
+  expect(await runFormsTick()).toMatchObject({skipped:2});
+  db.rows["GET:forms"]=[form];
+  db.rows["GET:form_notify_recipients"]=[{user_id:"member"}];
+  db.rows["POST:claim_form_mail"]=[notify];
+  vi.spyOn(db.client.auth.admin,"getUserById").mockResolvedValue({data:{user:{
+    id:"member",app_metadata:{},user_metadata:{},aud:"authenticated",created_at:job.created_at,
+  }},error:null});
+  expect(await runFormsTick()).toMatchObject({skipped:1});
+  expect(send).not.toHaveBeenCalled();
+});
+
+test("handles an absent outbox before migration and propagates unexpected sender errors",async()=>{
+  db.errorCodes.set("POST:claim_form_mail","PGRST202");
+  expect(await runFormsTick()).toMatchObject({claimed:0});
+  db.errorCodes.clear();
+  send.mockRejectedValueOnce(Error("unexpected"));
+  await expect(runFormsTick()).rejects.toThrow("unexpected");
+});
+
+test("empty claims, missing confirmations and untitled senders are handled explicitly",async()=>{
+  db.rows["POST:claim_form_mail"]=null;
+  expect(await runFormsTick()).toMatchObject({claimed:0});
+  db.rows["POST:claim_form_mail"]=[{...job,confirmation_id:null},job];
+  db.rows["GET:forms"]=[{...form,name:""}];
+  db.rows["GET:mailboxes"]=[{...mailbox,from_name:""}];
+  send.mockResolvedValueOnce({ok:false,retryable:true,message:"busy"});
+  expect(await runFormsTick()).toMatchObject({skipped:1,deferred:1});
+  expect(send.mock.calls[0][2]).toMatchObject({from:mailbox.email,subject:expect.stringContaining("our form")});
+  expect(db.all("PATCH:form_mail_jobs")[1].body.next_attempt_at).toBe(new Date(now+300000).toISOString());
+});
+
+test("notification text reflects confirmed or disabled opt-in even without answers or files",async()=>{
+  db.rows["POST:claim_form_mail"]=[{...job,kind:"notify",recipient_user_id:"member"}];
+  db.rows["GET:form_notify_recipients"]=[{user_id:"member"}];
+  db.rows["GET:form_submissions"]=[{...submission,answers:null,optin_confirmed_at:job.created_at}];
+  db.failures.add("GET:form_files");
+  vi.spyOn(db.client.auth.admin,"getUserById").mockResolvedValue({data:{user:{
+    id:"member",email:"member@example.org",app_metadata:{},user_metadata:{},aud:"authenticated",created_at:job.created_at,
+  }},error:null});
+  await runFormsTick();
+  db.rows["GET:forms"]=[{...form,double_opt_in:false}];
+  await runFormsTick();
+  expect(send.mock.calls[0][2].text).toContain("Double opt-in: Confirmed");
+  expect(send.mock.calls[1][2].text).toContain("Double opt-in: Not used");
 });

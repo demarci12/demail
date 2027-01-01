@@ -99,8 +99,12 @@ const pages = {
   "website": () => import("@/app/app/website/page"),
 } as const;
 type Page = keyof typeof pages;
-async function render(route: Page, searchParams: Record<string,string> = {}) {
-  const page = (await pages[route]()).default;
+const detailPages = { ...pages,
+  "automations/[id]": () => import("@/app/app/automations/[id]/page"),
+  "forms/[id]/submissions": () => import("@/app/app/forms/[id]/submissions/page"),
+};
+async function render(route: keyof typeof detailPages, searchParams: Record<string,string> = {}) {
+  const page = (await detailPages[route]()).default;
   const props = { params: Promise.resolve({ id }), searchParams: Promise.resolve(searchParams) };
   const view = await page(props);
   const errors: unknown[] = [];
@@ -238,4 +242,35 @@ test("mailboxes distinguish send-only SMTP from connected inboxes and surface pa
   expect(health).toContain("Sample list");
   expect(health).toContain("Cold sending from its mailboxes is paused");
   expect(health).toContain("team@example.org");
+});
+
+test("automation branches and run history remain visible to viewers without edit controls", async () => {
+  const graph = { version: 1, trigger: { type: "contact_created" }, start: "split", nodes: [
+    { id: "split", kind: "condition", test: { type: "random_split", percent: 50 }, yes: "delay", no: null },
+    { id: "delay", kind: "wait", minutes: 5, next: null },
+  ] };
+  db.rows["GET:automations"] = [{ id, name: "Welcome flow", enabled: true, graph, trigger_type: graph.trigger.type, max_runs_per_contact_per_day: 2 }];
+  db.rows["GET:automation_runs"] = [{ id: other, contact_id: id, created_at: "2026-03-01", status: "failed", error: "Stopped early", log: [{ node: "split", note: "Selected delay" }] }];
+  const editor = await render("automations/[id]");
+  expect(editor).toContain('name="name"');
+  expect(editor).toContain("50%");
+  db.ctx.canWrite = false;
+  const viewer = await render("automations/[id]");
+  expect(viewer).toContain("Welcome flow");
+  expect(viewer).toContain("Selected delay");
+  expect(viewer).not.toContain('name="name"');
+});
+
+test("submission history escapes and limits visitor answers, showing stored files once", async () => {
+  db.rows["GET:forms"] = [{ id, name: "Demo request", fields: [] }];
+  db.rows["GET:form_submissions"] = [{ id: other, contact_id: id, created_at: "2026-03-01", consented: true,
+    answers: { consent: true, note: "<script>visitor</script>", long: "x".repeat(301), upload: "untrusted path" } }];
+  db.rows["GET:form_files"] = [{ id, submission_id: other, field_key: "upload", original_name: "sample.pdf", size_bytes: 4096, content_type: "application/pdf" }];
+  const html = await render("forms/[id]/submissions", { page: "-4" });
+  expect(html).toContain("&lt;script&gt;visitor");
+  expect(html).toContain("x".repeat(300) + "...");
+  expect(html).toContain("ana@example.org");
+  expect(html).toContain("sample.pdf");
+  expect(html).not.toContain("untrusted path");
+  expect(db.all("GET:form_submissions")[0].query.get("offset")).toBe("0");
 });

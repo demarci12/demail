@@ -50,7 +50,7 @@ describe("failed recipient headers in mailbox sync", () => {
     vi.stubGlobal("fetch", vi.fn(async (target: URL | string) => {
       expect(new URL(target).searchParams.get("$select")).toContain("internetMessageHeaders");
       return Response.json({
-        "@odata.deltaLink": "next",
+        "@odata.deltaLink": "https://graph.microsoft.com/v1.0/next",
         value: [
           { id: "first", internetMessageHeaders: [failedHeader] },
           { id: "second", internetMessageHeaders: [failedHeader, { name: "x-failed-recipients", value: "other@example.org" }] },

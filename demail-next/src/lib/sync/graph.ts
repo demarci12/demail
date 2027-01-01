@@ -59,6 +59,7 @@ export async function syncGraph(admin: SupabaseClient<Database>, mailbox: SyncMa
     const call = () =>
       fetch(url, {
         headers: { authorization: `Bearer ${token}`, prefer: `outlook.body-content-type="text", odata.maxpagesize=${Math.min(limit, 50)}` },
+        redirect: "error",
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     let res = await call();
@@ -87,7 +88,12 @@ export async function syncGraph(admin: SupabaseClient<Database>, mailbox: SyncMa
     if (!res.ok) throw new SyncError(`Microsoft Graph returned HTTP ${res.status}`);
     const body = (await res.json()) as { value?: GraphMessage[]; "@odata.nextLink"?: string; "@odata.deltaLink"?: string };
     for (const m of body.value ?? []) if (!m["@removed"] && m.id) messages.push(parse(m));
+    // Validate provider pagination before either forwarding authorization or persisting a cursor.
     const next = body["@odata.nextLink"];
+    const cursorLink = next ?? body["@odata.deltaLink"];
+    if (cursorLink != null && (typeof cursorLink !== "string" || !cursorLink.startsWith(ORIGIN))) {
+      throw new SyncError("Microsoft Graph returned an invalid sync link");
+    }
     if (!next) {
       if (!body["@odata.deltaLink"]) throw new SyncError("Microsoft Graph returned no delta link");
       return { messages, cursor: body["@odata.deltaLink"] };

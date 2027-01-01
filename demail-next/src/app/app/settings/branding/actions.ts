@@ -69,7 +69,7 @@ export async function checkPortalDomain() {
   const { supabase, org } = await manager();
   const { data: row, error } = await supabase
     .from("portal_domains")
-    .select("organization_id, hostname, verify_token, verified_at, last_checked_at")
+    .select("organization_id, hostname, verify_token, verified_at, last_checked_at, updated_at")
     .eq("organization_id", org.id)
     .maybeSingle();
   if (error) return fail("Could not load the custom domain.");

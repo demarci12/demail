@@ -29,22 +29,28 @@ export async function checkAndStore(admin: Admin, d: Pick<Domain, "id" | "organi
 }
 
 // Checks one portal domain's TXT record; a hostname another agency already verified stays unverified here.
-export async function checkAndStorePortal(admin: Admin, row: Pick<Portal, "organization_id" | "hostname" | "verify_token" | "verified_at">): Promise<PortalCheck> {
+export async function checkAndStorePortal(admin: Admin, row: Pick<Portal, "organization_id" | "hostname" | "verify_token" | "verified_at" | "updated_at">): Promise<PortalCheck> {
   const lookup = await checkPortalTxt(row.hostname, row.verify_token);
   const now = new Date().toISOString();
+  // An agency may have replaced its domain while DNS was in flight.
+  const save = (patch: { verified_at?: string | null }) => admin.from("portal_domains")
+    .update({ ...patch, last_checked_at: now })
+    .eq("organization_id", row.organization_id)
+    .eq("hostname", row.hostname)
+    .eq("updated_at", row.updated_at)
+    .select("organization_id").single();
+  const failure = "could not store the portal domain check";
   if (lookup === "error") {
-    // A failed lookup keeps the current state and only records the attempt, so Check now stays limited.
-    const { error } = await admin.from("portal_domains").update({ last_checked_at: now }).eq("organization_id", row.organization_id);
-    if (error) throw new Error("could not store the portal domain check");
+    const { error, data } = await save({});
+    if (error || !data) throw new Error(failure);
     return "unreachable";
   }
   const found = lookup === "found";
-  const verified_at = found ? (row.verified_at ?? now) : null;
-  const { error } = await admin.from("portal_domains").update({ verified_at, last_checked_at: now }).eq("organization_id", row.organization_id);
-  if (!error) return found ? "verified" : "missing";
-  if (error.code !== "23505") throw new Error("could not store the portal domain check");
-  const { error: retry } = await admin.from("portal_domains").update({ verified_at: null, last_checked_at: now }).eq("organization_id", row.organization_id);
-  if (retry) throw new Error("could not store the portal domain check");
+  const { error, data } = await save({ verified_at: found ? (row.verified_at ?? now) : null });
+  if (data && !error) return found ? "verified" : "missing";
+  if (error?.code !== "23505") throw new Error(failure);
+  const retry = await save({ verified_at: null });
+  if (retry.error || !retry.data) throw new Error(failure);
   return "taken";
 }
 // Hostnames come only from sending_domains, which validates them at insert.
@@ -66,7 +72,7 @@ export async function runDomainChecks() {
   // Verified portal domains are rechecked daily, in parallel so the tick stays inside the function limit.
   const { data: portalRows, error: portalError } = await admin
     .from("portal_domains")
-    .select("organization_id, hostname, verify_token, verified_at")
+    .select("organization_id, hostname, verify_token, verified_at, updated_at")
     .not("verified_at", "is", null)
     .or(`last_checked_at.is.null,last_checked_at.lt.${cutoff}`)
     .order("last_checked_at", { ascending: true, nullsFirst: true })

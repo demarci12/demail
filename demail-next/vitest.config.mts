@@ -15,7 +15,13 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       thresholds: {
-        lines: 80, statements: 77, functions: 72, branches: 65,
+        lines: 85, statements: 82, functions: 76, branches: 70,
+        "src/lib/{mail/oauth,mail/graph,enrichment/adapters,sync/graph,sync/imap,placement/plan,recovery}.ts": complete,
+        "src/app/auth/callback/route.ts": complete,
+        "src/app/*auth*/actions.ts": complete,
+        "src/lib/{sync/gmail,sync/run,sync/resend,mail/gmail,deliverability/dns,deliverability/run,ai/classify}.ts": { lines: 100, functions: 100, statements: 96, branches: 90 },
+        "src/lib/placement/{send,record}.ts": { lines: 100, functions: 100, statements: 94, branches: 75 },
+        "src/app/app/{advisor-actions,templates/actions,website/actions}.ts": { lines: 100, functions: 100, statements: 98, branches: 95 },
         "src/components/{live-notifications,unread-threads,mfa-panel}.tsx": complete,
         "src/app/app/contacts/filtered-label-form.tsx": complete,
         "src/app/app/leads/{lead-map,find-emails}.tsx": complete,

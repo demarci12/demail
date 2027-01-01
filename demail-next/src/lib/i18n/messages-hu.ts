@@ -378,6 +378,7 @@ export const messagesHu: Record<string, string> = {
   "Pick a list": "Válasszon listát.",
   "Pick a provider type from the list": "Válasszon szolgáltatótípust a listából.",
   "A list holds at most {} providers": "Egy listában legfeljebb ennyi szolgáltató lehet: {}.",
+  "Could not check the provider limit": "Nem sikerült ellenőrizni a szolgáltatók számára vonatkozó korlátot.",
   "Could not add the provider": "A szolgáltatót nem sikerült hozzáadni.",
   "Could not store the provider key": "A szolgáltató kulcsát nem sikerült eltárolni.",
   "Provider added": "A szolgáltatót hozzáadtuk.",
